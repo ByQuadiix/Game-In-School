@@ -79,6 +79,10 @@ sind WebGL und WebSockets dort sehr wahrscheinlich nutzbar.
 
 ### 2.3 Performance-Regeln für Schul-PCs
 
+> **Update 2026-12-04:** Die M0-Messung an einem Schul-PC (Intel UHD 630, Chrome 158, Hardware-WebGL2)
+> ergab 60 FPS in allen Testszenen. Das verbindliche **Mindestsystem** steht in
+> [`docs/MINDESTSYSTEM.md`](docs/MINDESTSYSTEM.md). Risiko R1 ist damit deutlich gesunken; die Regeln unten gelten weiterhin.
+
 Diese Regeln gelten von Anfang an, nicht erst als spätere Optimierung:
 
 1. **Orthografische Kamera, feste Blickwinkel.** Kein Frustum-Wahnsinn, alles ist vorhersehbar.

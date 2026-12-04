@@ -1,0 +1,241 @@
+{
+  "version": 1,
+  "id": "61d37b98-4908-4d44-8f0b-fdba82a21a21",
+  "label": "schule raum 054 PC",
+  "startedAt": "2026-12-04T08:55:03.123Z",
+  "durationMs": 27252,
+  "system": {
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "platform": "Win32",
+    "language": "de-DE",
+    "timezone": "Europe/Berlin",
+    "hardwareConcurrency": 4,
+    "deviceMemoryGB": 16,
+    "screen": {
+      "width": 1920,
+      "height": 1080,
+      "availWidth": 1920,
+      "availHeight": 1040,
+      "colorDepth": 24
+    },
+    "viewport": {
+      "width": 1279,
+      "height": 925
+    },
+    "devicePixelRatio": 1,
+    "maxTouchPoints": 0,
+    "cookiesEnabled": true,
+    "secureContext": true,
+    "webAssembly": true,
+    "connection": {
+      "effectiveType": "4g",
+      "downlinkMbps": 5.25,
+      "rttMs": 50,
+      "saveData": false
+    },
+    "localStorage": true,
+    "uaBrands": [
+      "Chromium 158",
+      "Not.A/Brand 24",
+      "Google Chrome 158"
+    ],
+    "uaHigh": {
+      "architecture": "x86",
+      "bitness": "64",
+      "brands": [
+        {
+          "brand": "Chromium",
+          "version": "158"
+        },
+        {
+          "brand": "Not.A/Brand",
+          "version": "24"
+        },
+        {
+          "brand": "Google Chrome",
+          "version": "158"
+        }
+      ],
+      "fullVersionList": [
+        {
+          "brand": "Chromium",
+          "version": "158.0.8127.37"
+        },
+        {
+          "brand": "Not.A/Brand",
+          "version": "24.0.0.0"
+        },
+        {
+          "brand": "Google Chrome",
+          "version": "158.0.8127.37"
+        }
+      ],
+      "mobile": false,
+      "model": "",
+      "platform": "Windows",
+      "platformVersion": "10.0.0"
+    },
+    "browser": "Chromium 158.0.8127.37",
+    "os": "Windows 10",
+    "storageQuotaMB": 10737,
+    "jsHeapLimitMB": 3586
+  },
+  "gpu": {
+    "webgl2": {
+      "available": true,
+      "vendor": "WebKit",
+      "renderer": "WebKit WebGL",
+      "unmaskedVendor": "Google Inc. (Intel)",
+      "unmaskedRenderer": "ANGLE (Intel, Intel(R) UHD Graphics 630 (0x00003E91) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+      "maxTextureSize": 16384,
+      "maxRenderbufferSize": 16384,
+      "maxViewportDims": [
+        32767,
+        32767
+      ],
+      "maxSamples": 16,
+      "extensionCount": 33,
+      "instancedArrays": true,
+      "majorPerformanceCaveat": false,
+      "software": false
+    },
+    "webgl1": {
+      "available": true,
+      "vendor": "WebKit",
+      "renderer": "WebKit WebGL",
+      "unmaskedVendor": "Google Inc. (Intel)",
+      "unmaskedRenderer": "ANGLE (Intel, Intel(R) UHD Graphics 630 (0x00003E91) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "version": "WebGL 1.0 (OpenGL ES 2.0 Chromium)",
+      "maxTextureSize": 16384,
+      "maxRenderbufferSize": 16384,
+      "maxViewportDims": [
+        32767,
+        32767
+      ],
+      "extensionCount": 35,
+      "instancedArrays": true,
+      "majorPerformanceCaveat": false,
+      "software": false
+    },
+    "webgpu": {
+      "available": true,
+      "vendor": "intel",
+      "architecture": "gen-9",
+      "device": null,
+      "description": null,
+      "fallbackAdapter": null
+    }
+  },
+  "cpu": {
+    "mathMs": 175.4,
+    "objectsMs": 67,
+    "simMs": 6.2,
+    "totalMs": 248.6,
+    "score": 60
+  },
+  "render3d": {
+    "ok": true,
+    "contextLost": false,
+    "threeRevision": "170",
+    "initMs": 10.4,
+    "stages": [
+      {
+        "key": "typical",
+        "label": "Spieltypisch: 200 Racks, instanziert",
+        "racks": 200,
+        "instanced": true,
+        "pixelRatio": 1,
+        "canvasPx": [
+          886,
+          498
+        ],
+        "drawCalls": 3,
+        "triangles": 12002,
+        "firstFrameMs": 48.5,
+        "frames": 302,
+        "avgFps": 60.4,
+        "low1pctFps": 59.5,
+        "medianFrameMs": 16.7,
+        "maxFrameMs": 16.8
+      },
+      {
+        "key": "large",
+        "label": "Großes RZ: 2000 Racks, instanziert",
+        "racks": 2000,
+        "instanced": true,
+        "pixelRatio": 1,
+        "canvasPx": [
+          886,
+          498
+        ],
+        "drawCalls": 3,
+        "triangles": 120002,
+        "firstFrameMs": 9.3,
+        "frames": 301,
+        "avgFps": 60.2,
+        "low1pctFps": 59.5,
+        "medianFrameMs": 16.7,
+        "maxFrameMs": 16.8
+      },
+      {
+        "key": "drawcalls",
+        "label": "Viele Draw-Calls: 400 Racks einzeln",
+        "racks": 400,
+        "instanced": false,
+        "pixelRatio": 1,
+        "canvasPx": [
+          886,
+          498
+        ],
+        "drawCalls": 801,
+        "triangles": 9602,
+        "firstFrameMs": 41.5,
+        "frames": 302,
+        "avgFps": 60.4,
+        "low1pctFps": 59.5,
+        "medianFrameMs": 16.7,
+        "maxFrameMs": 16.8
+      },
+      {
+        "key": "hidpi",
+        "label": "Hohe Auflösung: 200 Racks, Pixel-Ratio 2",
+        "racks": 200,
+        "instanced": true,
+        "pixelRatio": 2,
+        "canvasPx": [
+          1772,
+          996
+        ],
+        "drawCalls": 3,
+        "triangles": 12002,
+        "firstFrameMs": 6.7,
+        "frames": 301,
+        "avgFps": 60.2,
+        "low1pctFps": 59.5,
+        "medianFrameMs": 16.7,
+        "maxFrameMs": 16.8
+      }
+    ]
+  },
+  "render2d": {
+    "ok": true,
+    "boxes": 1000,
+    "frames": 240,
+    "avgFps": 60,
+    "low1pctFps": 38.9,
+    "medianFrameMs": 16.7,
+    "maxFrameMs": 34.6
+  },
+  "network": null,
+  "wsLong": null,
+  "visibilityLost": false,
+  "verdict": {
+    "level": "high",
+    "cls": "ok",
+    "title": "3D läuft gut: Qualität „Hoch“",
+    "notes": []
+  },
+  "errors": [],
+  "mode": "offline"
+}

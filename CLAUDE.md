@@ -17,10 +17,10 @@ Arbeitsweise, Umgebung, Fallstricke und Konventionen.
 - **Autoritativer Server** simuliert tick-basiert; der Client stellt nur dar und schickt Aktionen.
 - Hosting: **Docker Compose im Homelab** des Users hinter dem Reverse Proxy **Zoraxy** (TLS dort).
 - Max. 2 gleichzeitige Spieler, ca. 4 Accounts insgesamt.
-- **Status (2026-12-04):** Konzept fertig (`CONCEPT.md`). **M0 (PC-Diagnose) ist gebaut**
-  (`tools/diagnose/`), aber **noch nicht an echten Schul-PCs ausgeführt**. Sobald der User
-  Ergebnisse liefert: auswerten, in Abschnitt 8 eintragen, Qualitäts-Defaults ableiten. Danach
-  **M1** (Fundament). Siehe Abschnitt 6.
+- **Status (2026-12-04):** Konzept fertig (`CONCEPT.md`). **M0 abgeschlossen**: PC-Diagnose gebaut
+  (`tools/diagnose/`) und an einem Schul-PC ausgeführt. Ergebnis ist das verbindliche
+  **Mindestsystem: [`docs/MINDESTSYSTEM.md`](docs/MINDESTSYSTEM.md)** (Intel UHD 630, überall 60 FPS).
+  **Nächster Schritt: M1** (Fundament). Siehe Abschnitt 6.
 
 ---
 
@@ -152,7 +152,7 @@ Laptop ausgeführt werden. Dem User kurz sagen, was fehlt.
 
 ## 6. Nächste Schritte (Roadmap-Auszug, vollständig in CONCEPT.md Kapitel 10)
 
-### M0: Diagnose-Seite (GEBAUT, Ergebnisse ausstehend)
+### M0: Diagnose-Seite (ABGESCHLOSSEN → docs/MINDESTSYSTEM.md)
 Liegt in `tools/diagnose/` (Details: `tools/diagnose/README.md`). Zwei Varianten aus demselben Code
 (`public/diag.js`):
 - **Offline-Datei** `tools/diagnose/standalone/pc-diagnose.html`: eine HTML-Datei mit eingebettetem
@@ -243,8 +243,12 @@ Influencer), 1 Bot (BilligByte), Schwierigkeit wählbar, Slots, Autosave.
   braucht beim Build ggf. Build-Tools; im Multi-Stage-Build kompilieren.
 
 ### Ergebnisse der Schul-PC-Diagnose (M0)
-*Noch keine echten Schul-PC-Werte. Hier eintragen: GPU-Renderer, WebGL2 ja/nein, Software-Rendering,
-FPS der 4 Szenen, 2D-FPS, CPU-Score, Auflösung, (WebSocket ok?).*
+**Mindestsystem festgelegt → [`docs/MINDESTSYSTEM.md`](docs/MINDESTSYSTEM.md)** (verbindlich).
+Kurz: Schul-PC Raum 054, Windows 10, Chrome 158, **Intel UHD 630** (Hardware-WebGL2, kein
+Software-Rendering, WebGPU vorhanden), 4 Threads, CPU-Score 60, 1920×1080 @ DPR 1.
+**Alle 4 3D-Szenen 60 FPS (Vsync-Limit)**, auch 2000 Racks und 800 Draw-Calls; 2D 60 FPS.
+→ 3D-Plan wie im Konzept, Default-Qualität „Mittel“, Ziel 60 FPS im Vollbild, 2D-Fallback nur noch
+Notlösung (niedrige Priorität). Weitere Messungen in `tools/diagnose/results/` ablegen.
 
 Referenz (Cloud-Container, Chromium mit **Software-Rendering** SwiftShader, 4 Threads, 1366×768):
 3D typisch 59 / groß 38 / 800 Draw-Calls 58 / Pixel-Ratio 2 42 FPS, 2D 60 FPS, CPU-Score ~90.
