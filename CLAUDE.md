@@ -1,0 +1,244 @@
+# CLAUDE.md: Übergabe & Arbeitsanweisungen für Agents
+
+Diese Datei wird von Claude Code automatisch geladen. Sie enthält alles, was ein neuer Agent wissen
+muss, um an diesem Projekt weiterzuarbeiten, ohne bei 0 anzufangen.
+
+**Quelle der Wahrheit für Game Design und Architektur ist [`CONCEPT.md`](CONCEPT.md).** Lies sie
+vor jeder größeren Arbeit (mindestens Kapitel 1, 3, 4, 10, 11). Diese Datei hier ergänzt
+Arbeitsweise, Umgebung, Fallstricke und Konventionen.
+
+---
+
+## 1. Projekt in 30 Sekunden
+
+- Browserbasiertes **Semi-3D-Tycoon-Spiel „KI-Firma“** (Arbeitstitel): KI-Firma aufbauen,
+  Rechenzentren betreiben, forschen, gegen Bot-Firmen antreten, im Late Game eigene Hardware bauen.
+- Gespielt auch an **Schul-PCs**: nur Chrome, keine Installation, schwache Onboard-Grafik.
+- **Autoritativer Server** simuliert tick-basiert; der Client stellt nur dar und schickt Aktionen.
+- Hosting: **Docker Compose im Homelab** des Users hinter dem Reverse Proxy **Zoraxy** (TLS dort).
+- Max. 2 gleichzeitige Spieler, ca. 4 Accounts insgesamt.
+- **Status (2026-12-04):** Nur Konzept vorhanden (`CONCEPT.md`). **Noch kein Code.** Nächster
+  Schritt: Meilenstein **M0** (Diagnose-Seite), dann **M1** (Fundament). Siehe Abschnitt 6.
+
+---
+
+## 2. Zusammenarbeit mit dem User
+
+- **Sprache:** Mit dem User **Deutsch** sprechen. Spieltexte Deutsch (über i18n-Dateien).
+  Code, Bezeichner, Code-Kommentare und Commit-Messages **Englisch**.
+- **Hintergrund:** Starker Self-Hosting- und Infrastruktur-Hintergrund (Docker, Reverse Proxy,
+  Homelab), **wenig Erfahrung mit 3D und Game-Dev**. 3D- und Rendering-Entscheidungen kurz und
+  begründet erklären; Infrastruktur nicht über-erklären.
+- **Arbeitsweise, die der User ausdrücklich will:**
+  - Bei größeren Unklarheiten **erst Fragen stellen** (gesammelt, mit Vorschlag bzw. Default), nicht
+    stillschweigend annehmen.
+  - Annahmen **sichtbar als Annahme markieren** (in Dokumenten: `[Annahme]`).
+  - Der User antwortet oft knapp („default“, Nummernliste). „default“ heißt: der zuvor genannte
+    Vorschlag gilt.
+- **Wer programmiert:** „wenn möglich nur du“, also der Agent. Der User testet, hostet und entscheidet.
+- **Kein Pull Request**, solange der User nicht ausdrücklich danach fragt.
+- Grafik-Assets: Der User kann **kein Blender bedienen**. Der Agent erstellt Assets selbst (Abschnitt 5).
+
+---
+
+## 3. Getroffene Entscheidungen (nicht neu diskutieren)
+
+Alle Details in `CONCEPT.md`. Kurzliste:
+
+| Thema | Entscheidung |
+|---|---|
+| Rendering | **Client-seitig, Three.js (WebGL2)**, orthografische Iso-Kamera, Zoom, Drehung in 90°-Schritten. **Kein** Server-Side-Rendering/Streaming. |
+| Fallback | Spiel komplett über UI-Panels spielbar; ohne WebGL2: 2D-Canvas-Draufsicht bzw. UI-only. |
+| Sprache | **TypeScript** überall (User ist die Sprache egal). |
+| Backend | Node.js 22 LTS, **Fastify**, `@fastify/websocket`, Simulation in `worker_threads` (1 Worker pro aktiver Welt). |
+| Client-UI | **Svelte 5** + Vite; Three.js imperativ (kein react-three-fiber). |
+| Validierung | **Zod** für Netzwerk-Nachrichten **und** YAML-Konfigs. |
+| DB | **SQLite** (WAL) via better-sqlite3 + Drizzle; Weltzustand als komprimiertes JSON-Dokument mit `schemaVersion`. |
+| Container | **Ein** Container: `:8080` Spiel, `:8081` Admin. Volumes `./data`, `./backups`, `./config:ro`. |
+| Admin | Gleicher Container, eigener Port, **eigene Admin-Accounts getrennt von Spielern, ohne 2FA**. |
+| Auth | Keine Selbstregistrierung; Argon2id; serverseitige Sessions; Idle-Timeout 2 h; kein „angemeldet bleiben“; Passwortwechsel beim ersten Login. |
+| Offline | **Welt pausiert**, wenn niemand online ist. Keine Events offline. |
+| Welten | **Mehrere Slots** pro Account (Default 3); pro Spiel Schalter **privat / geteilt** (geteilt = 2 Menschen + Bots in einem Markt). Simulation von Anfang an „N Firmen pro Welt“. |
+| Tempo | 1 Tick = 1 Spielstunde; Pause/1×/2×/4× (1× = 1 Tick/s). **Event → Tempo auf 1×; auf „Leicht“ → Pause.** |
+| Endgame | Wählbare Siegbedingungen + Endlos-Modus + **accountübergreifende Bestenliste**. |
+| Inhalte | Alle Firmen-, Modell- und Hardware-Namen **fiktiv** (keine echten Marken). Leicht humorvoll. Sound standardmäßig stumm. |
+| Balancing | Alles in YAML unter `config/` (Hardware, Modelle, Forschung, Events, Bots, Schwierigkeit, Regionen …). Keine Balancing-Zahlen hart im Code. |
+
+Offene Annahmen und Entscheidungen: `CONCEPT.md` Kapitel 11. Wenn eine davon für die aktuelle
+Arbeit relevant wird, **den User fragen**.
+
+---
+
+## 4. Umgebung & Infrastruktur
+
+### 4.1 Rechner
+
+| Rechner | Rolle | Specs |
+|---|---|---|
+| **Homelab-Server** | Produktion (Docker Compose hinter Zoraxy) | Ryzen 9 8945HX (16C/32T), 30 GB DDR5, nur iGPU (Radeon 610M). Leistung ist kein Engpass. |
+| **Dev-Laptop** (neu eingerichtet) | Claude Code + Blender MCP, lokale Tests | Ryzen 9 5900HX, 32 GB DDR4, **RTX 3060** (Laptop). Betriebssystem beim User erfragen bzw. selbst prüfen. |
+| **Schul-PCs** | Ziel-Clients | **Chrome**, vermutlich Onboard-Grafik, Auflösung unbekannt (Annahme ≥ 1366×768). Ein anderes 3D-Spiel des Users (3D-UNO, Docker-basiert, WebSockets) läuft dort, also sind WebGL und WebSockets sehr wahrscheinlich ok. |
+
+### 4.2 Dev-Laptop: Hinweise
+
+- Die **RTX 3060 ist NICHT repräsentativ** für Schul-PCs. Performance-Aussagen immer mit Drosselung
+  prüfen:
+  - Chrome DevTools Protocol: `Emulation.setCPUThrottlingRate` (z. B. Faktor 4–6),
+  - Viewport 1366×768, `devicePixelRatio` 1,
+  - Qualitätsstufe „Niedrig“ erzwingen,
+  - FPS und Draw-Calls (`renderer.info.render.calls`) loggen. Ziel: < 100 Draw-Calls, stabile 30 FPS.
+- Die eigentliche Wahrheit liefert die **M0-Diagnose-Seite an echten Schul-PCs** (Ergebnisse vom
+  User erfragen und hier in Abschnitt 8 eintragen).
+- Docker lokal nutzen, um `docker compose up` exakt wie im Homelab zu testen.
+- Playwright mit echter GPU (headed oder `--use-angle=...`) ist hier möglich, in Cloud-Containern nur
+  Software-Rendering (SwiftShader). WebGL-Screenshots also bevorzugt auf dem Laptop machen.
+
+### 4.3 Hosting-Details
+
+- Zoraxy übernimmt Domain + TLS und leitet HTTP/WebSocket an den Host-Port weiter.
+- App muss `X-Forwarded-For`/`-Proto` **nur von Zoraxy** vertrauen (Env `TRUSTED_PROXIES`).
+- Cookies: `__Host-session`, `Secure`, `HttpOnly`, `SameSite=Lax`. WebSocket-Upgrade prüft `Origin`
+  gegen `PUBLIC_URL`. Heartbeat alle 25 s.
+- Admin-Port 8081 wird in Zoraxy per IP-Allowlist (LAN/VPN) abgeschottet (Annahme A8).
+- Ziel: Alles startet mit `docker compose up -d`. Erster Admin per CLI im Container, kein
+  Standardpasswort.
+- Domains sind noch offen (Entscheidung D1). Platzhalter im Code: `game.example.de` / `admin.game.example.de`.
+
+---
+
+## 5. Blender & 3D-Assets
+
+### 5.1 Strategie (aus CONCEPT.md 3.6)
+
+1. **MVP:** Modelle **prozedural im Code** (Three.js-Geometrien, Vertex Colors). Kein Blender nötig.
+   Nicht auf Blender warten, um M3 fertig zu machen.
+2. **Ab M9 (oder früher, wenn Zeit):** Schönere Modelle mit **Blender**, gesteuert vom Agent über
+   **Blender MCP** auf dem Laptop.
+3. Ergänzend CC0-Assets (Lizenz in `assets/LICENSES.md` dokumentieren).
+
+### 5.2 Regeln für Blender-Arbeit
+
+- **Reproduzierbarkeit vor Klickerei:** Jedes Modell entsteht durch ein **Python-Skript im Repo**
+  (`assets-src/blender/<name>.py`). Auch wenn man interaktiv über MCP arbeitet: Den finalen Code als
+  Skript speichern, sodass `blender --background --python assets-src/blender/<name>.py` das Asset
+  ohne MCP identisch neu erzeugt. Kein Modell, das nur in einer `.blend`-Datei existiert.
+- Die verfügbaren Blender-MCP-Tools zuerst auflisten (sie heißen meist `mcp__blender__*`) und prüfen,
+  ob Code-Ausführung und Viewport-Screenshots unterstützt werden. Screenshots zur Sichtkontrolle nutzen.
+- **Export:** glTF Binary (`.glb`) nach `client/public/models/<name>.glb`.
+  Einstellungen: `+Y up`, Modifier anwenden, nur ausgewählte Objekte, **keine** Kameras/Lichter,
+  Vertex Colors exportieren, keine Animationen außer wo nötig. Anfangs keine Draco-Kompression
+  (Modelle sind winzig; spart den Decoder).
+- **Stilvorgaben (Low-Poly):**
+  - Einheiten: **1 Blender-Einheit = 1 m**. **1 Bau-Kachel = 1 × 1 m.**
+  - Ursprung (Origin) **unten mittig** auf der Grundfläche; Transforms anwenden (Scale = 1).
+  - Flat Shading, **keine Texturen**; Farben über Vertex Colors oder wenige Materialien aus der
+    Spielpalette (Palette als `client/src/render/palette.ts` und in den Blender-Skripten identisch
+    definieren).
+  - **Dreiecks-Budgets:** Server-Einschub ≤ 100, Rack ≤ 300, Kühlgerät/USV ≤ 400, Deko ≤ 500,
+    Gebäude-Außenansicht ≤ 2.000.
+  - Animierbare Teile als **eigene, benannte Objekte**: `fan_*` (Lüfter, dreht um lokale Achse),
+    `led_*` (Status-LED, Farbe per Code), `door_*`. Der Code findet sie per Name.
+  - Maßstab-Referenz: Rack 0,6 × 1,0 × 2,0 m (B × T × H), 42 HE; Mensch ~1,75 m.
+- Fiktive Gestaltung: keine echten Logos oder Markennamen auf Modellen.
+
+### 5.3 Wenn Blender MCP nicht verfügbar ist
+
+Kein Blocker. Weiter mit prozeduralen Modellen im Code bzw. Blender-Skripten, die später auf dem
+Laptop ausgeführt werden. Dem User kurz sagen, was fehlt.
+
+---
+
+## 6. Nächste Schritte (Roadmap-Auszug, vollständig in CONCEPT.md Kapitel 10)
+
+### M0: Diagnose-Seite (als Erstes!)
+Minimaler Container (darf bereits das spätere Projektgerüst nutzen) mit **einer** Seite, die anzeigt:
+- WebGL2 verfügbar? `UNMASKED_RENDERER_WEBGL` (GPU-Name), max. Texturgröße
+- FPS-Benchmark: orthografische Szene mit 200 instanzierten Racks, 10 s, Ø/min FPS, Draw-Calls
+- WebSocket-Echo-Test durch Zoraxy (Latenz, Verbindung nach 5 min noch offen?)
+- Bildschirmauflösung, `devicePixelRatio`, `navigator.hardwareConcurrency`, Chrome-Version
+- Ergebnis als kopierbarer Text bzw. optional per POST an den Server geloggt (ohne personenbezogene Daten)
+
+Danach den User bitten, die Seite an 2–3 Schul-PCs zu öffnen, und die Ergebnisse in Abschnitt 8 eintragen.
+
+### M1: Fundament
+Monorepo-Struktur (Abschnitt 7), Dockerfile (multi-stage), Compose, Fastify, SQLite + Migrationen,
+Login/Sessions/Rate-Limit, Admin-Panel (Accounts anlegen/sperren/löschen/Passwort-Reset,
+Welten/Snapshots verwalten), Admin-CLI, Backup-Job, WebSocket mit Reconnect, leere Iso-Szene.
+
+### M2–M3: Simulationskern und MVP (Phase 1 spielbar)
+1 Open-Weight-Modell (Kiwi-8B), 5 Forschungsknoten (M1, E1, E2, R1, R4), 3 Events (Sicherung, Lüfter,
+Influencer), 1 Bot (BilligByte), Schwierigkeit wählbar, Slots, Autosave.
+
+**Vor jedem Meilenstein:** kurz den Plan mit dem User abstimmen, wenn etwas vom Konzept abweicht.
+
+---
+
+## 7. Code-Konventionen (geplant, beim Aufsetzen von M1 umsetzen)
+
+```
+/
+├── CONCEPT.md, CLAUDE.md, README.md
+├── docker-compose.yml, Dockerfile, .dockerignore
+├── package.json               # npm workspaces
+├── shared/                    # Typen, Zod-Schemas, Protokoll, Simulation (pure functions!)
+│   └── src/sim/               # tick(), Markt, Kunden, Forschung, Events, Bots
+├── server/                    # Fastify, Auth, DB, WorldManager, Worker, Admin-API, CLI
+├── client/                    # Svelte-UI + Three.js-Renderer
+│   ├── src/render/            # Szene, Kamera, Modelle (prozedural), palette.ts
+│   └── public/models/         # exportierte .glb
+├── admin/                     # Admin-UI (Svelte), eigener Build, ausgeliefert auf :8081
+├── config/                    # Default-Balancing-YAMLs (im Image), Overrides per Volume
+├── assets-src/blender/        # Blender-Python-Skripte → .glb
+└── tools/                     # Headless-Balancing-Runner, Diagnose-Seite (M0)
+```
+
+- **Simulation ist pur und deterministisch:** `tick(state, actions, config, rng) → state'`. Kein
+  `Date.now()`, kein `Math.random()` in `shared/src/sim/`; nur der geseedete RNG im State. So
+  funktionieren Tests, Headless-Balancing und Replays.
+- Bots benutzen **dieselbe Aktions-API** wie Spieler. Keine Sonderwege, Boni nur über `difficulty.yaml`.
+- Client schickt nur Absichten; Server validiert alles (Zod) und schickt Deltas (≤ 4/s).
+- Keine Balancing-Zahl im Code: alles in `config/*.yaml` mit Zod-Schema.
+- Tests mit Vitest; die Simulation braucht gute Unit-Tests.
+- Rendering-Regeln (CONCEPT.md 2.3): Render-on-Demand, InstancedMesh, keine Echtzeit-Schatten,
+  Lambert/Toon-Materialien, Pixel Ratio ≤ 1,5, 30-FPS-Cap, Qualitätsstufen.
+- **Three.js ab r163 unterstützt nur WebGL2.** Kein WebGL1-Fallback über Three.js möglich, daher der
+  2D-Canvas-Fallback.
+- Keine Secrets ins Repo (`.env` ist in `.gitignore`; Beispielwerte in `.env.example`).
+
+---
+
+## 8. Wissen & Fallstricke
+
+### Git / GitHub
+- Repo: `ByQuadiix/Game-In-School`. **Das Repo verwendet SHA-256-Objekte** (`git rev-parse
+  --show-object-format` → `sha256`). Ein Klon, der versehentlich als SHA-1-Repo angelegt wurde
+  (z. B. `git init` + `remote add`), kann **nicht** pushen („the receiving end does not support this
+  repository's hash algorithm“ / „mismatched algorithms“). Lösung: immer per `git clone` arbeiten
+  (übernimmt das Format) und git ≥ 2.29 nutzen. Manche Tools/IDEs haben mit SHA-256-Repos Probleme.
+  Falls etwas Seltsames passiert, zuerst daran denken.
+- `main` enthält nur die README. Arbeit bisher auf Branch `claude/awesome-curie-8xfzr2`
+  (Commits: README → CONCEPT.md → CLAUDE.md). In anderen Sessions kann ein anderer Branch vorgegeben
+  sein. Dann diesen nutzen und vorher den vorhandenen Branch mergen bzw. darauf aufbauen.
+- Ohne ausdrückliche Bitte: keine PRs, kein Push auf `main`.
+
+### Technisches Wissen
+- Chrome kann WebGL auf blocklisteten GPUs/Treibern deaktivieren oder auf Software-Rendering fallen;
+  deshalb M0 und Fallbacks.
+- SQLite: WAL-Modus aktivieren, Backups mit der Online-Backup-API (nicht Datei einfach kopieren,
+  während geschrieben wird).
+- `@node-rs/argon2` liefert Prebuilt-Binaries (kein Compiler im Image nötig). `better-sqlite3`
+  braucht beim Build ggf. Build-Tools; im Multi-Stage-Build kompilieren.
+
+### Ergebnisse der Schul-PC-Diagnose (M0)
+*Noch keine. Hier eintragen: GPU-Renderer, WebGL2 ja/nein, FPS (Ø/min), Auflösung, WebSocket ok?*
+
+---
+
+## 9. Pflege dieser Datei
+
+Am Ende jeder größeren Arbeitssitzung diese Datei aktualisieren:
+- Status in Abschnitt 1 (welcher Meilenstein ist fertig?),
+- neue Entscheidungen des Users in Abschnitt 3 (und ggf. `CONCEPT.md`),
+- neue Fallstricke in Abschnitt 8.
+
+Halte sie knapp. Details gehören in `CONCEPT.md` oder in den Code.
