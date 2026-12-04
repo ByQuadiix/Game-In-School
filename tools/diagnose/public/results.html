@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KI-Firma · Diagnose-Ergebnisse</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main style="max-width: 1400px">
+    <header>
+      <h1>Diagnose-Ergebnisse</h1>
+      <p class="lead">Alle eingesendeten Tests, neueste zuerst. Pro Testlauf wird nur die letzte Version angezeigt.</p>
+    </header>
+    <section class="card">
+      <div class="row" style="margin-top:0">
+        <button id="reload" type="button">Neu laden</button>
+        <button id="download-all" type="button">Alle als JSON herunterladen</button>
+        <span id="count" class="hint" style="margin:0"></span>
+      </div>
+      <div class="scroll" style="margin-top:16px">
+        <table class="results-table" id="table"></table>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Details</h2>
+      <p class="hint" id="detail-hint">Zeile anklicken, um den vollständigen Bericht zu sehen.</p>
+      <pre id="detail"></pre>
+    </section>
+  </main>
+  <script type="module" src="/static/results.js"></script>
+</body>
+</html>

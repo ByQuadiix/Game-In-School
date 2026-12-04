@@ -1,0 +1,14 @@
+# M0: PC-Diagnose. Start: docker compose up -d --build
+services:
+  diagnose:
+    build: .
+    image: ki-firma-diagnose:latest
+    container_name: ki-firma-diagnose
+    restart: unless-stopped
+    ports:
+      - "8090:8080"            # Host-Port 8090 -> in Zoraxy als Ziel eintragen
+    environment:
+      # Optional: schützt die Ergebnis-Übersicht (/results?token=...). Leer = offen.
+      RESULTS_TOKEN: "${RESULTS_TOKEN:-}"
+    volumes:
+      - ./data:/data           # eingesendete Ergebnisse als JSON-Dateien

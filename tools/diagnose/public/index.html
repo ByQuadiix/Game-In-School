@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KI-Firma · PC-Diagnose</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>PC-Diagnose</h1>
+      <p class="lead" id="lead">Prüft, wie gut dieser Computer und dieses Netzwerk das geplante 3D-Spiel darstellen können.
+        Dauer: ca. 1 Minute. Es werden nur technische Daten erfasst (Browser, Grafikchip, Bildschirm, Messwerte),
+        keine Namen und keine Dateien.</p>
+    </header>
+
+    <section class="card" id="start-card">
+      <label for="label">Wo wird getestet?</label>
+      <input id="label" type="text" maxlength="80" placeholder="z. B. Schule Raum 204, PC 3" autocomplete="off">
+      <p class="hint">Hilft, die Ergebnisse später zuzuordnen. Bitte keine Namen von Personen.</p>
+      <div class="row">
+        <button id="start" type="button" class="primary">Test starten</button>
+        <label class="check"><input id="send" type="checkbox" checked> Ergebnis an den Server senden</label>
+      </div>
+      <p class="hint">Während des Tests bitte dieses Fenster im Vordergrund lassen und nichts anderes tun.</p>
+    </section>
+
+    <section class="card hidden" id="progress-card">
+      <h2>Fortschritt</h2>
+      <ol id="steps"></ol>
+      <div id="stage" aria-hidden="true"></div>
+    </section>
+
+    <section class="card hidden" id="result-card">
+      <h2>Ergebnis</h2>
+      <div id="verdict"></div>
+      <div id="summary"></div>
+      <div class="row">
+        <button id="copy" type="button">Bericht kopieren</button>
+        <button id="download" type="button">JSON herunterladen</button>
+        <button id="longws" type="button">Verbindungs-Dauertest (5 min)</button>
+      </div>
+      <p id="submit-status" class="hint"></p>
+      <p id="longws-status" class="hint"></p>
+      <details>
+        <summary>Bericht als Text</summary>
+        <textarea id="report-text" readonly rows="18"></textarea>
+      </details>
+    </section>
+
+    <noscript><p class="card">Dieser Test braucht JavaScript.</p></noscript>
+  </main>
+  <script type="module" src="/static/diag.js"></script>
+</body>
+</html>

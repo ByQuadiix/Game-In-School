@@ -17,8 +17,10 @@ Arbeitsweise, Umgebung, Fallstricke und Konventionen.
 - **Autoritativer Server** simuliert tick-basiert; der Client stellt nur dar und schickt Aktionen.
 - Hosting: **Docker Compose im Homelab** des Users hinter dem Reverse Proxy **Zoraxy** (TLS dort).
 - Max. 2 gleichzeitige Spieler, ca. 4 Accounts insgesamt.
-- **Status (2026-12-04):** Nur Konzept vorhanden (`CONCEPT.md`). **Noch kein Code.** Nächster
-  Schritt: Meilenstein **M0** (Diagnose-Seite), dann **M1** (Fundament). Siehe Abschnitt 6.
+- **Status (2026-12-04):** Konzept fertig (`CONCEPT.md`). **M0 (PC-Diagnose) ist gebaut**
+  (`tools/diagnose/`), aber **noch nicht an echten Schul-PCs ausgeführt**. Sobald der User
+  Ergebnisse liefert: auswerten, in Abschnitt 8 eintragen, Qualitäts-Defaults ableiten. Danach
+  **M1** (Fundament). Siehe Abschnitt 6.
 
 ---
 
@@ -150,8 +152,19 @@ Laptop ausgeführt werden. Dem User kurz sagen, was fehlt.
 
 ## 6. Nächste Schritte (Roadmap-Auszug, vollständig in CONCEPT.md Kapitel 10)
 
-### M0: Diagnose-Seite (als Erstes!)
-Minimaler Container (darf bereits das spätere Projektgerüst nutzen) mit **einer** Seite, die anzeigt:
+### M0: Diagnose-Seite (GEBAUT, Ergebnisse ausstehend)
+Liegt in `tools/diagnose/` (Details: `tools/diagnose/README.md`). Zwei Varianten aus demselben Code
+(`public/diag.js`):
+- **Offline-Datei** `tools/diagnose/standalone/pc-diagnose.html`: eine HTML-Datei mit eingebettetem
+  Three.js, per Doppelklick in Chrome. Kein Netzwerktest. **Diese nutzt der User zuerst.** Neu bauen
+  mit `npm run build:standalone` (esbuild).
+- **Server-Variante** `node server.mjs` bzw. `docker compose up -d --build` (Host-Port 8090): zusätzlich
+  HTTP-Ping, Download, WebSocket-Echo, 5-min-WebSocket-Dauertest, Proxy-Header-Check, Ergebnisse
+  in `data/results/*.json`, Übersicht `/results`. Lokal getestet; **Docker-Image noch nie gebaut**
+  (Docker Hub war aus der Cloud-Umgebung rate-limited).
+
+Ergebnisse kommen vom User als kopierter Text oder JSON. Ablageort im Repo:
+`tools/diagnose/results/<ort>.json`. Ursprüngliche Anforderungen (alle umgesetzt):
 - WebGL2 verfügbar? `UNMASKED_RENDERER_WEBGL` (GPU-Name), max. Texturgröße
 - FPS-Benchmark: orthografische Szene mit 200 instanzierten Racks, 10 s, Ø/min FPS, Draw-Calls
 - WebSocket-Echo-Test durch Zoraxy (Latenz, Verbindung nach 5 min noch offen?)
@@ -230,7 +243,19 @@ Influencer), 1 Bot (BilligByte), Schwierigkeit wählbar, Slots, Autosave.
   braucht beim Build ggf. Build-Tools; im Multi-Stage-Build kompilieren.
 
 ### Ergebnisse der Schul-PC-Diagnose (M0)
-*Noch keine. Hier eintragen: GPU-Renderer, WebGL2 ja/nein, FPS (Ø/min), Auflösung, WebSocket ok?*
+*Noch keine echten Schul-PC-Werte. Hier eintragen: GPU-Renderer, WebGL2 ja/nein, Software-Rendering,
+FPS der 4 Szenen, 2D-FPS, CPU-Score, Auflösung, (WebSocket ok?).*
+
+Referenz (Cloud-Container, Chromium mit **Software-Rendering** SwiftShader, 4 Threads, 1366×768):
+3D typisch 59 / groß 38 / 800 Draw-Calls 58 / Pixel-Ratio 2 42 FPS, 2D 60 FPS, CPU-Score ~90.
+Liegen Schul-PCs deutlich darunter, ist die GPU oder CPU dort sehr schwach.
+
+**Wie die Ergebnisse das Spiel beeinflussen (Entscheidungsregeln):**
+- „3D spieltypisch“ ≥ 30 FPS auf allen Schul-PCs → Plan wie im Konzept, Default-Qualität „Mittel“.
+- 20–30 FPS → Default „Niedrig“, LED-/Lüfter-Animationen standardmäßig aus, Render-on-Demand strikt.
+- < 20 FPS oder Software-Rendering → 2D-Fallback früher (schon in M3) und als Default für diese PCs.
+- WebGL2 fehlt → 2D-Fallback ist Pflicht für das MVP.
+- „Pixel-Ratio 2“ deutlich langsamer → Pixel-Ratio im Spiel auf 1 bis 1,25 begrenzen.
 
 ---
 

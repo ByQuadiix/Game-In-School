@@ -1,0 +1,22 @@
+{
+  "name": "ki-firma-diagnose",
+  "version": "1.0.0",
+  "private": true,
+  "description": "M0: Hardware-/Browser-Diagnose fuer Schul-PCs",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs",
+    "build:standalone": "node standalone/build.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "three": "0.170.0",
+    "ws": "8.18.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.0"
+  }
+}
