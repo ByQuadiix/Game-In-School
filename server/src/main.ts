@@ -1,0 +1,67 @@
+import { ConfigError } from '@ki-firma/shared/config';
+import { scheduleBackups } from './backup.ts';
+import { createContext } from './context.ts';
+import { cookieWarning, loadEnv } from './env.ts';
+import { buildAdminApp } from './http/admin.ts';
+import { buildGameApp } from './http/game.ts';
+
+async function main(): Promise<void> {
+  const env = loadEnv();
+  const ctx = createContext(env);
+
+  const game = await buildGameApp(ctx);
+  const admin = await buildAdminApp(ctx, { logger: game.log });
+  const log = game.log;
+
+  log.info(
+    { configHash: ctx.config.hash, overrides: ctx.config.overrides, dataDir: env.DATA_DIR },
+    'config loaded',
+  );
+  const warning = cookieWarning(env);
+  if (warning) log.warn(warning);
+  if (!env.TRUSTED_PROXIES.length) {
+    log.warn(
+      'TRUSTED_PROXIES is empty: client IPs are taken from the TCP connection (fine without a proxy)',
+    );
+  }
+  if (ctx.admins.list().length === 0) {
+    log.warn('No admin exists yet. Create one with: node dist/cli.js admin create <name>');
+  }
+
+  const purge = setInterval(() => {
+    ctx.playerSessions.purgeExpired();
+    ctx.adminSessions.purgeExpired();
+  }, 3600_000);
+  purge.unref();
+
+  const backups = scheduleBackups(ctx, log);
+  log.info({ next: backups.nextRun()?.toISOString(), dir: env.BACKUP_DIR }, 'backup scheduled');
+
+  await game.listen({ host: env.HOST, port: env.GAME_PORT });
+  await admin.listen({ host: env.HOST, port: env.ADMIN_PORT });
+
+  let stopping = false;
+  const shutdown = async (signal: string) => {
+    if (stopping) return;
+    stopping = true;
+    log.info({ signal }, 'shutting down');
+    clearInterval(purge);
+    backups.stop();
+    const force = setTimeout(() => process.exit(1), 10_000);
+    force.unref();
+    await Promise.allSettled([game.close(), admin.close()]);
+    ctx.close();
+    process.exit(0);
+  };
+  process.on('SIGTERM', () => void shutdown('SIGTERM'));
+  process.on('SIGINT', () => void shutdown('SIGINT'));
+}
+
+main().catch((err) => {
+  if (err instanceof ConfigError) {
+    console.error(err.message);
+  } else {
+    console.error(err);
+  }
+  process.exit(1);
+});

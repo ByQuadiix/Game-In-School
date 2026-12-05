@@ -22,7 +22,8 @@ export class ConfigError extends Error {
 }
 
 type Plain = Record<string, unknown>;
-const isPlain = (v: unknown): v is Plain => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isPlain = (v: unknown): v is Plain =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** Objects are merged recursively; arrays and scalars in the override replace the default. */
 export function deepMerge(base: unknown, override: unknown): unknown {
