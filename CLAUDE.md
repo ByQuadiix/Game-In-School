@@ -78,8 +78,8 @@ Arbeit relevant wird, **den User fragen**.
 | Rechner | Rolle | Specs |
 |---|---|---|
 | **Homelab-Server** | Produktion (Docker Compose hinter Zoraxy) | Ryzen 9 8945HX (16C/32T), 30 GB DDR5, nur iGPU (Radeon 610M). Leistung ist kein Engpass. |
-| **Dev-Laptop** (neu eingerichtet) | Claude Code + Blender MCP, lokale Tests | Ryzen 9 5900HX, 32 GB DDR4, **RTX 3060** (Laptop). Betriebssystem beim User erfragen bzw. selbst prüfen. |
-| **Schul-PCs** | Ziel-Clients | **Chrome**, vermutlich Onboard-Grafik, Auflösung unbekannt (Annahme ≥ 1366×768). Ein anderes 3D-Spiel des Users (3D-UNO, Docker-basiert, WebSockets) läuft dort, also sind WebGL und WebSockets sehr wahrscheinlich ok. |
+| **Dev-Laptop** (neu eingerichtet) | Claude Code + Blender MCP, lokale Tests | Ryzen 9 5900HX, 32 GB DDR4, **RTX 3060** (Laptop). Betriebssystem beim User erfragen bzw. selbst prüfen. Einrichtung: [`docs/LAPTOP-SETUP.md`](docs/LAPTOP-SETUP.md). |
+| **Schul-PCs** | Ziel-Clients | Gemessen: Windows 10, Chrome 158, Intel UHD 630, 4 Threads, 1920×1080. Verbindlich: [`docs/MINDESTSYSTEM.md`](docs/MINDESTSYSTEM.md). WebSockets laufen dort (3D-UNO des Users). |
 
 ### 4.2 Dev-Laptop: Hinweise
 
@@ -229,10 +229,11 @@ Influencer), 1 Bot (BilligByte), Schwierigkeit wählbar, Slots, Autosave.
   repository's hash algorithm“ / „mismatched algorithms“). Lösung: immer per `git clone` arbeiten
   (übernimmt das Format) und git ≥ 2.29 nutzen. Manche Tools/IDEs haben mit SHA-256-Repos Probleme.
   Falls etwas Seltsames passiert, zuerst daran denken.
-- `main` enthält nur die README. Arbeit bisher auf Branch `claude/awesome-curie-8xfzr2`
-  (Commits: README → CONCEPT.md → CLAUDE.md). In anderen Sessions kann ein anderer Branch vorgegeben
-  sein. Dann diesen nutzen und vorher den vorhandenen Branch mergen bzw. darauf aufbauen.
-- Ohne ausdrückliche Bitte: keine PRs, kein Push auf `main`.
+- `main` ist der aktuelle Stand (bisher per Fast-Forward von `claude/awesome-curie-8xfzr2`
+  zusammengeführt, auf ausdrückliche Bitte des Users). In anderen Sessions kann ein anderer Branch
+  vorgegeben sein: dann von `main` aus arbeiten.
+- Ohne ausdrückliche Bitte: keine PRs, kein Push auf `main`. Der User bittet aber oft am Ende mit
+  „führe die Branches zusammen“ darum; dann Fast-Forward von `main` auf den Arbeitsbranch.
 
 ### Technisches Wissen
 - Chrome kann WebGL auf blocklisteten GPUs/Treibern deaktivieren oder auf Software-Rendering fallen;
