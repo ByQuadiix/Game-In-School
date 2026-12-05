@@ -20,9 +20,10 @@ Arbeitsweise, Umgebung, Fallstricke und Konventionen.
 - **Status (2026-12-04):** Konzept fertig (`CONCEPT.md`). **M0 abgeschlossen**: PC-Diagnose gebaut
   (`tools/diagnose/`) und an einem Schul-PC ausgeführt. Ergebnis ist das verbindliche
   **Mindestsystem: [`docs/MINDESTSYSTEM.md`](docs/MINDESTSYSTEM.md)** (Intel UHD 630, überall 60 FPS).
-  **2026-12-05:** Dev-Laptop eingerichtet und geprüft (Abschnitt 4.2), M0-Docker-Image erstmals
-  erfolgreich gebaut. M1-Plan mit dem User abgestimmt (Abschnitt 6). **Nächster Schritt: M1**
-  auf Branch `m1-fundament`.
+  **2026-12-05:** Dev-Laptop eingerichtet und geprüft (Abschnitt 4.2). **M1 (Fundament) fertig** auf
+  Branch `m1-fundament` (noch nicht auf `main`): Monorepo, Server mit Auth/Admin/WebSocket, CLI,
+  Backups, Spiel-Client mit leerer 3D-Garage, Admin-Panel, Docker. Details und Offenes: Abschnitt 6.
+  **Nächster Schritt: M2** (Simulationskern), vorher Plan mit dem User abstimmen.
 
 ---
 
@@ -58,7 +59,7 @@ Alle Details in `CONCEPT.md`. Kurzliste:
 | Client-UI | **Svelte 5** + Vite; Three.js imperativ (kein react-three-fiber). |
 | Validierung | **Zod** für Netzwerk-Nachrichten **und** YAML-Konfigs. |
 | DB | **SQLite** (WAL) via better-sqlite3 + Drizzle; Weltzustand als komprimiertes JSON-Dokument mit `schemaVersion`. |
-| Container | **Ein** Container: `:8080` Spiel, `:8081` Admin. Volumes `./data`, `./backups`, `./config:ro`. |
+| Container | **Ein** Container: `:8080` Spiel, `:8081` Admin. Volumes `./data`, `./backups`, `./config-overrides:/config:ro` (Overrides heißen im Homelab `config-overrides`, weil `config/` im Repo die Defaults sind). Läuft als UID 1000. |
 | Admin | Gleicher Container, eigener Port, **eigene Admin-Accounts getrennt von Spielern, ohne 2FA**. |
 | Auth | Keine Selbstregistrierung; Argon2id; serverseitige Sessions; Idle-Timeout 2 h; kein „angemeldet bleiben“; Passwortwechsel beim ersten Login. **Passwörter: min. 8 Zeichen, mind. eine Ziffer und ein Sonderzeichen.** |
 | Offline | **Welt pausiert**, wenn niemand online ist. Keine Events offline. |
@@ -201,7 +202,7 @@ Ergebnisse kommen vom User als kopierter Text oder JSON. Ablageort im Repo:
 
 Danach den User bitten, die Seite an 2–3 Schul-PCs zu öffnen, und die Ergebnisse in Abschnitt 8 eintragen.
 
-### M1: Fundament
+### M1: Fundament (FERTIG 2026-12-05, Branch `m1-fundament`)
 Monorepo-Struktur (Abschnitt 7), Dockerfile (multi-stage), Compose, Fastify, SQLite + Migrationen,
 Login/Sessions/Rate-Limit, Admin-Panel (Accounts anlegen/sperren/löschen/Passwort-Reset,
 Welten/Snapshots verwalten), Admin-CLI, Backup-Job, WebSocket mit Reconnect, leere Iso-Szene.
@@ -219,6 +220,19 @@ Welten/Snapshots verwalten), Admin-CLI, Backup-Job, WebSocket mit Reconnect, lee
 - Reihenfolge: 1 Gerüst, 2 shared, 3 Server-Grundgerüst, 4 DB, 5 CLI, 6 Spieler-Login,
   7 Admin, 8 WebSocket, 9 Client + Iso-Szene, 10 Backup, 11 Docker, 12 Betriebsdoku.
 
+**Ergebnis / geprüft:** 38 Vitest-Tests (Auth, Sessions, Lockout, Rate-Limit, Proxy-Header, Origin,
+WebSocket inkl. Ersetzen/Sperren/Heartbeat, Admin-API, Backup, Konfig-Lader). Browser-Ende-zu-Ende
+(`tools/e2e/`) gegen gebauten Server **und** Docker-Container. Reconnect über Container-Neustart
+(~1,6 s, Sitzung bleibt). 60 FPS bei CPU ×4, 1920×1080. Image 467 MB, Start bis healthy < 10 s.
+
+**Noch offen / vom User zu testen:**
+- Deployment im Homelab hinter Zoraxy (VPS + WireGuard): `TRUSTED_PROXIES`, echte Client-IP im
+  Protokoll, WebSocket über `wss://ai-game.quadiix.net`.
+- CLI-Passworteingabe im Terminal (TTY, `docker compose exec` ohne `-T`) ist nur über Pipe getestet.
+- Build an einem Schul-PC öffnen (Login + Szene).
+- Admin-Domain ist [Annahme] `admin.ai-game.quadiix.net`.
+- Snapshots (anlegen/wiederherstellen/exportieren) und „Konfig neu laden“: in M2 (vereinbart).
+
 ### M2–M3: Simulationskern und MVP (Phase 1 spielbar)
 1 Open-Weight-Modell (Kiwi-8B), 5 Forschungsknoten (M1, E1, E2, R1, R4), 3 Events (Sicherung, Lüfter,
 Influencer), 1 Bot (BilligByte), Schwierigkeit wählbar, Slots, Autosave.
@@ -227,7 +241,7 @@ Influencer), 1 Bot (BilligByte), Schwierigkeit wählbar, Slots, Autosave.
 
 ---
 
-## 7. Code-Konventionen (geplant, beim Aufsetzen von M1 umsetzen)
+## 7. Code-Konventionen (seit M1 umgesetzt)
 
 ```
 /
@@ -241,10 +255,26 @@ Influencer), 1 Bot (BilligByte), Schwierigkeit wählbar, Slots, Autosave.
 │   ├── src/render/            # Szene, Kamera, Modelle (prozedural), palette.ts
 │   └── public/models/         # exportierte .glb
 ├── admin/                     # Admin-UI (Svelte), eigener Build, ausgeliefert auf :8081
-├── config/                    # Default-Balancing-YAMLs (im Image), Overrides per Volume
+├── config/                    # Default-Balancing-YAMLs (im Image); Overrides: ./config-overrides → /config
 ├── assets-src/blender/        # Blender-Python-Skripte → .glb
-└── tools/                     # Headless-Balancing-Runner, Diagnose-Seite (M0)
+└── tools/                     # dev.mjs, e2e/ (Browser-Tests), diagnose/ (M0), später Balancing-Runner
 ```
+
+**Wie M1 tatsächlich aufgebaut ist** (Details im Code):
+- `shared` wird nicht gebaut: Pakete importieren die `.ts`-Quellen direkt (`exports` in
+  `shared/package.json`). Der Server wird mit esbuild gebündelt (`server/build.mjs`), npm-Pakete
+  bleiben extern. Imports mit `.ts`-Endung (`allowImportingTsExtensions`).
+- Browser-sicher: `@ki-firma/shared` (Auth-Regeln, API-Typen, Protokoll). Nur Node:
+  `@ki-firma/shared/config`.
+- Server: `context.ts` bündelt DB, Services, Sessions, Audit, Hub; `http/game.ts` (:8080) und
+  `http/admin.ts` (:8081) bauen auf `http/common.ts` auf. Geschäftslogik in Services
+  (`auth/accounts.ts`), nicht in Routen. Fehler als `AppError` mit deutscher Meldung.
+- DB-Schema in `server/src/db/schema.ts`; nach Änderungen `npm run db:generate -w server` und die
+  erzeugte SQL-Migration committen. Zeitstempel sind Epoch-Millisekunden.
+- API-Pfade auf beiden Ports unter `/api/...`; WebSocket `/ws`; Close-Codes in `shared/src/protocol`.
+- UI: gemeinsame Tokens in `shared/ui/base.css` (Schrift Atkinson Hyperlegible Next, selbst
+  ausgeliefert). Palette identisch in `client/src/render/palette.ts`.
+- TypeScript **6** (nicht 7): `svelte-check` unterstützt TS 7 noch nicht.
 
 - **Simulation ist pur und deterministisch:** `tick(state, actions, config, rng) → state'`. Kein
   `Date.now()`, kein `Math.random()` in `shared/src/sim/`; nur der geseedete RNG im State. So
@@ -284,6 +314,9 @@ Influencer), 1 Bot (BilligByte), Schwierigkeit wählbar, Slots, Autosave.
 - Blender-MCP: Der MCP-Server in Claude Code kann „verbunden“ sein, obwohl das Blender-Add-on nicht
   lauscht. Prüfen mit `get_addon_status`; der Add-on-Server muss nach jedem Blender-Start neu
   gestartet werden.
+- Git: `core.autocrlf=true`. Das Repo erzwingt LF per `.gitattributes`; ältere Dateien können im
+  Arbeitsverzeichnis noch CRLF haben (nur Warnungen, harmlos).
+- Laufende Dev-Server/Container nach Tests beenden (Ports 5173, 5174, 8080, 8081, 8090).
 - Git hat keine globale Identität. Agent-Commits bisher mit
   `git -c user.name=Claude -c user.email=noreply@anthropic.com commit ...` (wie in der Historie).
 
@@ -292,8 +325,21 @@ Influencer), 1 Bot (BilligByte), Schwierigkeit wählbar, Slots, Autosave.
   deshalb M0 und Fallbacks.
 - SQLite: WAL-Modus aktivieren, Backups mit der Online-Backup-API (nicht Datei einfach kopieren,
   während geschrieben wird).
-- `@node-rs/argon2` liefert Prebuilt-Binaries (kein Compiler im Image nötig). `better-sqlite3`
-  braucht beim Build ggf. Build-Tools; im Multi-Stage-Build kompilieren.
+- `@node-rs/argon2` und `better-sqlite3` 13 liefern Prebuilt-Binaries (Windows, Linux glibc/musl,
+  macOS). Kein Compiler nötig, auch nicht im Image.
+- **npm 11 blockiert Install-Skripte** standardmäßig. In `package.json` → `allowScripts` sind
+  `better-sqlite3` (nur ein automatisches `node-gyp rebuild` wegen `binding.gyp`) und `esbuild`
+  bewusst abgelehnt. Nicht freigeben, sonst braucht der Build Visual Studio bzw. Build-Tools.
+- `@fastify/static` mit `wildcard: false` registriert die Dateien beim Start: Nach einem neuen
+  UI-Build den Server neu starten (sonst 404 auf die neuen Asset-Namen).
+- `#app` braucht `height: 100%`, sonst ist die 3D-Fläche 0 px hoch (leere Spielansicht).
+- Chrome erlaubt `Secure`- und `__Host-`-Cookies auf `http://localhost`. Über eine LAN-IP ohne TLS
+  nicht: dafür `INSECURE_DEV_COOKIES=true`.
+- Dev mit Vite: Der Browser-Origin ist Vite (5173/5174), daher setzt `tools/dev.mjs`
+  `PUBLIC_URL`/`ADMIN_PUBLIC_URL` auf diese Adressen (Origin-Prüfung).
+- esbuild-Plugins unter Windows: absolute Pfade (`C:\...`) sehen wie „bare imports“ aus, in
+  `onResolve` mit `isAbsolute()` ausschließen.
+- readline: Im `line`-Handler erst `resolve()`, dann `rl.close()` (das `close`-Event feuert synchron).
 
 ### Ergebnisse der Schul-PC-Diagnose (M0)
 **Mindestsystem festgelegt → [`docs/MINDESTSYSTEM.md`](docs/MINDESTSYSTEM.md)** (verbindlich).

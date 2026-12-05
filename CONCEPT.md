@@ -3,7 +3,7 @@
 > Browserbasiertes Semi-3D-Tycoon-Spiel: Man baut eine KI-Firma auf, betreibt Rechenzentren,
 > forscht an eigenen Modellen und produziert im Late Game eigene Hardware, im Wettbewerb mit Bot-Firmen.
 
-**Stand:** 2026-12-04 · **Status:** Konzept, noch kein Code
+**Stand:** 2026-12-05 · **Status:** M0 und M1 (Fundament) umgesetzt, Spielinhalt folgt ab M2
 
 **Legende:**
 - **[Entscheidung]**: von dir in der Fragerunde festgelegt.
@@ -338,7 +338,7 @@ services:
     volumes:
       - ./data:/data                # SQLite-DB
       - ./backups:/backups          # tägliche DB-Backups
-      - ./config:/config:ro         # Balancing-Overrides (optional)
+      - ./config-overrides:/config:ro   # Balancing-Overrides (optional; config/ im Repo = Defaults)
     healthcheck:
       test: ["CMD", "node", "dist/healthcheck.js"]
       interval: 30s
@@ -346,7 +346,7 @@ services:
 
 - **Erster Admin:** `docker compose exec ki-firma node dist/cli.js admin create <name>` fragt das
   Passwort ab. Kein Standardpasswort im Image.
-- **Balancing:** Standard-YAMLs liegen im Image. Dateien in `./config` überschreiben sie.
+- **Balancing:** Standard-YAMLs liegen im Image. Dateien in `./config-overrides` überschreiben sie (schlüsselweise).
   Neu laden ohne Neustart über das Admin-Panel. Ungültige Dateien werden abgelehnt, die alte Konfig bleibt aktiv.
 - **Backups [Annahme]:** Täglich um 03:30 erstellt der Container per SQLite-Online-Backup eine
   konsistente Kopie nach `/backups/game-YYYY-MM-DD.db` und löscht Kopien, die älter als 14 Tage

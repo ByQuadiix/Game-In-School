@@ -1,0 +1,13 @@
+# Browser-Tests (Chrome per DevTools-Protokoll)
+
+Ohne Zusatzpakete: startet das installierte Chrome mit temporärem Profil und steuert es per CDP
+(Node hat `WebSocket` eingebaut). Läuft gegen einen gestarteten Server (`node server/dist/main.js`
+oder `docker compose up -d` mit `PUBLIC_URL=http://localhost:8080`, `ADMIN_PUBLIC_URL=http://localhost:8081`).
+
+| Skript | Prüft |
+|---|---|
+| `e2e.mjs [Screenshot-Ordner]` | Admin legt Account an → Spieler meldet sich an, ändert Passwort, 3D-Szene, Drehen/Zoom → Admin sperrt → Spieler wird getrennt; Protokoll. Env: `ADMIN_USER`, `ADMIN_PASS` |
+| `perf.mjs` | FPS bei CPU-Drosselung ×4, 1920×1080, Pixel-Ratio 1, Kamera dreht dauernd. Env: `PLAYER_USER`, `PLAYER_PASS` |
+
+Hinweis: Auf dem Dev-Laptop nutzt Chrome die AMD-iGPU, nicht die RTX 3060 (Windows-Hybridgrafik).
+Der Chrome-Pfad ist für Windows fest eingetragen (`cdp.mjs`).

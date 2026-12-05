@@ -5,7 +5,9 @@ data
 backups
 config-overrides
 docs
-tools
+tools/diagnose
+tools/dev.mjs
+tools/e2e
 *.md
 .env
 .env.*
