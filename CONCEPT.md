@@ -36,7 +36,7 @@
 | Rendering | **Client-seitig mit Three.js** (WebGL2), orthografische Kamera, Low-Poly. Kein Server-Side-Rendering. |
 | Fallback | Spiel ist vollständig über UI-Panels spielbar; ohne WebGL gibt es eine 2D-Canvas-Draufsicht. |
 | Sprache | **TypeScript** in Server und Client (gemeinsame Typen, gemeinsame Validierung). |
-| Backend | Node.js 22 LTS + Fastify, WebSocket (`@fastify/websocket`), Simulation in Worker-Threads. |
+| Backend | Node.js 26 LTS (vorher 22, geändert 2026-12-05) + Fastify, WebSocket (`@fastify/websocket`), Simulation in Worker-Threads. |
 | UI | Svelte 5 (Panels, Menüs, Admin-Panel), Vite als Build-Tool. |
 | DB | **SQLite** (WAL-Modus) in einem Docker-Volume. |
 | Deployment | **Ein** Container, zwei interne Ports: `8080` Spiel, `8081` Admin. `docker compose up -d`. |
@@ -148,7 +148,7 @@ Die Auswahl passiert automatisch beim Start; die Diagnoseseite (M0) zeigt vorher
 
 | Baustein | Wahl | Begründung |
 |---|---|---|
-| Laufzeit | **Node.js 22 LTS** | Gleiche Sprache wie Client; Simulationscode und Typen werden geteilt. |
+| Laufzeit | **Node.js 26 LTS** (Entscheidung 2026-12-05, vorher 22) | Gleiche Sprache wie Client; Simulationscode und Typen werden geteilt. |
 | HTTP | **Fastify** | Schnell, schlankes Plugin-System (Rate-Limit, Cookies, WebSocket, Static), sauberes `trustProxy`. |
 | Echtzeit | **WebSocket** via `@fastify/websocket` | Bidirektional, durch Zoraxy unproblematisch. Eigenes, schlankes JSON-Protokoll; Fallback SSE + POST. |
 | Simulation | **`worker_threads`**, ein Worker pro aktiver Welt | Eine hängende oder rechenintensive Welt blockiert weder Login noch andere Welten. |
@@ -359,7 +359,7 @@ services:
 
 | Thema | Umsetzung |
 |---|---|
-| Passwörter | Argon2id (Memory 64 MB, t=3); Passwortänderung beim ersten Login erzwungen |
+| Passwörter | Argon2id (Memory 64 MB, t=3); Passwortänderung beim ersten Login erzwungen; **mind. 8 Zeichen, davon mind. eine Ziffer und ein Sonderzeichen** [Entscheidung] |
 | Keine Selbstregistrierung | Es gibt keinen Registrierungs-Endpunkt. Accounts entstehen nur im Admin-Panel |
 | Sessions | Serverseitig in der DB, zufällige 256-bit-ID, Cookie bis Browserende, **Idle-Timeout 2 h**, absolute Laufzeit 12 h, kein „angemeldet bleiben“ (geteilte Schul-PCs) |
 | Logout | Gut sichtbar; serverseitige Invalidierung; Admin kann alle Sessions eines Accounts beenden |
@@ -1238,7 +1238,7 @@ zweit spielen wollt. Die Architektur lässt das zu.
 
 | # | Frage | Optionen / Empfehlung | Bis |
 |---|---|---|---|
-| D1 | Domain/Subdomains für Spiel und Admin | z. B. `ki.example.de` + `admin.ki.example.de` | M0 |
+| D1 | Domain/Subdomains für Spiel und Admin | **Entschieden:** Spiel `ai-game.quadiix.net`; Admin [Annahme] `admin.ai-game.quadiix.net`. Zoraxy läuft auf separatem VPS, per WireGuard verbunden | M0 |
 | D2 | Ergebnis der Diagnose-Seite an Schul-PCs | Entscheidet Qualitäts-Defaults und ob der 2D-Fallback ausgebaut werden muss | M1 |
 | D3 | Spieltitel | Arbeitstitel „KI-Firma“ | M3 |
 | D4 | Geteilte Welt: auch laufen, wenn nur einer online ist? | Empfehlung: nein (A1), optional pro Welt | M7 |

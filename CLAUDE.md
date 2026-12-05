@@ -20,7 +20,9 @@ Arbeitsweise, Umgebung, Fallstricke und Konventionen.
 - **Status (2026-12-04):** Konzept fertig (`CONCEPT.md`). **M0 abgeschlossen**: PC-Diagnose gebaut
   (`tools/diagnose/`) und an einem Schul-PC ausgeführt. Ergebnis ist das verbindliche
   **Mindestsystem: [`docs/MINDESTSYSTEM.md`](docs/MINDESTSYSTEM.md)** (Intel UHD 630, überall 60 FPS).
-  **Nächster Schritt: M1** (Fundament). Siehe Abschnitt 6.
+  **2026-12-05:** Dev-Laptop eingerichtet und geprüft (Abschnitt 4.2), M0-Docker-Image erstmals
+  erfolgreich gebaut. M1-Plan mit dem User abgestimmt (Abschnitt 6). **Nächster Schritt: M1**
+  auf Branch `m1-fundament`.
 
 ---
 
@@ -52,13 +54,13 @@ Alle Details in `CONCEPT.md`. Kurzliste:
 | Rendering | **Client-seitig, Three.js (WebGL2)**, orthografische Iso-Kamera, Zoom, Drehung in 90°-Schritten. **Kein** Server-Side-Rendering/Streaming. |
 | Fallback | Spiel komplett über UI-Panels spielbar; ohne WebGL2: 2D-Canvas-Draufsicht bzw. UI-only. |
 | Sprache | **TypeScript** überall (User ist die Sprache egal). |
-| Backend | Node.js 22 LTS, **Fastify**, `@fastify/websocket`, Simulation in `worker_threads` (1 Worker pro aktiver Welt). |
+| Backend | **Node.js 26 LTS** (geändert von 22 am 2026-12-05), **Fastify**, `@fastify/websocket`, Simulation in `worker_threads` (1 Worker pro aktiver Welt). |
 | Client-UI | **Svelte 5** + Vite; Three.js imperativ (kein react-three-fiber). |
 | Validierung | **Zod** für Netzwerk-Nachrichten **und** YAML-Konfigs. |
 | DB | **SQLite** (WAL) via better-sqlite3 + Drizzle; Weltzustand als komprimiertes JSON-Dokument mit `schemaVersion`. |
 | Container | **Ein** Container: `:8080` Spiel, `:8081` Admin. Volumes `./data`, `./backups`, `./config:ro`. |
 | Admin | Gleicher Container, eigener Port, **eigene Admin-Accounts getrennt von Spielern, ohne 2FA**. |
-| Auth | Keine Selbstregistrierung; Argon2id; serverseitige Sessions; Idle-Timeout 2 h; kein „angemeldet bleiben“; Passwortwechsel beim ersten Login. |
+| Auth | Keine Selbstregistrierung; Argon2id; serverseitige Sessions; Idle-Timeout 2 h; kein „angemeldet bleiben“; Passwortwechsel beim ersten Login. **Passwörter: min. 8 Zeichen, mind. eine Ziffer und ein Sonderzeichen.** |
 | Offline | **Welt pausiert**, wenn niemand online ist. Keine Events offline. |
 | Welten | **Mehrere Slots** pro Account (Default 3); pro Spiel Schalter **privat / geteilt** (geteilt = 2 Menschen + Bots in einem Markt). Simulation von Anfang an „N Firmen pro Welt“. |
 | Tempo | 1 Tick = 1 Spielstunde; Pause/1×/2×/4× (1× = 1 Tick/s). **Event → Tempo auf 1×; auf „Leicht“ → Pause.** |
@@ -83,22 +85,28 @@ Arbeit relevant wird, **den User fragen**.
 
 ### 4.2 Dev-Laptop: Hinweise
 
-**Umgebungsprüfung vom 2026-12-05:**
+**Umgebungsprüfung vom 2026-12-05** (zweiter Durchlauf, nachdem der User WSL, `gh` und Blender eingerichtet hat):
 
 | Komponente | Status | Details |
 |---|---|---|
-| Betriebssystem | ok | Windows 11 Pro 10.0.26300, 64-bit; Virtualisierung im BIOS an, Hypervisor aktiv |
-| Git | ok | 2.56.1.windows.2, Klon ist `sha256`, Credential Manager (`manager`) aktiv. **Kein globaler `user.name`/`user.email`** gesetzt |
-| Node.js / npm | Abweichung | **Node 26.14.0 (LTS „Lithium“)** statt Ziel 22, npm 11.21.3. Zielversion für M1 klären (siehe M1-Plan) |
-| Docker + Compose | **Problem** | CLI 29.9.3, Compose v5.7.0, Docker Desktop installiert, startet aber nicht: **WSL ist nicht installiert** („Docker Desktop is unable to start“). Fix: `wsl --install` (Admin, Neustart), dann Docker Desktop starten |
+| Betriebssystem | ok | Windows 11 Pro 10.0.26300, 64-bit; WSL 2 (Ubuntu) installiert |
+| Git | ok | 2.56.1.windows.2, Klon ist `sha256`; `gh auth setup-git` als Credential-Helper. Kein globaler `user.name`/`user.email` (siehe Abschnitt 8) |
+| Node.js / npm | ok | **Node 26.14.0 LTS** („Lithium“), npm 11.21.3. Node 26 ist Projektstandard (Entscheidung 2026-12-05) |
+| Docker + Compose | ok | Engine 29.9.3 (Docker Desktop, WSL 2 Backend), Compose v5.7.0 |
 | Chrome | ok | 158.0.8127.108 (gleiche Hauptversion wie die Schul-PCs) |
-| GitHub CLI (`gh`) | fehlt | nicht installiert. Klonen/Pushen läuft über Git Credential Manager |
-| Blender | teilweise | 5.3.0 unter `C:\Program Files\Blender Foundation\Blender 5.3\`, **nicht im PATH** (`blender --version` schlägt fehl; Vollpfad funktioniert) |
+| GitHub CLI (`gh`) | ok | 2.106.1, angemeldet als `ByQuadiix` |
+| Blender | ok | 5.3.0, im Benutzer-PATH (`blender --version` funktioniert in neuen Terminals) |
 | uv | ok | 0.13.13 |
-| Blender MCP | **Problem** | MCP-Server in Claude Code verbunden (Tools `mcp__blender__*`), Blender läuft, aber **Add-on-Server lauscht nicht auf Port 9876** → Würfel-/Screenshot-Test nicht möglich. Fix: in Blender `N` → Reiter „MCP for Blender“ → „Connect to MCP server“ |
-| Docker-Praxistest `tools/diagnose` | nicht durchgeführt | blockiert durch fehlendes WSL |
+| Blender MCP | ok | Add-on 2.2, Protokoll 18, aktuell. Code-Ausführung und Viewport-Screenshots funktionieren. Asset-Bibliotheken und Generatoren sind aus (gewollt). Testwürfel erzeugt, Screenshot gemacht, wieder gelöscht |
+| Docker-Praxistest `tools/diagnose` | ok | Image erstmals gebaut, `docker compose up -d --build`, `/healthz` ok, Test im echten Chrome per CDP: alle Szenen ~60 FPS, WebSocket ok, Ergebnis-POST ok. Container wieder entfernt |
 
-- Die **RTX 3060 ist NICHT repräsentativ** für Schul-PCs. Performance-Aussagen immer mit Drosselung
+- **Chrome nutzt auf dem Laptop die AMD-iGPU** (Radeon Vega im 5900HX, „AMD Radeon(TM) Graphics“),
+  nicht die RTX 3060 (Windows-Hybridgrafik). Das ist für Performance-Tests sogar näher an den
+  Schul-PCs, aber trotzdem schneller als die UHD 630. Bildschirm des Laptops: DPR 1,5.
+- Browser-Tests ohne Zusatzpakete: Chrome mit `--remote-debugging-port` und temporärem Profil starten
+  und per CDP (Node hat `WebSocket` eingebaut) steuern.
+
+- Die **Laptop-GPU ist NICHT repräsentativ** für Schul-PCs. Performance-Aussagen immer mit Drosselung
   prüfen:
   - Chrome DevTools Protocol: `Emulation.setCPUThrottlingRate` (z. B. Faktor 4–6),
   - Viewport 1366×768, `devicePixelRatio` 1,
@@ -112,14 +120,18 @@ Arbeit relevant wird, **den User fragen**.
 
 ### 4.3 Hosting-Details
 
-- Zoraxy übernimmt Domain + TLS und leitet HTTP/WebSocket an den Host-Port weiter.
+- **Zoraxy läuft auf einem separaten VPS**, der per **WireGuard** mit dem Homelab verbunden ist.
+  Zoraxy übernimmt Domain + TLS und leitet HTTP/WebSocket über den WireGuard-Tunnel an den Host-Port
+  weiter. `TRUSTED_PROXIES` = WireGuard-IP des VPS. Ports optional nur auf die WireGuard-IP des
+  Homelab-Hosts binden (`BIND_IP` in `.env`).
 - App muss `X-Forwarded-For`/`-Proto` **nur von Zoraxy** vertrauen (Env `TRUSTED_PROXIES`).
 - Cookies: `__Host-session`, `Secure`, `HttpOnly`, `SameSite=Lax`. WebSocket-Upgrade prüft `Origin`
   gegen `PUBLIC_URL`. Heartbeat alle 25 s.
 - Admin-Port 8081 wird in Zoraxy per IP-Allowlist (LAN/VPN) abgeschottet (Annahme A8).
 - Ziel: Alles startet mit `docker compose up -d`. Erster Admin per CLI im Container, kein
   Standardpasswort.
-- Domains sind noch offen (Entscheidung D1). Platzhalter im Code: `game.example.de` / `admin.game.example.de`.
+- Domain (D1, entschieden): Spiel **`ai-game.quadiix.net`**. Admin-Domain: [Annahme] `admin.ai-game.quadiix.net`.
+  Domains stehen nur in `.env`/Compose, nicht im Code.
 
 ---
 
@@ -176,8 +188,8 @@ Liegt in `tools/diagnose/` (Details: `tools/diagnose/README.md`). Zwei Varianten
 - **Server-Variante** `node server.mjs` bzw. `docker compose up -d --build` (Host-Port 8090): zusätzlich
   HTTP-Ping, Download, WebSocket-Echo, 5-min-WebSocket-Dauertest, Proxy-Header-Check, Ergebnisse
   in `data/results/*.json`, Übersicht `/results`. Lokal getestet; **Docker-Image noch nie gebaut**
-  (Docker Hub war aus der Cloud-Umgebung rate-limited; auf dem Dev-Laptop am 2026-12-05 blockiert,
-  weil WSL fehlt, siehe 4.2). Nachholen, sobald Docker Desktop läuft.
+  (Docker Hub war aus der Cloud-Umgebung rate-limited). **Am 2026-12-05 auf dem Dev-Laptop erstmals
+  gebaut und getestet: funktioniert** (siehe 4.2).
 
 Ergebnisse kommen vom User als kopierter Text oder JSON. Ablageort im Repo:
 `tools/diagnose/results/<ort>.json`. Ursprüngliche Anforderungen (alle umgesetzt):
@@ -193,6 +205,19 @@ Danach den User bitten, die Seite an 2–3 Schul-PCs zu öffnen, und die Ergebni
 Monorepo-Struktur (Abschnitt 7), Dockerfile (multi-stage), Compose, Fastify, SQLite + Migrationen,
 Login/Sessions/Rate-Limit, Admin-Panel (Accounts anlegen/sperren/löschen/Passwort-Reset,
 Welten/Snapshots verwalten), Admin-CLI, Backup-Job, WebSocket mit Reconnect, leere Iso-Szene.
+
+**Abgestimmt mit dem User (2026-12-05):**
+- Node 26 LTS; Domain `ai-game.quadiix.net` (nur in `.env`); Zoraxy auf separatem VPS via WireGuard.
+- Admin-Panel in M1: Accounts komplett, Sessions beenden, Audit-Log. Welten/Snapshots nur als
+  Liste; Snapshot anlegen/wiederherstellen/exportieren und „Konfig neu laden“ erst in M2.
+- Branch `m1-fundament`, Push nach jedem größeren Schritt, kein PR; „führe die Branches zusammen“
+  = Fast-Forward von `main`.
+- Commits als `Claude <noreply@anthropic.com>` per `git -c`, globale Git-Konfig unverändert.
+- Passwörter min. 8 Zeichen mit Ziffer und Sonderzeichen; Benutzernamen `a-z0-9_-`, 3–20 Zeichen,
+  ohne Groß-/Kleinschreibung zu unterscheiden.
+- Kein CSS-Framework, eigenes CSS mit Design-Tokens. Backup 03:30, 14 Tage.
+- Reihenfolge: 1 Gerüst, 2 shared, 3 Server-Grundgerüst, 4 DB, 5 CLI, 6 Spieler-Login,
+  7 Admin, 8 WebSocket, 9 Client + Iso-Szene, 10 Backup, 11 Docker, 12 Betriebsdoku.
 
 ### M2–M3: Simulationskern und MVP (Phase 1 spielbar)
 1 Open-Weight-Modell (Kiwi-8B), 5 Forschungsknoten (M1, E1, E2, R1, R4), 3 Events (Sicherung, Lüfter,
@@ -253,7 +278,9 @@ Influencer), 1 Bot (BilligByte), Schwierigkeit wählbar, Slots, Autosave.
 
 ### Dev-Laptop (Windows)
 - Docker Desktop startet ohne installiertes **WSL 2** nicht (Fehler „Docker Desktop is unable to
-  start“, `wsl --status` meldet „nicht installiert“). Vor Docker-Tests prüfen.
+  start“, `wsl --status` meldet „nicht installiert“). Seit 2026-12-05 installiert.
+- Nach PATH-Änderungen sieht eine laufende Shell die neuen Pfade nicht; in PowerShell neu laden mit
+  `$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')`.
 - Blender-MCP: Der MCP-Server in Claude Code kann „verbunden“ sein, obwohl das Blender-Add-on nicht
   lauscht. Prüfen mit `get_addon_status`; der Add-on-Server muss nach jedem Blender-Start neu
   gestartet werden.
