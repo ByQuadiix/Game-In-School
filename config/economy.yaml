@@ -1,0 +1,8 @@
+# Economy and general game settings. Values are defaults; put a file with the
+# same name into the ./config volume to override single keys.
+
+# Save slots per account (CONCEPT 5.12).
+slots_per_account: 3
+
+# Real-time milliseconds per tick at speed 1x. 1 tick = 1 game hour.
+tick_ms_at_1x: 1000
