@@ -1,0 +1,214 @@
+/* Shared design tokens and base styles for the game client and the admin panel. */
+@import '@fontsource/atkinson-hyperlegible-next/latin-400.css';
+@import '@fontsource/atkinson-hyperlegible-next/latin-600.css';
+@import '@fontsource/atkinson-hyperlegible-next/latin-700.css';
+
+:root {
+  /* palette (keep in sync with client/src/render/palette.ts) */
+  --sky: #c8cedf;
+  --screed: #b9b3a6;
+  --panel: #f2f4f6;
+  --panel-edge: #cfd5dd;
+  --ink: #22262e;
+  --ink-soft: #565d6b;
+  --led: #2f5bea;
+  --led-ink: #ffffff;
+  --ok: #2e9e62;
+  --warn: #d9902b;
+  --bad: #c8412f;
+
+  --font: 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+  /* type scale (ratio 1.2) */
+  --fs-small: 0.833rem;
+  --fs-body: 1rem;
+  --fs-h3: 1.2rem;
+  --fs-h2: 1.44rem;
+  --fs-h1: 1.728rem;
+
+  /* 4/8 spacing */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+
+  --radius-control: 6px;
+  --radius-panel: 10px;
+  --shadow-panel: 0 1px 0 var(--panel-edge), 0 8px 24px rgb(34 38 46 / 0.14);
+  --focus: 0 0 0 3px rgb(47 91 234 / 0.45);
+  --dur: 160ms;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  height: 100%;
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--sky);
+  font-variant-numeric: tabular-nums;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  line-height: 1.2;
+  font-weight: 700;
+}
+h1 {
+  font-size: var(--fs-h1);
+}
+h2 {
+  font-size: var(--fs-h2);
+}
+h3 {
+  font-size: var(--fs-h3);
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--led);
+}
+
+/* ---- controls ---- */
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  min-height: 40px;
+  padding: 0 var(--s4);
+  border: 1px solid var(--panel-edge);
+  border-radius: var(--radius-control);
+  background: #fff;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background var(--dur),
+    border-color var(--dur);
+}
+.btn:hover {
+  border-color: var(--ink-soft);
+}
+.btn.primary {
+  background: var(--led);
+  border-color: var(--led);
+  color: var(--led-ink);
+}
+.btn.primary:hover {
+  background: #2449c4;
+}
+.btn.danger {
+  color: var(--bad);
+}
+.btn.small {
+  min-height: 32px;
+  padding: 0 var(--s3);
+  font-size: var(--fs-small);
+}
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.btn:focus-visible,
+.field input:focus-visible,
+.icon-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--panel-edge);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+  cursor: pointer;
+}
+.icon-btn:hover {
+  border-color: var(--ink-soft);
+}
+.icon-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.field {
+  display: grid;
+  gap: var(--s1);
+}
+.field label {
+  font-weight: 600;
+  font-size: var(--fs-small);
+}
+.field input {
+  min-height: 40px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--panel-edge);
+  border-radius: var(--radius-control);
+  background: #fff;
+}
+.field input[aria-invalid='true'] {
+  border-color: var(--bad);
+}
+.field .hint {
+  font-size: var(--fs-small);
+  color: var(--ink-soft);
+}
+
+.panel {
+  background: var(--panel);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-panel);
+}
+
+.error-box {
+  padding: var(--s3);
+  border-left: 3px solid var(--bad);
+  background: #fbecea;
+  border-radius: var(--radius-control);
+}
+.error-box ul {
+  margin: var(--s1) 0 0;
+  padding-left: var(--s5);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}

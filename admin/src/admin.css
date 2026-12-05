@@ -1,0 +1,66 @@
+/* Admin panel: dense and plain; the game look stays in the game. */
+body {
+  background: #e9ecf1;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+  border: 1px solid var(--panel-edge);
+  border-radius: var(--radius-panel);
+  overflow: hidden;
+}
+.table th,
+.table td {
+  padding: var(--s2) var(--s3);
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--panel-edge);
+}
+.table th {
+  font-size: var(--fs-small);
+  color: var(--ink-soft);
+  font-weight: 600;
+  background: var(--panel);
+}
+.table tr:last-child td {
+  border-bottom: 0;
+}
+.muted {
+  color: var(--ink-soft);
+}
+.badge {
+  display: inline-block;
+  padding: 0 var(--s2);
+  border-radius: 999px;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  background: var(--panel);
+  border: 1px solid var(--panel-edge);
+}
+.badge.ok {
+  color: var(--ok);
+  border-color: currentColor;
+}
+.badge.warn {
+  color: #9a6110;
+  border-color: var(--warn);
+}
+.badge.bad {
+  color: var(--bad);
+  border-color: currentColor;
+}
+.toast {
+  position: fixed;
+  bottom: var(--s4);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: var(--s3) var(--s4);
+  background: var(--ink);
+  color: #fff;
+  border-radius: var(--radius-control);
+  z-index: 10;
+}
+.scroll {
+  overflow-x: auto;
+}

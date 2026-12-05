@@ -1,0 +1,356 @@
+import {
+  BoxGeometry,
+  BufferGeometry,
+  Color,
+  DirectionalLight,
+  Float32BufferAttribute,
+  Group,
+  HemisphereLight,
+  LineBasicMaterial,
+  LineSegments,
+  Mesh,
+  MeshBasicMaterial,
+  MeshLambertMaterial,
+  OrthographicCamera,
+  Scene,
+  Vector3,
+  WebGLRenderer,
+} from 'three';
+import { PALETTE } from './palette.ts';
+
+/** Visible height of the view in metres per zoom step (CONCEPT 5.1: 3–4 steps). */
+const ZOOM_STEPS = [16, 11, 7.5, 5];
+const DEFAULT_ZOOM = 1;
+/** Camera elevation above the floor plane, degrees. */
+const ELEVATION_DEG = 35;
+const ROTATE_MS = 220;
+/** CONCEPT 2.3: pixel ratio max 1.5. */
+const MAX_PIXEL_RATIO = 1.5;
+
+export interface SceneStats {
+  drawCalls: number;
+  triangles: number;
+  frameMs: number;
+}
+
+export interface IsoSceneOptions {
+  /** Garage size in tiles (1 tile = 1 m). */
+  width: number;
+  depth: number;
+  interactive: boolean;
+  /**
+   * Moves the picture right by this fraction of the view width (login backdrop,
+   * so the form does not cover the room). Applied only on wide screens.
+   */
+  shiftX?: number;
+  onStats?: (stats: SceneStats) => void;
+  /** Zoom level changed (e.g. by the mouse wheel). */
+  onViewChange?: () => void;
+}
+
+/**
+ * Isometric view of one site. Renders on demand only: a still picture costs no
+ * GPU time (CONCEPT 2.3 rule 2). No shadows, Lambert materials, vertex colours.
+ */
+export class IsoScene {
+  readonly renderer: WebGLRenderer;
+  private readonly scene = new Scene();
+  private readonly camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+  private readonly target: Vector3;
+  private readonly walls: Mesh[] = [];
+  private rotationIndex = 0; // 0..3, 90° steps
+  private azimuth = Math.PI / 4; // current (animated) azimuth
+  private zoomIndex = DEFAULT_ZOOM;
+  private frameRequested = false;
+  private anim: { from: number; to: number; start: number } | null = null;
+  private readonly resizeObserver: ResizeObserver;
+  private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  private drag: { x: number; y: number; target: Vector3 } | null = null;
+
+  constructor(
+    private readonly container: HTMLElement,
+    private readonly opts: IsoSceneOptions,
+  ) {
+    this.renderer = new WebGLRenderer({ antialias: true, powerPreference: 'default' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
+    this.renderer.setClearColor(PALETTE.sky);
+    this.renderer.domElement.style.display = 'block';
+    container.appendChild(this.renderer.domElement);
+
+    this.target = new Vector3(opts.width / 2, 0.6, opts.depth / 2);
+    this.buildScene();
+
+    this.resizeObserver = new ResizeObserver(() => this.resize());
+    this.resizeObserver.observe(container);
+    this.resize();
+
+    if (opts.interactive) this.bindInput();
+  }
+
+  // ---- public controls ----
+
+  rotate(direction: 1 | -1): void {
+    this.rotationIndex = (this.rotationIndex + direction + 4) % 4;
+    const to = Math.PI / 4 + this.rotationIndex * (Math.PI / 2);
+    // Take the short way round.
+    let from = this.azimuth;
+    while (to - from > Math.PI) from += Math.PI * 2;
+    while (from - to > Math.PI) from -= Math.PI * 2;
+    if (this.reducedMotion.matches) {
+      this.azimuth = to;
+      this.anim = null;
+    } else {
+      this.anim = { from, to, start: performance.now() };
+    }
+    this.updateWalls();
+    this.requestRender();
+  }
+
+  zoom(direction: 1 | -1): void {
+    const next = Math.max(0, Math.min(ZOOM_STEPS.length - 1, this.zoomIndex + direction));
+    if (next === this.zoomIndex) return;
+    this.zoomIndex = next;
+    this.updateProjection();
+    this.requestRender();
+    this.opts.onViewChange?.();
+  }
+
+  canZoom(direction: 1 | -1): boolean {
+    const next = this.zoomIndex + direction;
+    return next >= 0 && next < ZOOM_STEPS.length;
+  }
+
+  resetView(): void {
+    this.target.set(this.opts.width / 2, 0.6, this.opts.depth / 2);
+    this.zoomIndex = DEFAULT_ZOOM;
+    this.updateProjection();
+    this.requestRender();
+  }
+
+  requestRender(): void {
+    if (this.frameRequested) return;
+    this.frameRequested = true;
+    requestAnimationFrame((t) => this.frame(t));
+  }
+
+  dispose(): void {
+    this.resizeObserver.disconnect();
+    this.scene.traverse((obj) => {
+      if (obj instanceof Mesh || obj instanceof LineSegments) {
+        obj.geometry.dispose();
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) m.dispose();
+      }
+    });
+    this.renderer.dispose();
+    this.renderer.domElement.remove();
+  }
+
+  // ---- internals ----
+
+  private frame(now: number): void {
+    this.frameRequested = false;
+    if (this.anim) {
+      const t = Math.min(1, (now - this.anim.start) / ROTATE_MS);
+      const eased = 1 - (1 - t) ** 3;
+      this.azimuth = this.anim.from + (this.anim.to - this.anim.from) * eased;
+      if (t >= 1) {
+        this.azimuth = this.anim.to;
+        this.anim = null;
+      } else {
+        this.requestRender();
+      }
+    }
+    this.placeCamera();
+    const t0 = performance.now();
+    this.renderer.render(this.scene, this.camera);
+    const info = this.renderer.info.render;
+    this.opts.onStats?.({
+      drawCalls: info.calls,
+      triangles: info.triangles,
+      frameMs: performance.now() - t0,
+    });
+  }
+
+  private placeCamera(): void {
+    const elev = (ELEVATION_DEG * Math.PI) / 180;
+    const dist = 60;
+    this.camera.position.set(
+      this.target.x + dist * Math.cos(elev) * Math.sin(this.azimuth),
+      this.target.y + dist * Math.sin(elev),
+      this.target.z + dist * Math.cos(elev) * Math.cos(this.azimuth),
+    );
+    this.camera.lookAt(this.target);
+  }
+
+  private resize(): void {
+    const w = this.container.clientWidth || 1;
+    const h = this.container.clientHeight || 1;
+    this.renderer.setSize(w, h, false);
+    this.renderer.domElement.style.width = `${w}px`;
+    this.renderer.domElement.style.height = `${h}px`;
+    this.updateProjection();
+    this.requestRender();
+  }
+
+  private updateProjection(): void {
+    const w = this.container.clientWidth || 1;
+    const h = this.container.clientHeight || 1;
+    const viewH = ZOOM_STEPS[this.zoomIndex]!;
+    const viewW = viewH * (w / h);
+    const shift = w >= 900 ? (this.opts.shiftX ?? 0) * viewW : 0;
+    this.camera.left = -viewW / 2 - shift;
+    this.camera.right = viewW / 2 - shift;
+    this.camera.top = viewH / 2;
+    this.camera.bottom = -viewH / 2;
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** Hides the two walls between camera and room so the inside stays visible. */
+  private updateWalls(): void {
+    // Wall order: north (z=0), east (x=w), south (z=d), west (x=0).
+    // rotationIndex 0 looks from +x/+z, so the south and east walls face the camera.
+    const hidden: Record<number, number[]> = { 0: [1, 2], 1: [0, 1], 2: [0, 3], 3: [2, 3] };
+    this.walls.forEach((wall, i) => {
+      wall.visible = !hidden[this.rotationIndex]!.includes(i);
+    });
+  }
+
+  private buildScene(): void {
+    const { width: W, depth: D } = this.opts;
+
+    this.scene.add(new HemisphereLight(PALETTE.skyLight, PALETTE.groundLight, 2.2));
+    const sun = new DirectionalLight(0xffffff, 1.6);
+    sun.position.set(-6, 12, 4);
+    this.scene.add(sun);
+
+    // Floor: all tiles merged into one mesh with a subtle checker (1 draw call).
+    const pos: number[] = [];
+    const col: number[] = [];
+    const a = new Color(PALETTE.screedA);
+    const b = new Color(PALETTE.screedB);
+    for (let x = 0; x < W; x++) {
+      for (let z = 0; z < D; z++) {
+        const c = (x + z) % 2 ? a : b;
+        pos.push(x, 0, z, x, 0, z + 1, x + 1, 0, z + 1, x, 0, z, x + 1, 0, z + 1, x + 1, 0, z);
+        for (let i = 0; i < 6; i++) col.push(c.r, c.g, c.b);
+      }
+    }
+    const floorGeo = new BufferGeometry();
+    floorGeo.setAttribute('position', new Float32BufferAttribute(pos, 3));
+    floorGeo.setAttribute('color', new Float32BufferAttribute(col, 3));
+    floorGeo.computeVertexNormals();
+    this.scene.add(new Mesh(floorGeo, new MeshLambertMaterial({ vertexColors: true })));
+
+    // Tile grid (1 draw call).
+    const lines: number[] = [];
+    for (let x = 0; x <= W; x++) lines.push(x, 0.002, 0, x, 0.002, D);
+    for (let z = 0; z <= D; z++) lines.push(0, 0.002, z, W, 0.002, z);
+    const gridGeo = new BufferGeometry();
+    gridGeo.setAttribute('position', new Float32BufferAttribute(lines, 3));
+    this.scene.add(
+      new LineSegments(
+        gridGeo,
+        new LineBasicMaterial({ color: PALETTE.gridLine, transparent: true, opacity: 0.35 }),
+      ),
+    );
+
+    // Walls (shared material).
+    const wallMat = new MeshLambertMaterial({ color: PALETTE.wall });
+    const H = 2.6;
+    const T = 0.15;
+    const specs: [number, number, number, number, number][] = [
+      [W / 2, -T / 2, W + 2 * T, T, 0], // north
+      [W + T / 2, D / 2, T, D, 0], // east
+      [W / 2, D + T / 2, W + 2 * T, T, 0], // south
+      [-T / 2, D / 2, T, D, 0], // west
+    ];
+    for (const [x, z, sx, sz] of specs) {
+      const wall = new Mesh(new BoxGeometry(sx, H, sz), wallMat);
+      wall.position.set(x, H / 2, z);
+      this.walls.push(wall);
+      this.scene.add(wall);
+    }
+    this.updateWalls();
+
+    // One placeholder rack (0.6 × 1.0 × 2.0 m, CLAUDE.md 5.2) so the scale is readable.
+    this.scene.add(this.buildRack(1.5, 1.2));
+  }
+
+  private buildRack(x: number, z: number): Group {
+    const rack = new Group();
+    rack.name = 'rack_placeholder';
+    const body = new Mesh(
+      new BoxGeometry(0.6, 2.0, 1.0),
+      new MeshLambertMaterial({ color: PALETTE.rackBody }),
+    );
+    body.position.y = 1.0;
+    rack.add(body);
+    // Front panel with server slots, facing +z.
+    const slotMat = new MeshLambertMaterial({ color: PALETTE.rackSlot });
+    const slots = new Mesh(new BoxGeometry(0.5, 0.06, 0.02), slotMat);
+    for (let i = 0; i < 4; i++) {
+      const s = slots.clone();
+      s.position.set(0, 0.5 + i * 0.22, 0.51);
+      rack.add(s);
+    }
+    const led = new Mesh(
+      new BoxGeometry(0.04, 0.04, 0.02),
+      new MeshBasicMaterial({ color: PALETTE.ledOk }),
+    );
+    led.name = 'led_status';
+    led.position.set(0.2, 1.75, 0.51);
+    rack.add(led);
+    rack.position.set(x + 0.3, 0, z + 0.5);
+    return rack;
+  }
+
+  private bindInput(): void {
+    const el = this.renderer.domElement;
+    el.style.touchAction = 'none';
+    el.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        this.zoom(e.deltaY < 0 ? 1 : -1);
+      },
+      { passive: false },
+    );
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.button !== 1) return;
+      el.setPointerCapture(e.pointerId);
+      this.drag = { x: e.clientX, y: e.clientY, target: this.target.clone() };
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (!this.drag) return;
+      // Convert screen pixels to metres on the floor plane.
+      const mPerPx = ZOOM_STEPS[this.zoomIndex]! / (this.container.clientHeight || 1);
+      const dx = (e.clientX - this.drag.x) * mPerPx;
+      const dy = ((e.clientY - this.drag.y) * mPerPx) / Math.sin((ELEVATION_DEG * Math.PI) / 180);
+      const right = new Vector3(Math.cos(this.azimuth), 0, -Math.sin(this.azimuth));
+      const forward = new Vector3(-Math.sin(this.azimuth), 0, -Math.cos(this.azimuth));
+      const next = this.drag.target
+        .clone()
+        .addScaledVector(right, -dx)
+        .addScaledVector(forward, dy);
+      next.x = Math.max(-2, Math.min(this.opts.width + 2, next.x));
+      next.z = Math.max(-2, Math.min(this.opts.depth + 2, next.z));
+      this.target.copy(next);
+      this.requestRender();
+    });
+    const end = () => {
+      this.drag = null;
+    };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+  }
+}
+
+/** True when the browser offers WebGL2 (Three.js r163+ needs it). */
+export function hasWebGL2(): boolean {
+  try {
+    return !!document.createElement('canvas').getContext('webgl2');
+  } catch {
+    return false;
+  }
+}
