@@ -1,0 +1,8 @@
+node_modules
+dist
+data
+backups
+package-lock.json
+tools/diagnose
+server/drizzle
+*.md

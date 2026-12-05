@@ -1,0 +1,32 @@
+{
+  "name": "@ki-firma/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --clear-screen=false src/main.ts",
+    "build": "node build.mjs",
+    "cli": "tsx src/cli.ts",
+    "db:generate": "drizzle-kit generate"
+  },
+  "dependencies": {
+    "@fastify/cookie": "11.1.5",
+    "@fastify/rate-limit": "11.3.0",
+    "@fastify/static": "11.0.0",
+    "@fastify/websocket": "11.3.8",
+    "@ki-firma/shared": "0.1.0",
+    "@node-rs/argon2": "2.2.2",
+    "better-sqlite3": "13.2.0",
+    "croner": "11.0.1",
+    "drizzle-orm": "0.45.4",
+    "fastify": "5.12.8"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "9.6.0",
+    "@types/ws": "8.18.2",
+    "drizzle-kit": "0.31.11",
+    "esbuild": "0.28.2",
+    "tsx": "4.23.15",
+    "ws": "8.23.1"
+  }
+}

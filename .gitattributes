@@ -1,0 +1,6 @@
+# Keep LF in the repo and in working copies (Docker builds, shell scripts).
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.glb binary
+*.db binary

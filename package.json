@@ -1,0 +1,36 @@
+{
+  "name": "ki-firma",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "server",
+    "client",
+    "admin"
+  ],
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev": "node tools/dev.mjs",
+    "build": "npm run build -w client && npm run build -w admin && npm run build -w server",
+    "start": "node server/dist/main.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc -p shared && tsc -p server && npm run typecheck -w client && npm run typecheck -w admin",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "prettier": "3.10.2",
+    "prettier-plugin-svelte": "4.2.0",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  },
+  "allowScripts": {
+    "better-sqlite3": false,
+    "esbuild": false
+  }
+}
