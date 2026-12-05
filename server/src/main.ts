@@ -1,12 +1,30 @@
 import { ConfigError } from '@ki-firma/shared/config';
+import { accessSync, constants, mkdirSync } from 'node:fs';
 import { scheduleBackups } from './backup.ts';
 import { createContext } from './context.ts';
 import { cookieWarning, loadEnv } from './env.ts';
 import { buildAdminApp } from './http/admin.ts';
 import { buildGameApp } from './http/game.ts';
 
+/** Fails early with a helpful message when a volume is not writable (root-owned bind mount). */
+function assertWritable(dir: string, name: string): void {
+  try {
+    mkdirSync(dir, { recursive: true });
+    accessSync(dir, constants.W_OK);
+  } catch {
+    const uid = process.getuid?.() ?? '?';
+    const gid = process.getgid?.() ?? '?';
+    throw new Error(
+      `${name} (${dir}) is not writable for uid ${uid}. On the host run: ` +
+        `sudo chown -R ${uid}:${gid} ./data ./backups`,
+    );
+  }
+}
+
 async function main(): Promise<void> {
   const env = loadEnv();
+  assertWritable(env.DATA_DIR, 'DATA_DIR');
+  assertWritable(env.BACKUP_DIR, 'BACKUP_DIR');
   const ctx = createContext(env);
 
   const game = await buildGameApp(ctx);

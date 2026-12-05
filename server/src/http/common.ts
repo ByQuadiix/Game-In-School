@@ -113,7 +113,7 @@ export async function createBaseApp(opts: BaseAppOptions): Promise<FastifyInstan
       .send({ error: 'internal', message: 'Interner Fehler. Bitte später erneut versuchen.' });
   });
 
-  app.get('/healthz', async () => {
+  app.get('/healthz', { logLevel: 'warn' }, async () => {
     ctx.dbh.sqlite.prepare('SELECT 1').get();
     return { ok: true, app: opts.name };
   });
