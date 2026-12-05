@@ -78,10 +78,25 @@ Arbeit relevant wird, **den User fragen**.
 | Rechner | Rolle | Specs |
 |---|---|---|
 | **Homelab-Server** | Produktion (Docker Compose hinter Zoraxy) | Ryzen 9 8945HX (16C/32T), 30 GB DDR5, nur iGPU (Radeon 610M). Leistung ist kein Engpass. |
-| **Dev-Laptop** (neu eingerichtet) | Claude Code + Blender MCP, lokale Tests | Ryzen 9 5900HX, 32 GB DDR4, **RTX 3060** (Laptop). Betriebssystem beim User erfragen bzw. selbst prüfen. Einrichtung: [`docs/LAPTOP-SETUP.md`](docs/LAPTOP-SETUP.md). |
+| **Dev-Laptop** | Claude Code + Blender MCP, lokale Tests | Ryzen 9 5900HX, 32 GB DDR4, **RTX 3060** (Laptop), **Windows 11 Pro** (Build 26300, 64-bit). Repo unter `C:\Users\lukas\Game-In-School`. Einrichtung: [`docs/LAPTOP-SETUP.md`](docs/LAPTOP-SETUP.md), Prüfergebnis: 4.2. |
 | **Schul-PCs** | Ziel-Clients | Gemessen: Windows 10, Chrome 158, Intel UHD 630, 4 Threads, 1920×1080. Verbindlich: [`docs/MINDESTSYSTEM.md`](docs/MINDESTSYSTEM.md). WebSockets laufen dort (3D-UNO des Users). |
 
 ### 4.2 Dev-Laptop: Hinweise
+
+**Umgebungsprüfung vom 2026-12-05:**
+
+| Komponente | Status | Details |
+|---|---|---|
+| Betriebssystem | ok | Windows 11 Pro 10.0.26300, 64-bit; Virtualisierung im BIOS an, Hypervisor aktiv |
+| Git | ok | 2.56.1.windows.2, Klon ist `sha256`, Credential Manager (`manager`) aktiv. **Kein globaler `user.name`/`user.email`** gesetzt |
+| Node.js / npm | Abweichung | **Node 26.14.0 (LTS „Lithium“)** statt Ziel 22, npm 11.21.3. Zielversion für M1 klären (siehe M1-Plan) |
+| Docker + Compose | **Problem** | CLI 29.9.3, Compose v5.7.0, Docker Desktop installiert, startet aber nicht: **WSL ist nicht installiert** („Docker Desktop is unable to start“). Fix: `wsl --install` (Admin, Neustart), dann Docker Desktop starten |
+| Chrome | ok | 158.0.8127.108 (gleiche Hauptversion wie die Schul-PCs) |
+| GitHub CLI (`gh`) | fehlt | nicht installiert. Klonen/Pushen läuft über Git Credential Manager |
+| Blender | teilweise | 5.3.0 unter `C:\Program Files\Blender Foundation\Blender 5.3\`, **nicht im PATH** (`blender --version` schlägt fehl; Vollpfad funktioniert) |
+| uv | ok | 0.13.13 |
+| Blender MCP | **Problem** | MCP-Server in Claude Code verbunden (Tools `mcp__blender__*`), Blender läuft, aber **Add-on-Server lauscht nicht auf Port 9876** → Würfel-/Screenshot-Test nicht möglich. Fix: in Blender `N` → Reiter „MCP for Blender“ → „Connect to MCP server“ |
+| Docker-Praxistest `tools/diagnose` | nicht durchgeführt | blockiert durch fehlendes WSL |
 
 - Die **RTX 3060 ist NICHT repräsentativ** für Schul-PCs. Performance-Aussagen immer mit Drosselung
   prüfen:
@@ -161,7 +176,8 @@ Liegt in `tools/diagnose/` (Details: `tools/diagnose/README.md`). Zwei Varianten
 - **Server-Variante** `node server.mjs` bzw. `docker compose up -d --build` (Host-Port 8090): zusätzlich
   HTTP-Ping, Download, WebSocket-Echo, 5-min-WebSocket-Dauertest, Proxy-Header-Check, Ergebnisse
   in `data/results/*.json`, Übersicht `/results`. Lokal getestet; **Docker-Image noch nie gebaut**
-  (Docker Hub war aus der Cloud-Umgebung rate-limited).
+  (Docker Hub war aus der Cloud-Umgebung rate-limited; auf dem Dev-Laptop am 2026-12-05 blockiert,
+  weil WSL fehlt, siehe 4.2). Nachholen, sobald Docker Desktop läuft.
 
 Ergebnisse kommen vom User als kopierter Text oder JSON. Ablageort im Repo:
 `tools/diagnose/results/<ort>.json`. Ursprüngliche Anforderungen (alle umgesetzt):
@@ -234,6 +250,15 @@ Influencer), 1 Bot (BilligByte), Schwierigkeit wählbar, Slots, Autosave.
   vorgegeben sein: dann von `main` aus arbeiten.
 - Ohne ausdrückliche Bitte: keine PRs, kein Push auf `main`. Der User bittet aber oft am Ende mit
   „führe die Branches zusammen“ darum; dann Fast-Forward von `main` auf den Arbeitsbranch.
+
+### Dev-Laptop (Windows)
+- Docker Desktop startet ohne installiertes **WSL 2** nicht (Fehler „Docker Desktop is unable to
+  start“, `wsl --status` meldet „nicht installiert“). Vor Docker-Tests prüfen.
+- Blender-MCP: Der MCP-Server in Claude Code kann „verbunden“ sein, obwohl das Blender-Add-on nicht
+  lauscht. Prüfen mit `get_addon_status`; der Add-on-Server muss nach jedem Blender-Start neu
+  gestartet werden.
+- Git hat keine globale Identität. Agent-Commits bisher mit
+  `git -c user.name=Claude -c user.email=noreply@anthropic.com commit ...` (wie in der Historie).
 
 ### Technisches Wissen
 - Chrome kann WebGL auf blocklisteten GPUs/Treibern deaktivieren oder auf Software-Rendering fallen;
