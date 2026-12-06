@@ -28,7 +28,8 @@ Arbeitsweise, Umgebung, Fallstricke und Konventionen.
   **2026-12-06: M3 (MVP Phase 1) fertig** und per Fast-Forward auf `main`: Ereignisse,
   Forschung, Training, Garagen-Ausbau, Bot BilligByte, lebendige 3D-Garage, Übersicht mit Graphen,
   Erste Schritte, Balancing (Garage nach ~1,5–1,8 h bei 1× ausgereizt). **Offen:** Abnahme am
-  Schul-PC (User testet nach M4), offene Fragen in Abschnitt 6 (M3). **Nächster Schritt: M4** (Phase 2).
+  Schul-PC (User testet nach M4), offene Fragen in Abschnitt 6 (M3). **In Arbeit: M4** (Phase 2,
+  Branch `m4-wachstum`, Plan in Abschnitt 6).
 
 ---
 
@@ -338,6 +339,26 @@ Schwierigkeitsstufen unterscheiden sich für den Spieler nur mäßig (ein Bot) �
 - Kosten der Ausbauten (1.500/4.000/2.500/800/1.800 €), Sicherung 45 €, Ereignis-Wahrscheinlichkeiten,
   E2 zusätzlich +20 % Rechenleistung (Konzept nennt nur VRAM −40 %, Qualität −2).
 - Firmenwert im Runner: Hardware-Restwert 50 % der Anschaffung.
+
+### M4: Phase 2, Wachstum (in Arbeit, Branch `m4-wachstum`)
+**Plan mit dem User abgestimmt (2026-12-06, alle Defaults + Ergänzung):**
+- Zwei Teile: **A** (Phasen, Firmenwert, Kredite/Bankrott, Mitarbeiter, Standorte/Umzug, Colocation,
+  Baupläne) → Rückmeldung an den User → **B** (Modelle/Dienste, Forschung Phase 2 + eigenes Modell,
+  Verträge/SLA, Bots Aurelia AI + Quantenfuchs, 8 Ereignisse, Balancing ~4 h bei 1×, Abnahme).
+- **Ergänzung des Users:** Eigener Server-Bau bleibt klein (nur die Garage). Wachstum über
+  **gemietete Racks in fremden Rechenzentren (Colocation)**, nicht über eine eigene Halle.
+  Freischaltung: Forschung „Colocation-Know-how“ + einmalige Einrichtungsgebühr pro Anbieter
+  [Annahme: beides, Werte in YAML]. **Eigene Halle/RZ erst in M5** (Abweichung von CONCEPT M4).
+- Garage bleibt beim Umzug, kann gekündigt werden, wenn sie leer ist. Server umziehen mit
+  Transportzeit/Ausfall.
+- Mitarbeiter als Anzahl pro Rolle, sofort eingestellt, Gehalt monatlich.
+- Bot-Anzahl 1–3 im Neues-Spiel-Dialog (Default 2); bis 5 in M5.
+- Kundengruppen neu: KMU, Kreativbranche. Enterprise nur über Großkunden-Verträge, als Segment M5.
+- Seitenleiste mit zwei Ebenen: Betrieb (Standort, Server, Einkauf) / Firma (Personal, Dienste,
+  Verträge, Forschung, Übersicht, Ereignisse).
+- Alte Spielstände laden weiter (Phase nach Meilenstein). M3-Annahmen (0,5 FP/h, Kosten) bleiben bis
+  zum Test des Users nach M4.
+- Branch `m4-wachstum`, Push nach jedem Schritt, kein PR.
 
 **Vor jedem Meilenstein:** kurz den Plan mit dem User abstimmen, wenn etwas vom Konzept abweicht.
 

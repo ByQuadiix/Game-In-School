@@ -1173,6 +1173,9 @@ Größen: **S** ≈ wenige Sessions · **M** ≈ 1–2 Wochen Teilzeit · **L** 
 - **Abnahme:** 1–2 h spielbar an einem Schul-PC, Spielstand an anderem Gerät fortsetzbar.
 
 ### M4: Phase 2, Wachstum (L)
+> **Änderung 2026-12-06 (User):** Wachstum in Phase 2 über **gemietete Racks in fremden
+> Rechenzentren (Colocation)** statt eigener Halle. Freischaltung über Forschung „Colocation-Know-how“
+> und eine einmalige Einrichtungsgebühr pro Anbieter. Eigene Halle/RZ ab M5. Eigener Server-Bau bleibt klein.
 - Standorttypen Colocation und Halle, Kachel-Bau mit Kühlung/USV, Baupläne, Mitarbeiter.
 - Weitere Open-Weight-Modelle, Fine-Tuning, **erstes eigenes Modell** (Trainingsjob + CE-Reservierung).
 - Services: Bild, Code, Training für Firmenkunden. SLA-Verträge, Großkunden.
