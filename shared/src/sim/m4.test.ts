@@ -263,6 +263,11 @@ describe('colocation', () => {
 });
 
 describe('blueprints', () => {
+  // Without build events, so assembly times are exact (the events are tested below).
+  const QUIET: GameConfig = {
+    ...base,
+    events: { ...base.events, events: base.events.events.filter((e) => e.scope !== 'build') },
+  };
   const SET = [
     'chassis_2u',
     'gpu_vx8_used',
@@ -278,7 +283,7 @@ describe('blueprints', () => {
     w.c.money = 100_000;
     w.c.phase = 2;
     for (const p of SET) act(w.s, w.cid, { type: 'buyComponent', componentId: p, quantity: 1 });
-    run(w.s, 49);
+    run(w.s, 49, QUIET);
     const chassis = w.c.inventory.find((i) => i.componentId === 'chassis_2u')!;
     const rackId = w.c.sites[0]!.racks[0]!.id;
     act(w.s, w.cid, { type: 'assembleServer', chassisItemId: chassis.id, rackId });
@@ -309,11 +314,11 @@ describe('blueprints', () => {
     expect(act(s, cid, order)).toEqual({ ok: true });
     expect(c.money).toBeLessThan(money - 1000);
     expect(c.inventory).toHaveLength(0); // parts go into the order, not the stock
-    // Parts arrive after 48 h; one technician needs 4 h per server.
-    run(s, 48 + 4 + 1);
+    // Parts arrive after 48 h; one technician needs 6 h per server.
+    run(s, 48 + 6 + 1, QUIET);
     expect(site.racks[0]!.servers).toHaveLength(2);
     expect(c.buildOrders).toHaveLength(1);
-    run(s, 4);
+    run(s, 6, QUIET);
     expect(site.racks.flatMap((r) => r.servers)).toHaveLength(3);
     expect(c.buildOrders).toHaveLength(0);
     expect(c.log.some((l) => l.code === 'build_done')).toBe(true);
@@ -335,7 +340,7 @@ describe('blueprints', () => {
       count: 5,
       autoStart: false,
     });
-    run(s, 60);
+    run(s, 60, QUIET);
     expect(site.racks[0]!.servers).toHaveLength(5);
     const o = c.buildOrders[0]!;
     expect(o.blocked).toBe(true);
@@ -358,5 +363,136 @@ describe('blueprints', () => {
     expect(act(s, cid, { type: 'deleteBlueprint', blueprintId: 'x' })).toMatchObject({
       code: 'unknown_blueprint',
     });
+  });
+});
+
+describe('build order events', () => {
+  const SET = [
+    'chassis_2u',
+    'gpu_vx8_used',
+    'gpu_vx8_used',
+    'cpu_k8',
+    'ram_16',
+    'ssd_2',
+    'psu_750',
+  ];
+
+  /** One technician, one blueprint ordered once; parts have arrived (tick 49). */
+  async function ordered() {
+    const { forceEvent } = await import('./events.ts');
+    const { s, cid, c } = world();
+    c.money = 100_000;
+    c.phase = 2;
+    c.staff.technician = 1;
+    c.blueprints.push({
+      id: 'bp1',
+      name: 'Standard',
+      chassis: SET[0]!,
+      parts: SET.slice(1),
+      modelId: null,
+    });
+    act(s, cid, {
+      type: 'orderBlueprint',
+      blueprintId: 'bp1',
+      siteId: c.sites[0]!.id,
+      count: 1,
+      autoStart: false,
+    });
+    const quiet: GameConfig = { ...base, events: { ...base.events, events: [] } };
+    run(s, 49, quiet);
+    const force = (id: string) => forceEvent(s, c, catalog(base), id);
+    return { s, cid, c, quiet, force, order: c.buildOrders[0]! };
+  }
+  const built = (c: { sites: { racks: { servers: unknown[] }[] }[] }) =>
+    c.sites[0]!.racks.flatMap((r) => r.servers).length;
+
+  it('warranty claim: the defective part is replaced for free after 72 h', async () => {
+    const { s, cid, c, quiet, force, order } = await ordered();
+    expect(force('warranty_claim')).toBe(true);
+    const ev = c.events.active!;
+    expect(ev.orderId).toBe(order.id);
+    expect(ev.params.order).toBe('Standard');
+    expect(ev.params.part).toBeTruthy();
+    // Assembly waits while the event is open.
+    run(s, 6, base);
+    expect(built(c)).toBe(0);
+    const money = c.money;
+    expect(
+      act(s, cid, { type: 'chooseEventOption', instanceId: ev.instanceId, optionId: 'warranty' }),
+    ).toEqual({ ok: true });
+    expect(c.money).toBe(money);
+    expect(order.items).toHaveLength(SET.length - 1);
+    run(s, 48, quiet);
+    expect(built(c)).toBe(0); // replacement not there yet
+    run(s, 24 + 7, quiet);
+    expect(built(c)).toBe(1);
+  });
+
+  it('warranty claim: express costs 1.5x the market price and arrives in 6 h', async () => {
+    const { s, cid, c, quiet, force, order } = await ordered();
+    force('warranty_claim');
+    const ev = c.events.active!;
+    const part = order.items.find((i) => i.id === ev.itemId)!;
+    const price = s.market.hardware[part.componentId]!.price;
+    const money = c.money;
+    act(s, cid, { type: 'chooseEventOption', instanceId: ev.instanceId, optionId: 'express' });
+    expect(c.money).toBeCloseTo(money - price * 1.5, 1);
+    run(s, 6 + 6 + 1, quiet);
+    expect(built(c)).toBe(1);
+  });
+
+  it('technical problems: searching pauses assembly 12 h; the team option needs 3 technicians', async () => {
+    const { s, cid, c, quiet, force } = await ordered();
+    force('assembly_trouble');
+    const ev = c.events.active!;
+    expect(
+      act(s, cid, { type: 'chooseEventOption', instanceId: ev.instanceId, optionId: 'team' }),
+    ).toMatchObject({ code: 'option_locked' });
+    act(s, cid, { type: 'chooseEventOption', instanceId: ev.instanceId, optionId: 'search' });
+    // 1 of 6 h was already done in the delivery hour; 12 h pause, then 5 h more.
+    run(s, 12 + 4, quiet);
+    expect(built(c)).toBe(0);
+    run(s, 2, quiet);
+    expect(built(c)).toBe(1);
+  });
+
+  it('happen on their own while technicians assemble', () => {
+    const { s, cid, c } = world();
+    // Certain build events, to see that they are rolled for assembling orders at all.
+    const sure: GameConfig = {
+      ...base,
+      events: {
+        ...base.events,
+        events: base.events.events
+          .filter((e) => e.scope === 'build')
+          .map((e) => ({ ...e, trigger: { ...e.trigger, chance_per_day: 1 } })),
+      },
+    };
+    run(s, 24 * 3, sure); // grace days: no events at the start
+    c.money = 1_000_000;
+    c.phase = 2;
+    c.staff.technician = 1;
+    c.blueprints.push({
+      id: 'bp1',
+      name: 'Standard',
+      chassis: SET[0]!,
+      parts: SET.slice(1),
+      modelId: null,
+    });
+    act(s, cid, {
+      type: 'orderBlueprint',
+      blueprintId: 'bp1',
+      siteId: c.sites[0]!.id,
+      count: 3,
+      autoStart: false,
+    });
+    run(s, 24 * 4, sure);
+    const started = c.log.filter((l) => l.code === 'event_started').map((l) => l.params!.eventId);
+    expect(started.length).toBeGreaterThan(0);
+    expect(
+      started.every((e) =>
+        ['warranty_claim', 'assembly_trouble', 'technician_sick'].includes(String(e)),
+      ),
+    ).toBe(true);
   });
 });

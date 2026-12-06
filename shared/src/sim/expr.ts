@@ -190,12 +190,13 @@ export function compiled(src: string): Expr {
 
 /** Variable names an expression may use (see config/events.yaml). */
 export const EXPR_VARIABLE_PATTERNS: RegExp[] = [
-  /^company\.(money|reputation|servers_running|servers_total|utilization)$/,
+  /^company\.(money|reputation|servers_running|servers_total|utilization|technicians)$/,
   /^time\.(day|hour)$/,
   /^research\.[A-Za-z0-9_]+$/,
   /^site\.(load_ratio|temperature|servers_running|own)$/,
   /^site\.upgrade\.[a-z0-9_]+$/,
   /^server\.(running|age_days)$/,
+  /^build\.(remaining|total)$/,
 ];
 
 /** Problems with an expression (syntax, unknown variables), for config validation. */

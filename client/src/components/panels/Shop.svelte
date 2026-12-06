@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Component } from '@ki-firma/shared/config-schema';
   import type { Game } from '../../lib/game.svelte.ts';
-  import { COMPONENT_TYPE, eur, fmt } from '../../lib/texts.ts';
+  import { COMPONENT_TYPE, eur, fmt, gameTime } from '../../lib/texts.ts';
 
   let { game }: { game: Game } = $props();
 
@@ -79,6 +79,10 @@
     const built = o.total - o.remaining;
     const kits = Math.floor(o.items.length / kit(o).length);
     if (o.blocked) return `${built} von ${o.total} gebaut – kein Platz im Rack`;
+    if (company.events.active?.orderId === o.id)
+      return `${built} von ${o.total} gebaut – Problem, bitte entscheiden`;
+    if ((o.pausedUntil ?? 0) > view.tick)
+      return `${built} von ${o.total} gebaut – pausiert bis ${gameTime(o.pausedUntil!)}`;
     if (!kits) return `${built} von ${o.total} gebaut – wartet auf Teile`;
     if (!technicians) return `${built} von ${o.total} gebaut – kein Techniker`;
     return `${built} von ${o.total} gebaut – im Bau (${Math.round(o.progress * 100)} %)`;

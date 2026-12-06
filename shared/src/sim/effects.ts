@@ -2,6 +2,7 @@ import type { Effect } from '../config/schemas.ts';
 import type { Catalog } from './catalog.ts';
 import { rngNext } from './rng.ts';
 import { repairShare } from './staff.ts';
+import { newId } from './create.ts';
 import type { Company, WorldState } from './types.ts';
 
 export interface EffectContext {
@@ -17,6 +18,9 @@ export interface EffectContext {
   severity: number;
   /** For retrigger. */
   eventId?: string;
+  /** Build order and part (events with scope "build"). */
+  orderId?: string | null;
+  itemId?: string | null;
 }
 
 /** Applies effects in order (CONCEPT 7.3: a fixed list of effect types). Deterministic. */
@@ -88,9 +92,35 @@ export function applyEffects(effects: Effect[], ctx: EffectContext): void {
             at: state.tick + Math.round(e.after_hours),
             siteId: ctx.siteId,
             serverId: ctx.serverId,
+            orderId: ctx.orderId ?? null,
           });
         }
         break;
+      case 'build_delay': {
+        // Technicians need longer: the order pauses (more technicians do not help here).
+        const o = c.buildOrders.find((x) => x.id === ctx.orderId);
+        if (o) o.pausedUntil = Math.max(o.pausedUntil ?? 0, state.tick + Math.round(e.hours));
+        break;
+      }
+      case 'replace_part': {
+        // The defective part leaves the order; a replacement is delivered into it.
+        const o = c.buildOrders.find((x) => x.id === ctx.orderId);
+        const i = o ? o.items.findIndex((x) => x.id === ctx.itemId) : -1;
+        if (!o || i < 0) break;
+        const part = o.items.splice(i, 1)[0]!;
+        const price = state.market.hardware[part.componentId]?.price ?? 0;
+        const cost = Math.round(price * e.price_mul * 100) / 100;
+        if (cost > 0) {
+          c.money -= cost;
+          c.today.purchases += cost;
+        }
+        c.deliveries.push({
+          item: { id: newId(state, 'i'), componentId: part.componentId, ageTicks: 0 },
+          arrivesAt: state.tick + Math.max(1, Math.round(e.hours)),
+          orderId: o.id,
+        });
+        break;
+      }
     }
   }
 }

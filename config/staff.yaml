@@ -16,8 +16,8 @@ roles:
     # Repairs take 1 / (1 + repair_speed x technicians) of the time (at least min_repair_share).
     repair_speed: 0.5
     min_repair_share: 0.25
-    # [Annahme] One technician assembles one server from a blueprint in this many game hours.
-    assembly_hours: 4
+    # One technician assembles one server from a blueprint in this many game hours (user 2026-12-06).
+    assembly_hours: 6
   - id: sales
     name: Vertrieb
     description: Gewinnt Kunden schneller und bringt Angebote von Großkunden.

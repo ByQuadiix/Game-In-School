@@ -4,9 +4,14 @@
 #   company.money, company.reputation, company.servers_running, company.servers_total,
 #   company.utilization, time.day, time.hour, research.<ID> (1 = done),
 #   site.load_ratio (full load / connection), site.temperature, site.servers_running, site.own (1 = own site),
-#   site.upgrade.<id> (1 = built), server.running, server.age_days
-# Effects: money, reputation, modifier, downtime, server_down, site_power, chance, retrigger.
-# Texts: {site} and {server} are replaced with names.
+#   site.upgrade.<id> (1 = built), server.running, server.age_days, company.technicians,
+#   build.remaining, build.total (scope build)
+# Scopes: company, site, server, build (a build order the technicians are assembling right now;
+#   it pauses while the event waits for an answer).
+# Effects: money, reputation, modifier, downtime, server_down, site_power, chance, retrigger,
+#   build_delay (order pauses), replace_part (defective part leaves the order, a replacement
+#   arrives after `hours` at price_mul x market price; 0 = free under warranty).
+# Texts: {site}, {server}, {order} (blueprint name) and {part} (one part of the order).
 # [Annahme] Probabilities and costs are starting values for balancing.
 
 # No events in the first days of a new game.
@@ -121,3 +126,91 @@ events:
         description: Keine Überlastung, und die Interessenten sind beeindruckt. Ruf +3.
         effects:
           - { type: reputation, amount: 3 }
+
+  # Build orders (M4, user 2026-12-06): things go wrong while technicians assemble servers.
+  - id: warranty_claim
+    title: 'Garantiefall: Teil defekt'
+    text: >-
+      Beim Zusammenbau für den Bauauftrag „{order}“ fällt der Test durch: {part} ist defekt.
+      Ohne Ersatz wird dieser Server nicht fertig.
+    scope: build
+    trigger:
+      condition: build.remaining > 0
+      chance_per_day: 0.25
+      cooldown_days: 3
+    timer_hours: 8
+    default_option: [warranty]
+    options:
+      - id: warranty
+        label: Garantiefall beim Händler einreichen
+        description: Kostenlos. Der Händler schickt Ersatz, das dauert drei Tage.
+        effects:
+          - { type: replace_part, hours: 72, price_mul: 0 }
+      - id: express
+        label: Ersatz sofort per Express kaufen
+        description: Neues Teil zum 1,5-fachen Marktpreis, in 6 Stunden da. Auf die Garantie verzichtest du.
+        effects:
+          - { type: replace_part, hours: 6, price_mul: 1.5 }
+
+  - id: assembly_trouble
+    title: Technische Probleme bei der Montage
+    text: >-
+      Ein neuer Server aus dem Bauauftrag „{order}“ startet nicht. Das BIOS erkennt nicht alle
+      Teile, und die Techniker wissen noch nicht, warum.
+    scope: build
+    trigger:
+      condition: build.remaining > 0
+      chance_per_day: 0.25
+      cooldown_days: 3
+    timer_hours: 6
+    default_option: [team, search]
+    options:
+      - id: team
+        label: Das Team löst es sofort
+        description: Erfahrene Techniker kennen den Fehler und flashen ein neues BIOS.
+        requires: company.technicians >= 3
+        requires_text: Mit drei oder mehr Technikern hätte das Team den Fehler sofort gefunden.
+        effects: []
+      - id: search
+        label: Selbst Fehler suchen
+        description: Kostenlos, aber die Montage steht 12 Stunden still.
+        effects:
+          - { type: build_delay, hours: 12 }
+      - id: support
+        label: Hersteller-Support anrufen
+        description: Der Support kennt das Problem. Nur 2 Stunden Pause.
+        cost: 250
+        effects:
+          - { type: build_delay, hours: 2 }
+      - id: gamble
+        label: Einfach nochmal neu starten
+        description: Kostenlos. Vielleicht klappt es, vielleicht ist danach {part} kaputt.
+        effects:
+          - type: chance
+            p: 0.5
+            then:
+              - { type: replace_part, hours: 72, price_mul: 0 }
+
+  - id: technician_sick
+    title: Techniker krank
+    text: >-
+      Ein Techniker hat sich krankgemeldet. Der Bauauftrag „{order}“ kommt nicht weiter.
+    scope: build
+    trigger:
+      condition: build.remaining > 0 && company.technicians <= 2
+      chance_per_day: 0.1
+      cooldown_days: 7
+    timer_hours: 6
+    default_option: [wait]
+    options:
+      - id: wait
+        label: Warten, bis er wieder gesund ist
+        description: Kostenlos. Die Montage ruht zwei Tage.
+        effects:
+          - { type: build_delay, hours: 48 }
+      - id: freelancer
+        label: Freien Monteur buchen
+        description: Ein Freiberufler springt ein, die Montage läuft nach 4 Stunden weiter.
+        cost: 400
+        effects:
+          - { type: build_delay, hours: 4 }

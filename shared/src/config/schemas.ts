@@ -210,7 +210,9 @@ export type Effect =
   | { type: 'server_down'; hours: number }
   | { type: 'site_power'; add_kw: number }
   | { type: 'chance'; p: number; then: Effect[]; else?: Effect[] | undefined }
-  | { type: 'retrigger'; after_hours: number };
+  | { type: 'retrigger'; after_hours: number }
+  | { type: 'build_delay'; hours: number }
+  | { type: 'replace_part'; hours: number; price_mul: number };
 
 export const Effect: z.ZodType<Effect> = z.lazy(() =>
   z.discriminatedUnion('type', [
@@ -237,6 +239,8 @@ export const Effect: z.ZodType<Effect> = z.lazy(() =>
       })
       .strict(),
     z.object({ type: z.literal('retrigger'), after_hours: pos }).strict(),
+    z.object({ type: z.literal('build_delay'), hours: pos }).strict(),
+    z.object({ type: z.literal('replace_part'), hours: pos, price_mul: nonneg }).strict(),
   ]),
 );
 
@@ -254,7 +258,7 @@ export const EventsConfig = z
           id,
           title: z.string(),
           text: z.string(),
-          scope: z.enum(['company', 'site', 'server']),
+          scope: z.enum(['company', 'site', 'server', 'build']),
           trigger: z
             .object({ condition: expr, chance_per_day: share, cooldown_days: nonneg })
             .strict(),

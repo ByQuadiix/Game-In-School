@@ -366,7 +366,16 @@ Browser-Test `tools/e2e/m4-colo.mjs` (mit `seed-phase2.ts`) deckt alles ab. Anna
 - Colocation: Hafenblick 6.000 € Einrichtung, 450 €/Rack/Monat, 5 kW/Rack, PUE 1,5, max. 8 Racks;
   KernDC 15.000 €, 900 €, 8 kW, PUE 1,25, max. 12. B0 „Colocation-Know-how“ 60 FP. Umzug 24 h.
 - Baupläne: max. 10 Baupläne, 10 Bauaufträge, 20 Server pro Auftrag; ohne Techniker keine
-  Bestellung; ein Techniker baut einen Server in 4 Spielstunden (`staff.yaml` `assembly_hours`).
+  Bestellung; ein Techniker baut einen Server in **6 Spielstunden** (User 2026-12-06, `staff.yaml`
+  `assembly_hours`).
+- **Bau-Ereignisse** (User 2026-12-06, neuer Ereignis-Scope `build`, nur für Aufträge, die gerade
+  montiert werden; der Auftrag ruht, solange das Ereignis offen ist): `warranty_claim` Garantiefall
+  (Garantie: Ersatz kostenlos in 72 h / Express: 1,5-facher Preis, 6 h), `assembly_trouble`
+  Technische Probleme (Fehlersuche 12 h Pause / Support 250 €, 2 h / Neustart: 50 % Teil kaputt /
+  ab 3 Technikern sofort gelöst), `technician_sick` (nur bei ≤ 2 Technikern: 48 h Pause oder
+  Monteur 400 €, 4 h). Neue Effekte `build_delay`, `replace_part`, Variablen
+  `company.technicians`, `build.remaining`, `build.total`, Platzhalter `{order}`, `{part}`.
+  [Annahme] Wahrscheinlichkeiten 0,25/0,25/0,1 pro Tag.
 - Phase-1-Pacing unverändert seit M3: Headless (Seed 1, normal, 0,90 €, `--days 300`) Garage
   ausgereizt an Tag 240 mit `--bots 1` (1,6 h), Tag 184 ohne Bot. Hinweis: `--days 120` ist zu
   kurz für den Meilenstein.

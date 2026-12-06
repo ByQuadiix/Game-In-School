@@ -1,6 +1,7 @@
 import type { GameConfig } from '../config/schemas.ts';
 import { siteMaxPowerW } from './actions.ts';
 import type { Catalog } from './catalog.ts';
+import { assemblingOrders } from './builds.ts';
 import { applyEffects } from './effects.ts';
 import { compiled, evalExpr } from './expr.ts';
 import { rngNext } from './rng.ts';
@@ -8,6 +9,7 @@ import { siteSpec } from './site.ts';
 import {
   HOURS_PER_DAY,
   type ActiveEvent,
+  type BuildOrder,
   type Company,
   type Server,
   type Site,
@@ -24,6 +26,7 @@ export function eventVars(
   cat: Catalog,
   site?: Site | null,
   server?: Server | null,
+  order?: BuildOrder | null,
 ) {
   const servers = c.sites.flatMap((s) => s.racks.flatMap((r) => r.servers));
   const running = (s: Server) => s.on && s.downUntil <= state.tick;
@@ -43,6 +46,12 @@ export function eventVars(
         return Math.floor(state.tick / HOURS_PER_DAY);
       case 'time.hour':
         return state.tick % HOURS_PER_DAY;
+      case 'company.technicians':
+        return c.staff.technician ?? 0;
+    }
+    if (order) {
+      if (name === 'build.remaining') return order.remaining;
+      if (name === 'build.total') return order.total;
     }
     if (name.startsWith('research.')) return c.research.completed.includes(name.slice(9)) ? 1 : 0;
     if (site) {
@@ -65,10 +74,14 @@ export function eventVars(
   };
 }
 
-function scopeOf(c: Company, ev: { siteId: string | null; serverId: string | null }) {
+function scopeOf(
+  c: Company,
+  ev: { siteId: string | null; serverId: string | null; orderId?: string | null },
+) {
   const site = c.sites.find((s) => s.id === ev.siteId) ?? null;
   const server = site?.racks.flatMap((r) => r.servers).find((s) => s.id === ev.serverId) ?? null;
-  return { site, server };
+  const order = c.buildOrders.find((o) => o.id === ev.orderId) ?? null;
+  return { site, server, order };
 }
 
 /** Options with their state for the UI and for automatic choices. */
@@ -77,8 +90,8 @@ export function eventOptions(state: WorldState, c: Company, cat: Catalog, active
   if (!def) return [];
   const level = cat.config.difficulty.levels[state.settings.difficulty];
   const severity = level?.event_severity_mul ?? 1;
-  const { site, server } = scopeOf(c, active);
-  const vars = eventVars(state, c, cat, site, server);
+  const { site, server, order } = scopeOf(c, active);
+  const vars = eventVars(state, c, cat, site, server, order);
   return def.options.map((o) => {
     const cost = Math.round(o.cost * severity);
     const allowed = !o.requires || !!evalExpr(compiled(o.requires), vars);
@@ -93,7 +106,11 @@ function startEvent(
   def: EventDef,
   site: Site | null,
   server: Server | null,
+  order: BuildOrder | null = null,
 ): void {
+  if (def.scope === 'build' && !order?.items.length) return;
+  // Build events concern one part of the order (e.g. the defective one).
+  const part = order ? order.items[Math.floor(rngNext(state.rng) * order.items.length)]! : null;
   const level = cat.config.difficulty.levels[state.settings.difficulty];
   const hours = Math.max(1, Math.round(def.timer_hours * (level?.event_timer_mul ?? 1)));
   c.events.active = {
@@ -101,11 +118,14 @@ function startEvent(
     eventId: def.id,
     siteId: site?.id ?? null,
     serverId: server?.id ?? null,
+    ...(order && { orderId: order.id, itemId: part?.id ?? null }),
     startedAt: state.tick,
     deadline: state.tick + hours,
     params: {
       ...(site && { site: cat.site(site.type).name }),
       ...(server && { server: server.name }),
+      ...(order && { order: order.name }),
+      ...(part && { part: cat.component(part.componentId).name }),
     },
   };
   c.events.lastStartedAt = state.tick;
@@ -160,6 +180,8 @@ export function resolveEvent(
     source: `event:${def.id}`,
     severity: level?.event_severity_mul ?? 1,
     eventId: def.id,
+    orderId: active.orderId ?? null,
+    itemId: active.itemId ?? null,
   });
   c.events.active = null;
   c.events.cooldowns[def.id] = state.tick + def.trigger.cooldown_days * HOURS_PER_DAY;
@@ -190,9 +212,9 @@ export function eventsTick(state: WorldState, cat: Catalog): string[] {
       if (due >= 0) {
         const s = c.events.scheduled.splice(due, 1)[0]!;
         const def = cfg.events.find((e) => e.id === s.eventId);
-        const { site, server } = scopeOf(c, s);
-        if (def) {
-          startEvent(state, c, cat, def, site, server);
+        const { site, server, order } = scopeOf(c, s);
+        if (def && (def.scope !== 'build' || order)) {
+          startEvent(state, c, cat, def, site, server, order);
           if (c.events.active) started.push(c.id);
           continue;
         }
@@ -204,18 +226,24 @@ export function eventsTick(state: WorldState, cat: Catalog): string[] {
 
     for (const def of cfg.events) {
       if ((c.events.cooldowns[def.id] ?? -1) > state.tick) continue;
-      const scopes: { site: Site | null; server: Server | null }[] =
+      const scopes: { site: Site | null; server: Server | null; order?: BuildOrder }[] =
         def.scope === 'company'
           ? [{ site: null, server: null }]
           : def.scope === 'site'
             ? c.sites.map((site) => ({ site, server: null }))
-            : c.sites.flatMap((site) =>
-                site.racks.flatMap((r) => r.servers.map((server) => ({ site, server }))),
-              );
+            : def.scope === 'build'
+              ? assemblingOrders(state, c, cat).map((order) => ({
+                  site: c.sites.find((s) => s.id === order.siteId) ?? null,
+                  server: null,
+                  order,
+                }))
+              : c.sites.flatMap((site) =>
+                  site.racks.flatMap((r) => r.servers.map((server) => ({ site, server }))),
+                );
       const cond = compiled(def.trigger.condition);
       let fired = false;
       for (const sc of scopes) {
-        const vars = eventVars(state, c, cat, sc.site, sc.server);
+        const vars = eventVars(state, c, cat, sc.site, sc.server, sc.order);
         if (!evalExpr(cond, vars)) continue;
         let p = (def.trigger.chance_per_day / HOURS_PER_DAY) * (level?.event_frequency_mul ?? 1);
         for (const pb of def.prevented_by) {
@@ -227,8 +255,8 @@ export function eventsTick(state: WorldState, cat: Catalog): string[] {
           if (has) p *= pb.chance_mul;
         }
         if (rngNext(state.rng) < p) {
-          startEvent(state, c, cat, def, sc.site, sc.server);
-          fired = true;
+          startEvent(state, c, cat, def, sc.site, sc.server, sc.order ?? null);
+          fired = !!c.events.active || c.controller.kind === 'bot';
           break;
         }
       }
@@ -254,6 +282,14 @@ export function forceEvent(state: WorldState, c: Company, cat: Catalog, eventId:
         null)
       : null;
   if (def.scope === 'server' && !server) return false;
+  if (def.scope === 'build') {
+    const order =
+      assemblingOrders(state, c, cat)[0] ?? c.buildOrders.find((o) => o.items.length) ?? null;
+    if (!order) return false;
+    const orderSite = c.sites.find((s) => s.id === order.siteId) ?? null;
+    startEvent(state, c, cat, def, orderSite, null, order);
+    return !!c.events.active;
+  }
   startEvent(state, c, cat, def, site, server);
   return !!c.events.active;
 }

@@ -33,11 +33,13 @@
       options.find((o) => o.option.id === def.default_option.at(-1));
     return pick?.option.label ?? '';
   });
-  const text = $derived(
-    (def?.text ?? '')
+  const fill = (t: string) =>
+    t
       .replaceAll('{site}', active?.params.site ?? 'Garage')
-      .replaceAll('{server}', active?.params.server ?? 'einem Server'),
-  );
+      .replaceAll('{server}', active?.params.server ?? 'einem Server')
+      .replaceAll('{order}', active?.params.order ?? 'Bauauftrag')
+      .replaceAll('{part}', active?.params.part ?? 'ein Teil');
+  const text = $derived(fill(def?.text ?? ''));
 
   let busy = $state(false);
   let box = $state<HTMLElement | null>(null);
@@ -81,7 +83,7 @@
               {o.option.label}
               {#if o.cost > 0}<span class="cost">{eur(o.cost)}</span>{/if}
             </span>
-            {#if o.option.description}<span class="desc">{o.option.description}</span>{/if}
+            {#if o.option.description}<span class="desc">{fill(o.option.description)}</span>{/if}
             {#if !o.allowed && o.option.requires_text}<span class="why">
                 {o.option.requires_text}
               </span>

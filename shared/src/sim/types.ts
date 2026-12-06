@@ -79,6 +79,8 @@ export interface BuildOrder {
   progress: number;
   /** Waiting for rack space (logged once). */
   blocked: boolean;
+  /** Assembly paused until this tick (events: technical problems). */
+  pausedUntil?: number;
 }
 
 export type ServerStatus = 'off' | 'running' | 'throttled' | 'overheated' | 'down';
@@ -169,8 +171,11 @@ export interface ActiveEvent {
   startedAt: number;
   /** When the default option is taken automatically. */
   deadline: number;
+  /** Build order and its (defective) part, for events with scope "build". */
+  orderId?: string | null;
+  itemId?: string | null;
   /** Names for the text placeholders. */
-  params: { site?: string; server?: string };
+  params: { site?: string; server?: string; order?: string; part?: string };
 }
 
 export interface ResearchJob {
@@ -237,7 +242,13 @@ export interface Company {
     active: ActiveEvent | null;
     cooldowns: Record<string, number>;
     lastStartedAt: number;
-    scheduled: { eventId: string; at: number; siteId: string | null; serverId: string | null }[];
+    scheduled: {
+      eventId: string;
+      at: number;
+      siteId: string | null;
+      serverId: string | null;
+      orderId?: string | null;
+    }[];
   };
 }
 

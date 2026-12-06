@@ -59,6 +59,23 @@ function freeRack(c: Company, site: Site, chassisId: string, cat: Catalog) {
   });
 }
 
+/** Assembly stops while an event about the order waits for an answer or after a delay. */
+const paused = (state: WorldState, c: Company, o: BuildOrder) =>
+  (o.pausedUntil ?? 0) > state.tick || (!!o.id && c.events.active?.orderId === o.id);
+
+/** Orders the technicians are working on right now (for events with scope "build"). */
+export function assemblingOrders(state: WorldState, c: Company, cat: Catalog): BuildOrder[] {
+  if (assemblyRate(c, cat) <= 0) return [];
+  return c.buildOrders.filter(
+    (o) =>
+      o.remaining > 0 &&
+      !o.blocked &&
+      !paused(state, c, o) &&
+      c.sites.some((s) => s.id === o.siteId) &&
+      hasKit(o),
+  );
+}
+
 /** Hourly: technicians assemble servers of the build orders, oldest order first. */
 export function assembleOrders(state: WorldState, c: Company, cat: Catalog): void {
   if (!c.buildOrders.length) return;
@@ -70,6 +87,7 @@ export function assembleOrders(state: WorldState, c: Company, cat: Catalog): voi
       cancelOrder(c, o);
       continue;
     }
+    if (paused(state, c, o)) continue;
     while (work > 0 && o.remaining > 0 && hasKit(o)) {
       const use = Math.min(work, 1 - o.progress);
       o.progress += use;
