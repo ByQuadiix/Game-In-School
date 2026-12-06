@@ -29,7 +29,7 @@ Arbeitsweise, Umgebung, Fallstricke und Konventionen.
   Forschung, Training, Garagen-Ausbau, Bot BilligByte, lebendige 3D-Garage, Übersicht mit Graphen,
   Erste Schritte, Balancing (Garage nach ~1,5–1,8 h bei 1× ausgereizt). **Offen:** Abnahme am
   Schul-PC (User testet nach M4), offene Fragen in Abschnitt 6 (M3). **In Arbeit: M4** (Phase 2,
-  Branch `m4-wachstum`, Plan in Abschnitt 6).
+  Branch `m4-wachstum`, Plan in Abschnitt 6): Teil A fertig, Teil B offen.
 
 ---
 
@@ -359,6 +359,17 @@ Schwierigkeitsstufen unterscheiden sich für den Spieler nur mäßig (ein Bot) �
 - Alte Spielstände laden weiter (Phase nach Meilenstein). M3-Annahmen (0,5 FP/h, Kosten) bleiben bis
   zum Test des Users nach M4.
 - Branch `m4-wachstum`, Push nach jedem Schritt, kein PR.
+
+**Stand Teil A (fertig, 2026-12-06):** A1 Phasen/Firmenwert/Kredite/Bankrott (3972e1a), A2 Mitarbeiter
+(9e2e626), A3/A4 Colocation + Umzug (7eed8aa, Schema v8), A5 Baupläne (7ec1111, Schema v9).
+Browser-Test `tools/e2e/m4-colo.mjs` (mit `seed-phase2.ts`) deckt alles ab. Annahmen Teil A:
+- Colocation: Hafenblick 6.000 € Einrichtung, 450 €/Rack/Monat, 5 kW/Rack, PUE 1,5, max. 8 Racks;
+  KernDC 15.000 €, 900 €, 8 kW, PUE 1,25, max. 12. B0 „Colocation-Know-how“ 60 FP. Umzug 24 h.
+- Baupläne: max. 10 Baupläne, 10 Bauaufträge, 20 Server pro Auftrag; ohne Techniker keine
+  Bestellung; ein Techniker baut einen Server in 4 Spielstunden (`staff.yaml` `assembly_hours`).
+- Phase-1-Pacing unverändert seit M3: Headless (Seed 1, normal, 0,90 €, `--days 300`) Garage
+  ausgereizt an Tag 240 mit `--bots 1` (1,6 h), Tag 184 ohne Bot. Hinweis: `--days 120` ist zu
+  kurz für den Meilenstein.
 
 **Vor jedem Meilenstein:** kurz den Plan mit dem User abstimmen, wenn etwas vom Konzept abweicht.
 
