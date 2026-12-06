@@ -261,3 +261,102 @@ describe('colocation', () => {
     });
   });
 });
+
+describe('blueprints', () => {
+  const SET = [
+    'chassis_2u',
+    'gpu_vx8_used',
+    'gpu_vx8_used',
+    'cpu_k8',
+    'ram_16',
+    'ssd_2',
+    'psu_750',
+  ];
+
+  function withServer() {
+    const w = world();
+    w.c.money = 100_000;
+    w.c.phase = 2;
+    for (const p of SET) act(w.s, w.cid, { type: 'buyComponent', componentId: p, quantity: 1 });
+    run(w.s, 49);
+    const chassis = w.c.inventory.find((i) => i.componentId === 'chassis_2u')!;
+    const rackId = w.c.sites[0]!.racks[0]!.id;
+    act(w.s, w.cid, { type: 'assembleServer', chassisItemId: chassis.id, rackId });
+    const server = w.c.sites[0]!.racks[0]!.servers[0]!;
+    for (const it of [...w.c.inventory])
+      act(w.s, w.cid, { type: 'installPart', serverId: server.id, itemId: it.id });
+    return { ...w, server };
+  }
+
+  it('saves a complete build, orders it n times and technicians assemble and start it', () => {
+    const { s, cid, c, server } = withServer();
+    expect(act(s, cid, { type: 'saveBlueprint', serverId: server.id, name: 'Standard' })).toEqual({
+      ok: true,
+    });
+    const bp = c.blueprints[0]!;
+    expect(bp.parts).toHaveLength(6);
+    const site = c.sites[0]!;
+    const order = {
+      type: 'orderBlueprint',
+      blueprintId: bp.id,
+      siteId: site.id,
+      count: 2,
+      autoStart: true,
+    } as const;
+    expect(act(s, cid, order)).toMatchObject({ code: 'no_technician' });
+    act(s, cid, { type: 'setStaff', role: 'technician', count: 1 });
+    const money = c.money;
+    expect(act(s, cid, order)).toEqual({ ok: true });
+    expect(c.money).toBeLessThan(money - 1000);
+    expect(c.inventory).toHaveLength(0); // parts go into the order, not the stock
+    // Parts arrive after 48 h; one technician needs 4 h per server.
+    run(s, 48 + 4 + 1);
+    expect(site.racks[0]!.servers).toHaveLength(2);
+    expect(c.buildOrders).toHaveLength(1);
+    run(s, 4);
+    expect(site.racks.flatMap((r) => r.servers)).toHaveLength(3);
+    expect(c.buildOrders).toHaveLength(0);
+    expect(c.log.some((l) => l.code === 'build_done')).toBe(true);
+    // Auto start: the garage takes 3 kW; at least the first built server runs.
+    expect(site.racks[0]!.servers[1]!.on).toBe(true);
+  });
+
+  it('waits when the rack is full and returns the parts when cancelled', () => {
+    const { s, cid, c, server } = withServer();
+    act(s, cid, { type: 'saveBlueprint', serverId: server.id, name: 'Voll' });
+    act(s, cid, { type: 'setStaff', role: 'technician', count: 4 });
+    const site = c.sites[0]!;
+    // Garage rack: 12 HE, one 2 HE server inside -> room for 5 more (used GPUs: 10 left).
+    c.sites[0]!.racks[0]!.heightUnits = 10; // room for 4
+    act(s, cid, {
+      type: 'orderBlueprint',
+      blueprintId: c.blueprints[0]!.id,
+      siteId: site.id,
+      count: 5,
+      autoStart: false,
+    });
+    run(s, 60);
+    expect(site.racks[0]!.servers).toHaveLength(5);
+    const o = c.buildOrders[0]!;
+    expect(o.blocked).toBe(true);
+    expect(o.remaining).toBe(1);
+    expect(act(s, cid, { type: 'cancelBuildOrder', orderId: o.id })).toEqual({ ok: true });
+    expect(c.buildOrders).toHaveLength(0);
+    expect(c.inventory).toHaveLength(SET.length);
+  });
+
+  it('refuses incomplete servers and unknown blueprints', () => {
+    const { s, cid, c } = withServer();
+    const chassis = c.sites[0]!.racks[0]!.servers[0]!;
+    for (const p of [...chassis.parts])
+      act(s, cid, { type: 'removePart', serverId: chassis.id, itemId: p.id });
+    expect(
+      act(s, cid, { type: 'saveBlueprint', serverId: chassis.id, name: 'Leer' }),
+    ).toMatchObject({
+      code: 'server_incomplete',
+    });
+    expect(act(s, cid, { type: 'deleteBlueprint', blueprintId: 'x' })).toMatchObject({
+      code: 'unknown_blueprint',
+    });
+  });
+});

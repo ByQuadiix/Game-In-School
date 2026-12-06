@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { STAFF_ROLES, type GameConfig } from '../config/schemas.ts';
+import { cancelOrder, MAX_BLUEPRINTS, MAX_BUILD_ORDERS } from './builds.ts';
 import { catalog, type Catalog } from './catalog.ts';
 import { newId } from './create.ts';
 import { resolveEvent } from './events.ts';
@@ -8,6 +9,7 @@ import { modMul } from './modifiers.ts';
 import { cancelResearch, queueResearch } from './research.ts';
 import { fitsModel, serverStats, wallPowerW } from './server.ts';
 import { colocationTile, rackFreeHe, siteSpec } from './site.ts';
+import { staffCount } from './staff.ts';
 import type { Company, Item, Server, Site, WorldState } from './types.ts';
 
 // Player (and later bot) intentions. The server validates them here; the client
@@ -54,6 +56,24 @@ export const Action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('returnRack'), siteId: id, rackId: id }).strict(),
   z.object({ type: z.literal('closeSite'), siteId: id }).strict(),
   z.object({ type: z.literal('moveServer'), serverId: id, toRackId: id }).strict(),
+  z
+    .object({
+      type: z.literal('saveBlueprint'),
+      serverId: id,
+      name: z.string().trim().min(1).max(30),
+    })
+    .strict(),
+  z.object({ type: z.literal('deleteBlueprint'), blueprintId: id }).strict(),
+  z
+    .object({
+      type: z.literal('orderBlueprint'),
+      blueprintId: id,
+      siteId: id,
+      count: z.number().int().min(1).max(20),
+      autoStart: z.boolean(),
+    })
+    .strict(),
+  z.object({ type: z.literal('cancelBuildOrder'), orderId: id }).strict(),
 ]);
 export type Action = z.infer<typeof Action>;
 
@@ -102,7 +122,12 @@ export type ActionError =
   | 'max_racks'
   | 'rack_not_empty'
   | 'site_not_empty'
-  | 'last_site';
+  | 'last_site'
+  | 'unknown_blueprint'
+  | 'too_many_blueprints'
+  | 'too_many_orders'
+  | 'no_technician'
+  | 'unknown_order';
 
 const fail = (code: ActionError, params?: Record<string, string | number>): ActionResult =>
   params ? { ok: false, code, params } : { ok: false, code };
@@ -553,6 +578,97 @@ export function applyAction(
         toRackId: action.toRackId,
         arrivesAt: state.tick + hours,
       });
+      return OK;
+    }
+
+    case 'saveBlueprint': {
+      const found = findServer(company, action.serverId);
+      if (!found) return fail('unknown_server');
+      if (company.blueprints.length >= MAX_BLUEPRINTS)
+        return fail('too_many_blueprints', { max: MAX_BLUEPRINTS });
+      const stats = serverStats(found.server, cat);
+      if (stats.problems.length) return fail('server_incomplete', { problem: stats.problems[0]! });
+      company.blueprints.push({
+        id: newId(state, 'bp'),
+        name: action.name.trim(),
+        chassis: found.server.chassis.componentId,
+        parts: found.server.parts.map((p) => p.componentId),
+        modelId: found.server.modelId,
+      });
+      return OK;
+    }
+
+    case 'deleteBlueprint': {
+      const n = company.blueprints.length;
+      company.blueprints = company.blueprints.filter((b) => b.id !== action.blueprintId);
+      return company.blueprints.length < n ? OK : fail('unknown_blueprint');
+    }
+
+    case 'orderBlueprint': {
+      const bp = company.blueprints.find((b) => b.id === action.blueprintId);
+      if (!bp) return fail('unknown_blueprint');
+      const site = company.sites.find((x) => x.id === action.siteId);
+      if (!site) return fail('unknown_site');
+      if (staffCount(company, 'technician') < 1) return fail('no_technician');
+      if (company.buildOrders.length >= MAX_BUILD_ORDERS)
+        return fail('too_many_orders', { max: MAX_BUILD_ORDERS });
+      // Everything or nothing: check phase, stock and money for all parts first.
+      const need = new Map<string, number>();
+      for (const cid of [bp.chassis, ...bp.parts])
+        need.set(cid, (need.get(cid) ?? 0) + action.count);
+      let cost = 0;
+      for (const [cid, qty] of need) {
+        const def = config.hardware.components.find((c) => c.id === cid);
+        const market = state.market.hardware[cid];
+        if (!def || !market) return fail('unknown_component');
+        if (def.available_from_phase > company.phase)
+          return fail('not_available', { phase: def.available_from_phase });
+        if (market.stock < qty)
+          return fail('out_of_stock', { stock: market.stock, componentId: cid });
+        cost += market.price * qty;
+      }
+      cost = Math.round(cost * 100) / 100;
+      if (company.money < cost) return fail('not_enough_money', { cost });
+      company.money -= cost;
+      company.today.purchases += cost;
+      const orderId = newId(state, 'bo');
+      for (const [cid, qty] of need) {
+        const def = config.hardware.components.find((c) => c.id === cid)!;
+        state.market.hardware[cid]!.stock -= qty;
+        for (let i = 0; i < qty; i++) {
+          company.deliveries.push({
+            item: { id: newId(state, 'i'), componentId: cid, ageTicks: 0 },
+            arrivesAt: state.tick + def.lead_time_hours,
+            orderId,
+          });
+        }
+      }
+      company.buildOrders.push({
+        id: orderId,
+        name: bp.name,
+        chassis: bp.chassis,
+        parts: [...bp.parts],
+        modelId: bp.modelId,
+        siteId: site.id,
+        remaining: action.count,
+        total: action.count,
+        autoStart: action.autoStart,
+        items: [],
+        progress: 0,
+        blocked: false,
+      });
+      company.log.push({
+        tick: state.tick,
+        code: 'build_ordered',
+        params: { name: bp.name, count: action.count, cost },
+      });
+      return OK;
+    }
+
+    case 'cancelBuildOrder': {
+      const o = company.buildOrders.find((x) => x.id === action.orderId);
+      if (!o) return fail('unknown_order');
+      cancelOrder(company, o);
       return OK;
     }
   }

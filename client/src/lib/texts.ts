@@ -52,6 +52,11 @@ export const ACTION_ERROR: Record<ActionError, (p: Params) => string> = {
   rack_not_empty: () => 'Das Rack ist nicht leer. Ziehe die Server zuerst um.',
   site_not_empty: () => 'Der Standort ist nicht leer. Ziehe zuerst alle Server um.',
   last_site: () => 'Das ist dein letzter Standort.',
+  unknown_blueprint: () => 'Diesen Bauplan gibt es nicht mehr.',
+  too_many_blueprints: (p) => `Mehr als ${num(p?.max)} Baupläne gehen nicht. Lösche einen alten.`,
+  too_many_orders: (p) => `Mehr als ${num(p?.max)} Bauaufträge gleichzeitig gehen nicht.`,
+  no_technician: () => 'Für Bauaufträge brauchst du mindestens einen Techniker (Reiter Personal).',
+  unknown_order: () => 'Diesen Bauauftrag gibt es nicht mehr.',
   unknown_model: () => 'Dieses Modell ist nicht verfügbar.',
   model_too_big: (p) =>
     `Zu wenig Grafikspeicher: ${num(p?.need)} GB nötig, ${num(p?.have)} GB vorhanden.`,
@@ -108,7 +113,7 @@ export function logText(code: string, p: Params, names: LogNames): string {
     case 'research_done':
       return `Forschung abgeschlossen: ${names.research(String(p?.nodeId))}`;
     case 'milestone_garage_full':
-      return 'Meilenstein: Die Garage ist ausgereizt. Mehr geht hier nicht – bald könnt ihr umziehen (kommt mit dem nächsten Update).';
+      return 'Meilenstein: Die Garage ist ausgereizt. Mehr geht hier nicht. Mit der Forschung „Colocation-Know-how“ mietest du Racks in einem Rechenzentrum.';
     case 'phase_reached':
       return `Neue Phase erreicht: ${PHASE_NAME[Number(p?.phase)] ?? p?.phase}. Neue Hardware und Möglichkeiten sind freigeschaltet.`;
     case 'money_negative':
@@ -129,6 +134,16 @@ export function logText(code: string, p: Params, names: LogNames): string {
       return `${names.site(String(p?.siteType))} gekündigt.`;
     case 'server_arrived':
       return `${p?.server} ist am neuen Platz angekommen.`;
+    case 'build_ordered':
+      return `Bauauftrag „${p?.name}“: ${num(p?.count)} Server bestellt (${num(p?.cost)} €).`;
+    case 'build_server':
+      return `Bauauftrag „${p?.name}“: ${p?.server} ist fertig.`;
+    case 'build_server_off':
+      return `Bauauftrag „${p?.name}“: ${p?.server} ist fertig, ließ sich aber nicht einschalten.`;
+    case 'build_no_space':
+      return `Bauauftrag „${p?.name}“ wartet: Am Standort ist kein Platz im Rack.`;
+    case 'build_done':
+      return `Bauauftrag „${p?.name}“ abgeschlossen: ${num(p?.count)} Server gebaut.`;
     case 'loan_taken':
       return `Kredit über ${num(p?.amount)} € aufgenommen.`;
     case 'upgrade_done':

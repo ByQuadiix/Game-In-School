@@ -56,9 +56,144 @@
     return [...m].map(([key, v]) => ({ componentId: key.split('@')[0]!, ...v }));
   });
   const stock = $derived(countBy(view.company.inventory.map((i) => i.componentId)));
+
+  // Blueprints (M4): order a saved build n times; technicians assemble it.
+  const company = $derived(view.company);
+  const technicians = $derived(company.staff.technician ?? 0);
+  const assemblyHours = $derived(
+    cat.config.staff.roles.find((r) => r.id === 'technician')?.assembly_hours ?? 0,
+  );
+  let bpCount = $state<Record<string, number>>({});
+  let bpSite = $state<Record<string, string>>({});
+  let bpStart = $state<Record<string, boolean>>({});
+  const kit = (b: { chassis: string; parts: string[] }) => [b.chassis, ...b.parts];
+  const kitPrice = (b: { chassis: string; parts: string[] }) =>
+    kit(b).reduce((a, id) => a + (view.market.hardware[id]?.price ?? cat.component(id).price), 0);
+  const leadTime = (b: { chassis: string; parts: string[] }) =>
+    Math.max(...kit(b).map((id) => cat.component(id).lead_time_hours));
+  const siteName = (id: string) => {
+    const st = company.sites.find((x) => x.id === id);
+    return st ? cat.site(st.type).name : '–';
+  };
+  function orderState(o: (typeof company.buildOrders)[number]): string {
+    const built = o.total - o.remaining;
+    const kits = Math.floor(o.items.length / kit(o).length);
+    if (o.blocked) return `${built} von ${o.total} gebaut – kein Platz im Rack`;
+    if (!kits) return `${built} von ${o.total} gebaut – wartet auf Teile`;
+    if (!technicians) return `${built} von ${o.total} gebaut – kein Techniker`;
+    return `${built} von ${o.total} gebaut – im Bau (${Math.round(o.progress * 100)} %)`;
+  }
+  async function order(id: string) {
+    busy = id;
+    await game.act({
+      type: 'orderBlueprint',
+      blueprintId: id,
+      siteId: bpSite[id] || company.sites[0]!.id,
+      count: Math.max(1, Math.min(20, Math.round(bpCount[id] ?? 1))),
+      autoStart: bpStart[id] ?? true,
+    });
+    busy = null;
+  }
 </script>
 
 <section class="panel-body">
+  {#if company.blueprints.length || company.buildOrders.length}
+    <div class="box">
+      <h3>Baupläne</h3>
+      <p class="muted small">
+        Bestellt alle Teile auf einmal. Techniker bauen die Server nach der Lieferung selbst
+        zusammen{#if assemblyHours}
+          (ein Techniker braucht {fmt(assemblyHours)} h pro Server){/if}.
+        {#if !technicians}<strong>Du hast noch keinen Techniker.</strong>{/if}
+      </p>
+      <ul class="shop">
+        {#each company.blueprints as b (b.id)}
+          <li class="bp">
+            <div class="info">
+              <strong>{b.name}</strong>
+              <span class="muted">
+                {cat.component(b.chassis).name}: {countBy(b.parts)
+                  .map(([id, n]) => `${n > 1 ? `${n}× ` : ''}${cat.component(id).name}`)
+                  .join(', ')}{#if b.modelId}, {cat.model(b.modelId)?.name}{/if}
+              </span>
+              <span class="muted">
+                {eur(kitPrice(b))} pro Server, Lieferzeit {leadTime(b)} h
+              </span>
+            </div>
+            <div class="buy wrap">
+              <label class="visually-hidden" for="bpc-{b.id}">Anzahl Server {b.name}</label>
+              <input
+                id="bpc-{b.id}"
+                class="qty"
+                type="number"
+                min="1"
+                max="20"
+                value={bpCount[b.id] ?? 1}
+                oninput={(e) => (bpCount[b.id] = Number(e.currentTarget.value))}
+              />
+              {#if company.sites.length > 1}
+                <label class="visually-hidden" for="bps-{b.id}">Standort für {b.name}</label>
+                <select id="bps-{b.id}" bind:value={bpSite[b.id]}>
+                  {#each company.sites as st (st.id)}
+                    <option value={st.id}>{cat.site(st.type).name}</option>
+                  {/each}
+                </select>
+              {/if}
+              <label class="check">
+                <input
+                  type="checkbox"
+                  checked={bpStart[b.id] ?? true}
+                  onchange={(e) => (bpStart[b.id] = e.currentTarget.checked)}
+                />
+                einschalten
+              </label>
+              <button
+                class="btn small primary"
+                disabled={busy === b.id || !technicians}
+                onclick={() => order(b.id)}
+              >
+                Bestellen ({eur(
+                  kitPrice(b) * Math.max(1, Math.min(20, Math.round(bpCount[b.id] ?? 1))),
+                )})
+              </button>
+              <button
+                class="btn small"
+                onclick={() => game.act({ type: 'deleteBlueprint', blueprintId: b.id })}
+              >
+                Löschen
+              </button>
+            </div>
+          </li>
+        {/each}
+      </ul>
+      {#if company.buildOrders.length}
+        <h3>Bauaufträge</h3>
+        <ul class="plain orders">
+          {#each company.buildOrders as o (o.id)}
+            <li>
+              <span>
+                <strong>{o.name}</strong> nach {siteName(o.siteId)}:
+                <span class="muted">{orderState(o)}</span>
+              </span>
+              <button
+                class="btn small"
+                onclick={() => game.act({ type: 'cancelBuildOrder', orderId: o.id })}
+              >
+                Abbrechen
+              </button>
+            </li>
+          {/each}
+        </ul>
+        <p class="muted small">Beim Abbrechen kommen gelieferte Teile ins Lager.</p>
+      {/if}
+    </div>
+  {:else if company.phase >= 2}
+    <p class="muted small">
+      Tipp: Speichere einen fertigen Server im Reiter „Server“ als Bauplan. Dann kannst du ihn hier
+      mehrfach bestellen, und Techniker bauen ihn zusammen.
+    </p>
+  {/if}
+
   {#if deliveries.length || stock.length}
     <div class="box">
       {#if deliveries.length}
@@ -153,6 +288,33 @@
     align-items: center;
     gap: var(--s2);
     flex-shrink: 0;
+  }
+  .wrap {
+    flex-wrap: wrap;
+    flex-shrink: 1;
+  }
+  .bp {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .bp .info {
+    flex: 1 1 100%;
+  }
+  .check {
+    display: flex;
+    align-items: center;
+    gap: var(--s1);
+    font-size: var(--fs-small);
+  }
+  .orders li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--s2);
+    padding: var(--s1) 0;
+  }
+  .small {
+    font-size: var(--fs-small);
   }
   .price {
     font-weight: 600;

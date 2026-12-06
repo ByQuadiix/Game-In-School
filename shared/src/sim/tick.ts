@@ -1,5 +1,6 @@
 import type { GameConfig } from '../config/schemas.ts';
 import { siteMaxPowerW } from './actions.ts';
+import { assembleOrders } from './builds.ts';
 import { catalog, type Catalog } from './catalog.ts';
 import { botStep, botsDue } from './bots.ts';
 import { emptyDay, newId } from './create.ts';
@@ -104,7 +105,9 @@ function deliver(state: WorldState, company: Company): void {
   company.deliveries = company.deliveries.filter((d) => d.arrivesAt > state.tick);
   const counts = new Map<string, number>();
   for (const d of arrived) {
-    company.inventory.push(d.item);
+    const order = d.orderId ? company.buildOrders.find((o) => o.id === d.orderId) : undefined;
+    if (order) order.items.push(d.item);
+    else company.inventory.push(d.item);
     counts.set(d.item.componentId, (counts.get(d.item.componentId) ?? 0) + 1);
   }
   for (const [componentId, count] of counts) {
@@ -163,6 +166,7 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
     arriveTransit(state, c);
     expireModifiers(c, state.tick);
     finishUpgrades(state, c, cat);
+    if (c.status === 'active') assembleOrders(state, c, cat);
   }
 
   // 2. Capacity per company: temperature throttling, research and event modifiers,

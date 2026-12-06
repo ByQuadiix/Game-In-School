@@ -423,6 +423,7 @@ export const StaffConfig = z
           fp_per_hour: nonneg.optional(),
           repair_speed: nonneg.optional(),
           min_repair_share: share.optional(),
+          assembly_hours: pos.optional(),
           share_shift_bonus: nonneg.optional(),
           reputation_bonus: nonneg.optional(),
           max_reputation_bonus: nonneg.optional(),

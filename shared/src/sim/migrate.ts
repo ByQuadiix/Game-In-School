@@ -72,6 +72,14 @@ export function migrateState(raw: unknown): WorldState {
     for (const c of Object.values(s.companies)) c.transit ??= [];
     v = 8;
   }
+  if (v === 8) {
+    // v9: blueprints and build orders.
+    for (const c of Object.values(s.companies)) {
+      c.blueprints ??= [];
+      c.buildOrders ??= [];
+    }
+    v = 9;
+  }
   s.schemaVersion = v;
   return s;
 }

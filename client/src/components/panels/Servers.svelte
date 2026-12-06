@@ -24,6 +24,8 @@
     ),
   );
   let moveTo = $state<Record<string, string>>({});
+  let bpName = $state<Record<string, string>>({});
+  let bpSaved = $state<Record<string, string>>({});
   const siteDef = $derived(cat.site(site.type));
   const spec = $derived(siteSpec(site, cat));
   const idle = $derived(cat.config.economy.server_rules.idle_power_ratio);
@@ -307,12 +309,49 @@
             {/if}
           </div>
         {/if}
+        {#if company.phase >= 2 && !d.st.problems.length}
+          <div class="row">
+            <label class="visually-hidden" for="bp-{s.id}">Name des Bauplans</label>
+            <input
+              id="bp-{s.id}"
+              class="bp-name"
+              maxlength="30"
+              placeholder="z. B. Standard"
+              bind:value={bpName[s.id]}
+            />
+            <button
+              class="btn small"
+              onclick={async () => {
+                const name =
+                  (bpName[s.id] ?? '').trim() || `Bauplan ${company.blueprints.length + 1}`;
+                if ((await game.act({ type: 'saveBlueprint', serverId: s.id, name })).ok) {
+                  bpName[s.id] = '';
+                  bpSaved[s.id] = name;
+                }
+              }}
+            >
+              Als Bauplan speichern
+            </button>
+          </div>
+          {#if bpSaved[s.id]}
+            <p class="muted small">
+              Bauplan „{bpSaved[s.id]}“ gespeichert. Bestellen kannst du ihn im Reiter Einkauf.
+            </p>
+          {/if}
+        {/if}
       {/if}
     </article>
   {/each}
 </section>
 
 <style>
+  .bp-name {
+    min-height: 32px;
+    width: 160px;
+    padding: 0 var(--s2);
+    border: 1px solid var(--panel-edge);
+    border-radius: var(--radius-control);
+  }
   .facts {
     display: grid;
     grid-template-columns: max-content 1fr;

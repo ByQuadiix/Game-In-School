@@ -1,5 +1,5 @@
 // M4 colocation: open a provider, rent racks, move a server from the garage, run it there,
-// hire staff, take a loan. Prepare with seed-phase2.ts (account with own password).
+// hire staff, take a loan, save a blueprint and let technicians build two servers. Prepare with seed-phase2.ts (account with own password).
 //   PLAYER_USER=... PLAYER_PASS=... [PLAYER_TEMP=... if the password is still temporary] node tools/e2e/m4-colo.mjs [shots]
 import { launch, sleep } from './cdp.mjs';
 
@@ -123,6 +123,46 @@ try {
   await p.clickText('Kredit aufnehmen');
   await sleep(500);
   console.log('Kredit:', (await p.text('.box:nth-of-type(2)')).split('\n').slice(0, 9).join(' | '));
+
+  step('Bauplan speichern, 2 Server bestellen, Techniker bauen');
+  await p.tab('Server');
+  await p.eval(`document.querySelector('.server .link').click()`);
+  await sleep(300);
+  await p.fill('.server input.bp-name', 'Standard');
+  await p.clickText('Als Bauplan speichern');
+  await sleep(400);
+  await p.tab('Einkauf');
+  await p.eval(
+    `(() => { const i = document.querySelector('input[id^=bpc-]'); i.value = '2'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`,
+  );
+  await sleep(100);
+  await p.eval(
+    `[...document.querySelectorAll('button')].find((b) => b.textContent.startsWith('Bestellen')).click()`,
+  );
+  await sleep(400);
+  console.log(
+    'Bauauftrag:',
+    await p.eval(`document.querySelector('.orders')?.innerText ?? '(keiner)'`),
+  );
+  await p.shot(`${OUT}/m4-3-blueprint.png`);
+  await p.eval(speed('4×'));
+  // Events may pause the game; answer them with the default (last) option.
+  for (let i = 0; i < 80 && (await p.eval(`!!document.querySelector('.orders')`)); i++) {
+    await p.eval(
+      `(() => { const d = document.querySelector('[role=alertdialog]'); if (d) { const bs = d.querySelectorAll('button.option:not([disabled])'); bs[bs.length - 1]?.click(); } })()`,
+    );
+    await p.eval(speed('4×'));
+    await sleep(500);
+  }
+  await p.eval(speed('Pause'));
+  await p.tab('Server');
+  await sleep(300);
+  console.log(
+    'Server im RZ:',
+    await p.eval(
+      `[...document.querySelectorAll('.server')].map((x) => x.querySelector('strong').textContent + ' ' + x.querySelector('.badge').textContent).join(', ')`,
+    ),
+  );
   await p.eval(speed('1×'));
   await sleep(3000);
   await p.tab('Standort');

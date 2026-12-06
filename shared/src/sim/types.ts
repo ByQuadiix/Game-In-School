@@ -2,7 +2,7 @@ import type { ModifierTarget } from '../config/schemas.ts';
 import type { RngState } from './rng.ts';
 
 /** Bump when the stored WorldState shape changes; add a migration in migrate.ts. */
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 export type Speed = 0 | 1 | 2 | 4;
 export const SPEEDS: readonly Speed[] = [0, 1, 2, 4];
@@ -47,6 +47,38 @@ export interface Item {
 export interface Delivery {
   item: Item;
   arrivesAt: number;
+  /** Bought for a build order: arrives in that order's kit, not in the stock. */
+  orderId?: string;
+}
+
+/** A saved server build (M4): chassis, parts and model, ordered n times at once. */
+export interface Blueprint {
+  id: string;
+  name: string;
+  chassis: string;
+  parts: string[];
+  modelId: string | null;
+}
+
+/** Servers from a blueprint that technicians assemble automatically. */
+export interface BuildOrder {
+  id: string;
+  name: string;
+  chassis: string;
+  parts: string[];
+  modelId: string | null;
+  siteId: string;
+  /** Servers still to assemble. */
+  remaining: number;
+  total: number;
+  /** Switch each server on once it is assembled. */
+  autoStart: boolean;
+  /** Delivered components reserved for this order. */
+  items: Item[];
+  /** Assembly progress of the next server (0..1). */
+  progress: number;
+  /** Waiting for rack space (logged once). */
+  blocked: boolean;
 }
 
 export type ServerStatus = 'off' | 'running' | 'throttled' | 'overheated' | 'down';
@@ -182,6 +214,8 @@ export interface Company {
   research: { completed: string[]; active: ResearchJob | null; queue: string[] };
   /** Servers on the way to another rack (M4: moving between sites). */
   transit: { server: Server; toSiteId: string; toRackId: string; arrivesAt: number }[];
+  blueprints: Blueprint[];
+  buildOrders: BuildOrder[];
   /** Staff counts per role (CONCEPT 5.9). */
   staff: Record<string, number>;
   /** Game phase (CONCEPT 5.10): 1 garage, 2 growth, ... */
