@@ -4,11 +4,12 @@
   import type { Game } from '../lib/game.svelte.ts';
   import { eur, gameTime, logNames, logText } from '../lib/texts.ts';
   import EventDialog from './EventDialog.svelte';
+  import Onboarding from './Onboarding.svelte';
   import Research from './panels/Research.svelte';
   import type { GameConnection } from '../net/connection.svelte.ts';
   import type { IsoScene, Pick, SceneStats } from '../render/iso-scene.ts';
   import { settings } from '../lib/settings.svelte.ts';
-  import Finance from './panels/Finance.svelte';
+  import Overview from './panels/Overview.svelte';
   import Log from './panels/Log.svelte';
   import Servers from './panels/Servers.svelte';
   import Service from './panels/Service.svelte';
@@ -29,13 +30,13 @@
   let canZoomIn = $state(false);
   let canZoomOut = $state(false);
 
-  type Tab = 'servers' | 'shop' | 'service' | 'research' | 'finance' | 'log';
+  type Tab = 'servers' | 'shop' | 'service' | 'research' | 'overview' | 'log';
   const TABS: { id: Tab; label: string }[] = [
     { id: 'servers', label: 'Server' },
     { id: 'shop', label: 'Einkauf' },
     { id: 'service', label: 'Dienst' },
     { id: 'research', label: 'Forschung' },
-    { id: 'finance', label: 'Finanzen' },
+    { id: 'overview', label: 'Übersicht' },
     { id: 'log', label: 'Ereignisse' },
   ];
   let tab = $state<Tab>('servers');
@@ -286,6 +287,7 @@
       {/if}
 
       <EventDialog {game} />
+      <Onboarding {game} ongo={(t) => (tab = t)} />
 
       {#if site.fuseBlown}
         <div class="panel alert" role="alert">
@@ -426,7 +428,7 @@ Pixelratio {scene?.renderer.getPixelRatio().toFixed(2)}</pre>
         {:else if tab === 'shop'}<Shop {game} />
         {:else if tab === 'service'}<Service {game} />
         {:else if tab === 'research'}<Research {game} />
-        {:else if tab === 'finance'}<Finance {game} />
+        {:else if tab === 'overview'}<Overview {game} />
         {:else}<Log {game} />{/if}
       </div>
     </aside>
@@ -599,6 +601,7 @@ Pixelratio {scene?.renderer.getPixelRatio().toFixed(2)}</pre>
   }
   .side-body {
     overflow-y: auto;
+    overflow-x: hidden;
     padding: var(--s4);
   }
   .controls {

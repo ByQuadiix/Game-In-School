@@ -343,11 +343,21 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
   // End of day: close the statistics.
   if (hour === HOURS_PER_DAY - 1) {
     const day = Math.floor(state.tick / HOURS_PER_DAY);
+    // Overall share = segment shares weighted by segment demand.
+    const marketShares: Record<string, number> = {};
+    const demandSum = Object.values(state.market.demand).reduce((a, b) => a + b, 0) || 1;
+    for (const o of companies) {
+      let v = 0;
+      for (const seg of cat.segments)
+        v += (o.shares[seg.id] ?? 0) * (state.market.demand[seg.id] ?? 0);
+      marketShares[o.id] = Math.round((v / demandSum) * 10000) / 10000;
+    }
     for (const c of companies) {
       c.today.money = c.money;
       c.today.reputation = c.reputation;
       c.today.capacityMtokPerHour = capacity.get(c.id)!;
       c.today.shares = { ...c.shares };
+      c.today.marketShares = marketShares;
       c.history.push(c.today);
       if (c.history.length > MAX_HISTORY_DAYS)
         c.history.splice(0, c.history.length - MAX_HISTORY_DAYS);

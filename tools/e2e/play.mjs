@@ -112,9 +112,9 @@ try {
       .join(' | '),
   );
   await p.shot(`${OUT}/m2-4-service.png`);
-  await p.clickText('Finanzen');
+  await p.clickText('Übersicht');
   await sleep(500);
-  await p.shot(`${OUT}/m2-5-finance.png`);
+  await p.shot(`${OUT}/m2-5-overview.png`);
   await p.eval(
     `[...document.querySelectorAll('.speed')].find((b) => b.textContent === 'Pause').click()`,
   );

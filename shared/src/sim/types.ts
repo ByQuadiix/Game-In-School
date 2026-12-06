@@ -103,6 +103,8 @@ export interface DayStats {
   reputation: number;
   capacityMtokPerHour: number;
   shares: Record<string, number>;
+  /** Overall market share of every company at the end of the day (public, for charts). */
+  marketShares?: Record<string, number>;
 }
 
 export interface LogEntry {

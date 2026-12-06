@@ -87,7 +87,7 @@ export const RestoreRequest = z.object({ saveId: z.number().int().positive() }).
 
 export interface SlotsResponse {
   slotsPerAccount: number;
-  difficulties: { id: string; name: string }[];
+  difficulties: { id: string; name: string; description: string }[];
   defaultDifficulty: string;
   slots: {
     slot: number;

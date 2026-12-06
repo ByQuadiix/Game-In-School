@@ -157,3 +157,16 @@ export function logNames(cat: import('@ki-firma/shared/sim').Catalog): LogNames 
       cfg.sites.sites.flatMap((s) => s.upgrades).find((u) => u.id === id)?.name ?? id,
   };
 }
+
+/** "Wusstest du?" tips (CONCEPT 5.1): real concepts behind the game, short and plain. */
+export const TIPS: string[] = [
+  'Ein Token ist ein Wortstück, etwa drei Viertel eines Wortes. Eine Million Token sind ungefähr 750.000 Wörter.',
+  'Ein Sprachmodell muss komplett in den Grafikspeicher (VRAM) passen. Kiwi-8B braucht 10 GB, eine gebrauchte VX-8 hat 12 GB.',
+  'Open-Weight-Modelle darf jeder herunterladen und betreiben. Deshalb kann die Konkurrenz dasselbe Modell anbieten wie du.',
+  'PUE heißt Power Usage Effectiveness: Gesamtstrom geteilt durch den Strom der Server. Deine Garage hat 1,3, also kosten Lüfter und Kühlung 30 % extra.',
+  'Batching rechnet mehrere Anfragen gleichzeitig. So ist die Grafikkarte besser ausgelastet und schafft mehr pro Stunde.',
+  'Quantisierung speichert ein Modell mit weniger Bits, zum Beispiel 8 statt 16. Es braucht weniger Speicher und rechnet schneller, wird aber minimal ungenauer.',
+  'Beim Fine-Tuning wird ein fertiges Modell mit eigenen Daten nachtrainiert. Das ist viel billiger, als ein Modell neu zu trainieren.',
+  'Kunden merken, wenn deine Server überlastet sind: Anfragen bleiben liegen. Das senkt die Zuverlässigkeit und mit der Zeit deinen Ruf.',
+  'Rechenzentren messen ihre Zuverlässigkeit in „Neunen“: 99,9 % Verfügbarkeit heißt höchstens etwa 9 Stunden Ausfall im Jahr.',
+];

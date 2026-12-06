@@ -44,6 +44,7 @@ export const EconomyConfig = z
 const DifficultyLevel = z
   .object({
     name: z.string(),
+    description: z.string().default(''),
     player_start_money: nonneg,
     bot_start_money_mul: nonneg,
     bot_research_mul: nonneg,

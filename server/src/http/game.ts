@@ -141,7 +141,11 @@ export async function buildGameApp(
     const cfg = ctx.config.config;
     return {
       slotsPerAccount: cfg.economy.slots_per_account,
-      difficulties: Object.entries(cfg.difficulty.levels).map(([id, l]) => ({ id, name: l.name })),
+      difficulties: Object.entries(cfg.difficulty.levels).map(([id, l]) => ({
+        id,
+        name: l.name,
+        description: l.description,
+      })),
       defaultDifficulty: cfg.difficulty.default_level,
       slots: ctx.store.slotsOf(accountId, cfg.economy.slots_per_account),
     };

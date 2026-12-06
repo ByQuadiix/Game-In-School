@@ -192,6 +192,9 @@
                       </label>
                     {/each}
                   </div>
+                  <p class="hint">
+                    {data.difficulties.find((d) => d.id === difficulty)?.description}
+                  </p>
                 </fieldset>
                 {#if s.world}
                   <div class="field">
