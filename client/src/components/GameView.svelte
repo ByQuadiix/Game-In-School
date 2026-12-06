@@ -6,6 +6,7 @@
   import EventDialog from './EventDialog.svelte';
   import Onboarding from './Onboarding.svelte';
   import Research from './panels/Research.svelte';
+  import Staff from './panels/Staff.svelte';
   import type { GameConnection } from '../net/connection.svelte.ts';
   import type { IsoScene, Pick, SceneStats } from '../render/iso-scene.ts';
   import { settings } from '../lib/settings.svelte.ts';
@@ -30,7 +31,7 @@
   let canZoomIn = $state(false);
   let canZoomOut = $state(false);
 
-  type Tab = 'servers' | 'shop' | 'service' | 'research' | 'overview' | 'log';
+  type Tab = 'servers' | 'shop' | 'service' | 'staff' | 'research' | 'overview' | 'log';
   // Two levels (decision M4): Betrieb (operations) and Firma (company).
   const GROUPS: { id: string; label: string; tabs: { id: Tab; label: string }[] }[] = [
     {
@@ -46,6 +47,7 @@
       label: 'Firma',
       tabs: [
         { id: 'service', label: 'Dienst' },
+        { id: 'staff', label: 'Personal' },
         { id: 'research', label: 'Forschung' },
         { id: 'overview', label: 'Übersicht' },
         { id: 'log', label: 'Ereignisse' },
@@ -484,6 +486,7 @@ Pixelratio {scene?.renderer.getPixelRatio().toFixed(2)}</pre>
         {:else if tab === 'shop'}<Shop {game} />
         {:else if tab === 'service'}<Service {game} />
         {:else if tab === 'research'}<Research {game} />
+        {:else if tab === 'staff'}<Staff {game} />
         {:else if tab === 'overview'}<Overview {game} />
         {:else}<Log {game} />{/if}
       </div>

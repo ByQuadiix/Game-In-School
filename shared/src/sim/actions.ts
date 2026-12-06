@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { GameConfig } from '../config/schemas.ts';
+import { STAFF_ROLES, type GameConfig } from '../config/schemas.ts';
 import { catalog, type Catalog } from './catalog.ts';
 import { newId } from './create.ts';
 import { resolveEvent } from './events.ts';
@@ -42,6 +42,13 @@ export const Action = z.discriminatedUnion('type', [
   z
     .object({ type: z.literal('repayLoan'), amount: z.number().int().min(1).max(100_000_000) })
     .strict(),
+  z
+    .object({
+      type: z.literal('setStaff'),
+      role: z.enum(STAFF_ROLES),
+      count: z.number().int().min(0).max(500),
+    })
+    .strict(),
 ]);
 export type Action = z.infer<typeof Action>;
 
@@ -82,7 +89,8 @@ export type ActionError =
   | 'upgrade_locked'
   | 'bankrupt'
   | 'loan_limit'
-  | 'no_debt';
+  | 'no_debt'
+  | 'unknown_role';
 
 const fail = (code: ActionError, params?: Record<string, string | number>): ActionResult =>
   params ? { ok: false, code, params } : { ok: false, code };
@@ -406,6 +414,23 @@ export function applyAction(
         rest -= pay;
       }
       company.loans = company.loans.filter((l) => l.principal > 0.005);
+      return OK;
+    }
+
+    case 'setStaff': {
+      const r = config.staff.roles.find((x) => x.id === action.role);
+      if (!r) return fail('unknown_role');
+      const now = company.staff[action.role] ?? 0;
+      if (action.count > now && r.from_phase > company.phase)
+        return fail('not_available', { phase: r.from_phase });
+      company.staff[action.role] = action.count;
+      if (action.count !== now) {
+        company.log.push({
+          tick: state.tick,
+          code: action.count > now ? 'staff_hired' : 'staff_fired',
+          params: { role: action.role, count: Math.abs(action.count - now) },
+        });
+      }
       return OK;
     }
   }

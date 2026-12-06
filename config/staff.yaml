@@ -1,0 +1,37 @@
+# Staff (CONCEPT 5.9): counts per role, not individuals. Hire from from_phase on.
+# The founder works alone in phase 1 (see economy.yaml research.founder_fp_per_hour).
+# [Annahme] Salaries from CONCEPT 5.9, effects are starting values for balancing.
+roles:
+  - id: researcher
+    name: Forscher
+    description: Forscht mit. Mehr Forschungspunkte pro Stunde.
+    salary_per_month: 6000
+    from_phase: 2
+    fp_per_hour: 2
+  - id: technician
+    name: Techniker
+    description: Repariert schneller und baut Server nach Bauplan selbst zusammen.
+    salary_per_month: 4000
+    from_phase: 2
+    # Repairs take 1 / (1 + repair_speed x technicians) of the time (at least min_repair_share).
+    repair_speed: 0.5
+    min_repair_share: 0.25
+  - id: sales
+    name: Vertrieb
+    description: Gewinnt Kunden schneller und bringt Angebote von Großkunden.
+    salary_per_month: 4500
+    from_phase: 2
+    # Customers switch to you this much faster per sales person.
+    share_shift_bonus: 0.15
+  - id: support
+    name: Support
+    description: Kümmert sich um Kunden. Besserer Ruf.
+    salary_per_month: 3000
+    from_phase: 2
+    reputation_bonus: 2
+    max_reputation_bonus: 10
+  - id: security
+    name: Security
+    description: Schützt vor Angriffen und Datenlecks.
+    salary_per_month: 5500
+    from_phase: 2

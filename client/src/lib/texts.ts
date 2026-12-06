@@ -43,6 +43,7 @@ export const ACTION_ERROR: Record<ActionError, (p: Params) => string> = {
   bankrupt: () => 'Deine Firma ist insolvent.',
   loan_limit: (p) => `So viel leiht dir die Bank nicht. Möglich sind noch ${num(p?.max)} €.`,
   no_debt: () => 'Du hast keine Schulden.',
+  unknown_role: () => 'Diese Rolle gibt es nicht.',
   unknown_model: () => 'Dieses Modell ist nicht verfügbar.',
   model_too_big: (p) =>
     `Zu wenig Grafikspeicher: ${num(p?.need)} GB nötig, ${num(p?.have)} GB vorhanden.`,
@@ -85,6 +86,7 @@ export interface LogNames {
   option: (eventId: string, optionId: string) => string;
   research: (id: string) => string;
   upgrade: (id: string) => string;
+  role: (id: string) => string;
 }
 
 export function logText(code: string, p: Params, names: LogNames): string {
@@ -108,6 +110,10 @@ export function logText(code: string, p: Params, names: LogNames): string {
       return 'Die Firma ist insolvent.';
     case 'bailout':
       return 'Ein Investor rettet die Firma und übernimmt 30 %. Dein Ruf leidet.';
+    case 'staff_hired':
+      return `${num(p?.count)} × ${names.role(String(p?.role))} eingestellt.`;
+    case 'staff_fired':
+      return `${num(p?.count)} × ${names.role(String(p?.role))} entlassen.`;
     case 'loan_taken':
       return `Kredit über ${num(p?.amount)} € aufgenommen.`;
     case 'upgrade_done':
@@ -173,6 +179,7 @@ export function logNames(cat: import('@ki-firma/shared/sim').Catalog): LogNames 
     },
     upgrade: (id) =>
       cfg.sites.sites.flatMap((s) => s.upgrades).find((u) => u.id === id)?.name ?? id,
+    role: (id) => cfg.staff.roles.find((r) => r.id === id)?.name ?? id,
   };
 }
 

@@ -1,6 +1,7 @@
 import type { Effect } from '../config/schemas.ts';
 import type { Catalog } from './catalog.ts';
 import { rngNext } from './rng.ts';
+import { repairShare } from './staff.ts';
 import type { Company, WorldState } from './types.ts';
 
 export interface EffectContext {
@@ -64,8 +65,11 @@ export function applyEffects(effects: Effect[], ctx: EffectContext): void {
         for (const site of c.sites)
           for (const rack of site.racks)
             for (const s of rack.servers) {
-              if (s.id === ctx.serverId)
-                s.downUntil = Math.max(s.downUntil, state.tick + Math.round(e.hours));
+              if (s.id === ctx.serverId) {
+                // Technicians repair faster (CONCEPT 5.9).
+                const hours = Math.max(1, Math.round(e.hours * repairShare(c, ctx.cat)));
+                s.downUntil = Math.max(s.downUntil, state.tick + hours);
+              }
             }
         break;
       case 'site_power': {

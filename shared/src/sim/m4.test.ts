@@ -113,3 +113,33 @@ describe('bankruptcy', () => {
     expect(c.negativeDays).toBe(0);
   });
 });
+
+describe('staff', () => {
+  it('can be hired from phase 2; researchers add FP, salaries are paid monthly', async () => {
+    const { fpPerHour } = await import('./research.ts');
+    const { repairShare, supportReputation } = await import('./staff.ts');
+    const { s, cid, c } = world();
+    const cat = catalog(base);
+    expect(act(s, cid, { type: 'setStaff', role: 'researcher', count: 2 })).toMatchObject({
+      code: 'not_available',
+      params: { phase: 2 },
+    });
+    c.phase = 2;
+    expect(act(s, cid, { type: 'setStaff', role: 'researcher', count: 2 })).toEqual({ ok: true });
+    expect(fpPerHour(s, c, cat)).toBeCloseTo(0.5 + 4);
+    const money = c.money;
+    run(s, 24 * 30);
+    // 2 x 6000 per 30-day month (plus rent).
+    const salaries = c.history.slice(-30).reduce((a, d) => a + (d.salaries ?? 0), 0);
+    expect(salaries).toBeCloseTo(12000, 0);
+    expect(c.money).toBeLessThan(money - 12000);
+
+    act(s, cid, { type: 'setStaff', role: 'technician', count: 2 });
+    expect(repairShare(c, cat)).toBeCloseTo(0.5);
+    act(s, cid, { type: 'setStaff', role: 'support', count: 9 });
+    expect(supportReputation(c, cat)).toBe(10); // capped
+    // Firing is always allowed.
+    expect(act(s, cid, { type: 'setStaff', role: 'researcher', count: 0 })).toEqual({ ok: true });
+    expect(c.log.some((l) => l.code === 'staff_fired')).toBe(true);
+  });
+});

@@ -8,6 +8,7 @@ import { chargeInterest, financeEndOfDay } from './finance.ts';
 import { expireModifiers, modAdd, modMul } from './modifiers.ts';
 import { activeTraining, researchTick } from './research.ts';
 import { siteMaxedOut, siteSpec } from './site.ts';
+import { paySalaries, salesShiftMul, supportReputation } from './staff.ts';
 import { rngNext } from './rng.ts';
 import { serverCapacity, serverStats, wallPowerW } from './server.ts';
 import {
@@ -208,7 +209,8 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
     });
     const sum = seg.reference.weight + attr.reduce((a, b) => a + b, 0);
     companies.forEach((c, i) => {
-      const maxStep = (seg.max_shift_per_day / HOURS_PER_DAY) * modMul(c, 'share_shift');
+      const maxStep =
+        (seg.max_shift_per_day / HOURS_PER_DAY) * modMul(c, 'share_shift') * salesShiftMul(c, cat);
       const target = attr[i]! / sum;
       const current = c.shares[seg.id] ?? 0;
       const next = current + Math.max(-maxStep, Math.min(maxStep, target - current));
@@ -296,7 +298,8 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
     }
 
     const interest = chargeInterest(c);
-    const cost = powerCost + rent + interest;
+    const salaries = paySalaries(c, cat);
+    const cost = powerCost + rent + interest + salaries;
     c.money += revenue - powerCost - rent;
 
     // 5. Reliability and reputation.
@@ -304,7 +307,9 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
       c.reliability += (served / w - c.reliability) / eco.reliability_window_hours;
       const r = eco.reputation;
       const target =
-        r.reliability_weight * c.reliability * 100 + r.quality_weight * quality.get(c.id)!;
+        r.reliability_weight * c.reliability * 100 +
+        r.quality_weight * quality.get(c.id)! +
+        supportReputation(c, cat);
       c.reputation += (target - c.reputation) * (r.adjust_per_day / HOURS_PER_DAY);
     }
 

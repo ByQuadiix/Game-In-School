@@ -17,7 +17,7 @@
   let range = $state(30);
   const days = $derived(range ? c.history.slice(-range) : c.history);
   const labels = $derived(days.map((d) => `Tag ${d.day + 1}`));
-  const result = (d: DayStats) => d.revenue - d.powerCost - d.rent;
+  const result = (d: DayStats) => d.revenue - d.powerCost - d.rent - (d.salaries ?? 0);
   const cost = (v: number) => (v > 0.004 ? `−${eur(v, 2)}` : eur(0, 2));
 
   // Thousands only for big numbers, so small ranges keep distinct axis labels.
@@ -86,6 +86,8 @@
       <dd>{cost(c.today.purchases)}</dd>
       <dt>Ausbau und Sonstiges</dt>
       <dd>{cost(c.today.otherCosts)}</dd>
+      <dt>Gehälter</dt>
+      <dd>{cost(c.today.salaries ?? 0)}</dd>
       <dt>Zinsen</dt>
       <dd>{cost(c.today.interest ?? 0)}</dd>
       <dt>Kontostand</dt>
@@ -133,7 +135,7 @@
   <div class="box"><Chart title="Kontostand" series={money} {labels} format={eurShort} /></div>
   <div class="box">
     <Chart
-      title="Betriebsergebnis pro Tag (Umsatz minus Strom und Miete)"
+      title="Betriebsergebnis pro Tag (Umsatz minus Strom, Miete und Gehälter)"
       series={daily}
       {labels}
       format={eurShort}

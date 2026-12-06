@@ -2,6 +2,7 @@ import type { GameConfig } from '../config/schemas.ts';
 import type { Catalog } from './catalog.ts';
 import { applyEffects } from './effects.ts';
 import { modMul } from './modifiers.ts';
+import { staffFp } from './staff.ts';
 import { HOURS_PER_DAY, type Company, type WorldState } from './types.ts';
 
 type Node = GameConfig['research']['nodes'][number];
@@ -19,7 +20,11 @@ export function researchState(c: Company, node: Node): ResearchState {
 export function fpPerHour(state: WorldState, c: Company, cat: Catalog): number {
   const level = cat.config.difficulty.levels[state.settings.difficulty];
   const botMul = c.controller.kind === 'bot' ? (level?.bot_research_mul ?? 1) : 1;
-  return cat.config.economy.research.founder_fp_per_hour * modMul(c, 'fp_rate') * botMul;
+  return (
+    (cat.config.economy.research.founder_fp_per_hour + staffFp(c, cat)) *
+    modMul(c, 'fp_rate') *
+    botMul
+  );
 }
 
 /** Starts the first queued node whose requirements and data are there. */

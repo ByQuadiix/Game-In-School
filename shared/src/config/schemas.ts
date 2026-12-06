@@ -392,6 +392,31 @@ export const RegionsConfig = z
   })
   .strict();
 
+export const STAFF_ROLES = ['researcher', 'technician', 'sales', 'support', 'security'] as const;
+export type StaffRole = (typeof STAFF_ROLES)[number];
+
+export const StaffConfig = z
+  .object({
+    roles: z.array(
+      z
+        .object({
+          id: z.enum(STAFF_ROLES),
+          name: z.string(),
+          description: z.string(),
+          salary_per_month: nonneg,
+          from_phase: z.number().int().min(1),
+          fp_per_hour: nonneg.optional(),
+          repair_speed: nonneg.optional(),
+          min_repair_share: share.optional(),
+          share_shift_bonus: nonneg.optional(),
+          reputation_bonus: nonneg.optional(),
+          max_reputation_bonus: nonneg.optional(),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+
 export const BotsConfig = z
   .object({
     count: z.number().int().min(0).max(5),
@@ -427,6 +452,7 @@ export const CONFIG_FILES = {
   events: { file: 'events.yaml', schema: EventsConfig },
   research: { file: 'research.yaml', schema: ResearchConfig },
   bots: { file: 'bots.yaml', schema: BotsConfig },
+  staff: { file: 'staff.yaml', schema: StaffConfig },
 } as const;
 
 export type ConfigName = keyof typeof CONFIG_FILES;

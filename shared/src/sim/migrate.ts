@@ -62,6 +62,11 @@ export function migrateState(raw: unknown): WorldState {
     }
     v = 6;
   }
+  if (v === 6) {
+    // v7: staff.
+    for (const c of Object.values(s.companies)) c.staff ??= {};
+    v = 7;
+  }
   s.schemaVersion = v;
   return s;
 }
