@@ -2,7 +2,9 @@
   import type { MeResponse } from '@ki-firma/shared';
   import type { Speed } from '@ki-firma/shared/sim';
   import type { Game } from '../lib/game.svelte.ts';
-  import { eur, gameTime } from '../lib/texts.ts';
+  import { eur, gameTime, logNames, logText } from '../lib/texts.ts';
+  import EventDialog from './EventDialog.svelte';
+  import Research from './panels/Research.svelte';
   import type { GameConnection } from '../net/connection.svelte.ts';
   import { PALETTE } from '../render/palette.ts';
   import type { IsoScene, SceneStats } from '../render/iso-scene.ts';
@@ -27,11 +29,12 @@
   let canZoomIn = $state(false);
   let canZoomOut = $state(false);
 
-  type Tab = 'servers' | 'shop' | 'service' | 'finance' | 'log';
+  type Tab = 'servers' | 'shop' | 'service' | 'research' | 'finance' | 'log';
   const TABS: { id: Tab; label: string }[] = [
     { id: 'servers', label: 'Server' },
     { id: 'shop', label: 'Einkauf' },
     { id: 'service', label: 'Dienst' },
+    { id: 'research', label: 'Forschung' },
     { id: 'finance', label: 'Finanzen' },
     { id: 'log', label: 'Ereignisse' },
   ];
@@ -76,6 +79,28 @@
           ? PALETTE.ledOk
           : null;
     scene?.setStatusLed(color);
+  });
+
+  // Short info when research or construction work finishes.
+  let info = $state<string | null>(null);
+  let lastLogKey = '';
+  $effect(() => {
+    const last = company.log.at(-1);
+    const key = last ? `${last.tick}:${last.code}:${company.log.length}` : '';
+    if (
+      lastLogKey &&
+      key !== lastLogKey &&
+      last &&
+      ['research_done', 'upgrade_done'].includes(last.code)
+    ) {
+      info = logText(last.code, last.params, logNames(game.joined!.catalog));
+    }
+    lastLogKey = key;
+  });
+  $effect(() => {
+    if (!info) return;
+    const t = setTimeout(() => (info = null), 4500);
+    return () => clearTimeout(t);
   });
 
   // Toast for action errors.
@@ -179,6 +204,8 @@
           <p>Dieser Browser bietet kein WebGL2. Spielen geht trotzdem über die Leiste rechts.</p>
         </div>
       {/if}
+
+      <EventDialog {game} />
 
       {#if site.fuseBlown}
         <div class="panel alert" role="alert">
@@ -318,13 +345,15 @@ Pixelratio {scene?.renderer.getPixelRatio().toFixed(2)}</pre>
         {#if tab === 'servers'}<Servers {game} />
         {:else if tab === 'shop'}<Shop {game} />
         {:else if tab === 'service'}<Service {game} />
+        {:else if tab === 'research'}<Research {game} />
         {:else if tab === 'finance'}<Finance {game} />
         {:else}<Log {game} />{/if}
       </div>
     </aside>
   </div>
 
-  {#if game.error}<div class="toast" role="alert">{game.error}</div>{/if}
+  {#if game.error}<div class="toast" role="alert">{game.error}</div>
+  {:else if info}<div class="toast info" role="status">{info}</div>{/if}
 </div>
 
 <style>
@@ -433,10 +462,10 @@ Pixelratio {scene?.renderer.getPixelRatio().toFixed(2)}</pre>
   }
   .tabs {
     display: flex;
-    gap: var(--s1);
+    flex-wrap: wrap;
+    column-gap: var(--s1);
     padding: 0 var(--s3);
     border-bottom: 1px solid var(--panel-edge);
-    overflow-x: auto;
   }
   .tab {
     min-height: 44px;
@@ -516,6 +545,9 @@ Pixelratio {scene?.renderer.getPixelRatio().toFixed(2)}</pre>
     color: #fff;
     border-radius: var(--radius-control);
     font-size: 12px;
+  }
+  .toast.info {
+    background: var(--ok);
   }
   .toast {
     position: fixed;

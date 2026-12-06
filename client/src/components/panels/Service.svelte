@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { modAdd, modMul } from '@ki-firma/shared/sim';
   import type { Game } from '../../lib/game.svelte.ts';
   import { eur, fmt } from '../../lib/texts.ts';
 
@@ -7,6 +8,8 @@
   const cat = $derived(game.joined!.catalog);
   const c = $derived(view.company);
   const model = $derived(cat.config.models.open_weight[0]!);
+  const qualityBonus = $derived(modAdd(c, 'quality'));
+  const priceMul = $derived(modMul(c, 'effective_price'));
 
   let price = $state<number | null>(null);
   const shownPrice = $derived(price ?? c.service.price);
@@ -24,7 +27,12 @@
   <div class="box">
     <h3>Chatbot-API mit {model.name}</h3>
     <p class="muted">
-      Qualität {model.quality} von 100. Open-Weight-Modell: Konkurrenten können es auch nutzen.
+      Qualität {model.quality + qualityBonus} von 100{#if qualityBonus}
+        (Grundmodell {model.quality}, {qualityBonus > 0 ? '+' : ''}{qualityBonus} durch Forschung){/if}.
+      Open-Weight-Modell: Konkurrenten können es auch nutzen.
+      {#if priceMul !== 1}<br /><strong>Aktion läuft:</strong> Kunden zahlen gerade {fmt(
+          priceMul * 100,
+        )} % des Preises.{/if}
     </p>
     <form class="price" onsubmit={apply}>
       <div class="field">

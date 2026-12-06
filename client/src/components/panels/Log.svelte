@@ -1,23 +1,16 @@
 <script lang="ts">
   import type { Game } from '../../lib/game.svelte.ts';
-  import { gameTime, logText } from '../../lib/texts.ts';
+  import { gameTime, logNames, logText } from '../../lib/texts.ts';
 
   let { game }: { game: Game } = $props();
-  const cat = $derived(game.joined!.catalog);
+  const names = $derived(logNames(game.joined!.catalog));
   const entries = $derived([...game.view!.company.log].reverse());
-  const name = (id: string) => {
-    try {
-      return cat.component(id).name;
-    } catch {
-      return id;
-    }
-  };
 </script>
 
 <section class="panel-body">
   <ol class="log">
     {#each entries as e, i (i)}
-      <li><span class="muted">{gameTime(e.tick)}</span> {logText(e.code, e.params, name)}</li>
+      <li><span class="muted">{gameTime(e.tick)}</span> {logText(e.code, e.params, names)}</li>
     {/each}
   </ol>
 </section>

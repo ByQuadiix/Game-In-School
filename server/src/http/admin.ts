@@ -339,6 +339,37 @@ export async function buildAdminApp(
     return reply.status(204).send();
   });
 
+  // Test button: start an event in a running world (the player must be in it).
+  app.post('/api/worlds/:id/event', async (req) => {
+    const { admin } = requireAdmin(req);
+    const { id } = parseBody(WorldParam, req.params);
+    requireWorld(id);
+    const { eventId } = parseBody(z.object({ eventId: z.string().max(40) }).strict(), req.body);
+    if (!ctx.config.config.events.events.some((e) => e.id === eventId)) {
+      throw new AppError(400, 'unknown_event', 'Dieses Ereignis gibt es nicht.');
+    }
+    if (!ctx.worlds.triggerEvent(id, eventId)) {
+      throw new AppError(
+        409,
+        'world_not_running',
+        'Die Welt läuft gerade nicht. Der Spieler muss im Spiel sein.',
+      );
+    }
+    ctx.audit({
+      actor: actor(admin),
+      action: 'world_event_triggered',
+      target: id,
+      ip: clientIp(req),
+      detail: { eventId },
+    });
+    return { ok: true };
+  });
+
+  app.get('/api/events', async (req) => {
+    requireAdmin(req);
+    return ctx.config.config.events.events.map((e) => ({ id: e.id, title: e.title }));
+  });
+
   // ---- balancing config ----
 
   // Reload YAMLs without restart (CONCEPT 4.5). Invalid files are rejected and

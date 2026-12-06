@@ -14,6 +14,8 @@
   let confirmDelete = $state('');
   let confirmRestore = $state<number | null>(null);
   let busy = $state(false);
+  let events = $state<{ id: string; title: string }[]>([]);
+  let eventId = $state('');
 
   const KIND = { autosave: 'Autosave', manual: 'Manuell', admin: 'Admin' } as const;
   const day = (tick: number) =>
@@ -66,7 +68,14 @@
       open = null;
     }, `Welt „${w.name}“ gelöscht`);
 
-  onMount(load);
+  const trigger = (w: AdminWorldRow) =>
+    run(() => api('POST', `/api/worlds/${w.id}/event`, { eventId }), 'Ereignis ausgelöst');
+
+  onMount(async () => {
+    await load();
+    events = await api<{ id: string; title: string }[]>('GET', '/api/events').catch(() => []);
+    eventId = events[0]?.id ?? '';
+  });
 </script>
 
 <section class="view">
@@ -203,6 +212,26 @@
                       </p>
                     {/if}
 
+                    {#if w.active && events.length}
+                      <form
+                        class="row"
+                        onsubmit={(e) => {
+                          e.preventDefault();
+                          trigger(w);
+                        }}
+                      >
+                        <div class="field grow">
+                          <label for="ev-{w.id}">Ereignis zum Testen auslösen</label>
+                          <select id="ev-{w.id}" bind:value={eventId}>
+                            {#each events as ev (ev.id)}<option value={ev.id}>
+                                {ev.title}
+                              </option>{/each}
+                          </select>
+                        </div>
+                        <button class="btn small" type="submit" disabled={busy}>Auslösen</button>
+                      </form>
+                    {/if}
+
                     <form
                       class="row"
                       onsubmit={(e) => {
@@ -270,6 +299,12 @@
     flex: 1;
     min-width: 220px;
     max-width: 420px;
+  }
+  select {
+    min-height: 40px;
+    border: 1px solid var(--panel-edge);
+    border-radius: var(--radius-control);
+    background: #fff;
   }
   .inner {
     font-size: var(--fs-small);

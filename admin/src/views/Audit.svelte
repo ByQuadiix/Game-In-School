@@ -23,6 +23,14 @@
     account_sessions_ended: 'Sitzungen beendet',
     account_deleted: 'Account gelöscht',
     backup_created: 'Backup erstellt',
+    world_created: 'Spiel gegründet',
+    world_replaced: 'Spielstand ersetzt',
+    world_deleted: 'Welt gelöscht',
+    world_snapshot: 'Snapshot angelegt',
+    world_restored: 'Spielstand wiederhergestellt',
+    world_exported: 'Spielstand exportiert',
+    world_event_triggered: 'Ereignis ausgelöst (Test)',
+    config_reloaded: 'Konfiguration neu geladen',
   };
   const DETAILS: Record<string, string> = {
     invalid_credentials: 'Name oder Passwort falsch',

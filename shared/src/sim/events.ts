@@ -240,4 +240,21 @@ export function eventsTick(state: WorldState, cat: Catalog): string[] {
   return started;
 }
 
+/** Starts an event now (admin test button). Picks the first site/running server for the scope. */
+export function forceEvent(state: WorldState, c: Company, cat: Catalog, eventId: string): boolean {
+  if (c.events.active) return false;
+  const def = cat.config.events.events.find((e) => e.id === eventId);
+  if (!def) return false;
+  const site = def.scope === 'company' ? null : (c.sites[0] ?? null);
+  const server =
+    def.scope === 'server'
+      ? (site?.racks.flatMap((r) => r.servers).find((s) => s.on) ??
+        site?.racks.flatMap((r) => r.servers)[0] ??
+        null)
+      : null;
+  if (def.scope === 'server' && !server) return false;
+  startEvent(state, c, cat, def, site, server);
+  return !!c.events.active;
+}
+
 export type { OptionDef };

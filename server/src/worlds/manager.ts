@@ -122,6 +122,14 @@ export class WorldManager {
     world.host.send({ type: 'speed', speed });
   }
 
+  /** Admin test: start an event in a running world. */
+  triggerEvent(worldId: string, eventId: string): boolean {
+    const world = this.active.get(worldId);
+    if (!world || world.stopping) return false;
+    world.host.send({ type: 'triggerEvent', eventId });
+    return true;
+  }
+
   /** Saves a running world now; returns the new save id. */
   save(worldId: string, kind: SaveKind, note?: string): Promise<number> | null {
     const world = this.active.get(worldId);

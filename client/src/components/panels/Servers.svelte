@@ -1,13 +1,15 @@
 <script lang="ts">
   import {
+    modMul,
     serverCapacity,
     serverStats,
     siteMaxPowerW,
+    siteSpec,
     wallPowerW,
     type Server,
   } from '@ki-firma/shared/sim';
   import type { Game } from '../../lib/game.svelte.ts';
-  import { fmt, LIMIT_TEXT, SERVER_PROBLEM, STATUS_TEXT } from '../../lib/texts.ts';
+  import { eur, fmt, gameTime, LIMIT_TEXT, SERVER_PROBLEM, STATUS_TEXT } from '../../lib/texts.ts';
 
   let { game }: { game: Game } = $props();
 
@@ -15,15 +17,20 @@
   const cat = $derived(game.joined!.catalog);
   const site = $derived(view.company.sites[0]!);
   const siteDef = $derived(cat.site(site.type));
-  const rack = $derived(site.racks[0]!);
+  const spec = $derived(siteSpec(site, cat));
   const idle = $derived(cat.config.economy.server_rules.idle_power_ratio);
+  const company = $derived(view.company);
 
-  const usedHe = $derived(
-    rack.servers.reduce(
-      (sum, s) => sum + (cat.componentOf(s.chassis.componentId, 'chassis')?.height_units ?? 0),
-      0,
-    ),
+  const heOf = (srv: Server) =>
+    cat.componentOf(srv.chassis.componentId, 'chassis')?.height_units ?? 0;
+  const racks = $derived(
+    site.racks.map((r, i) => ({
+      rack: r,
+      no: i + 1,
+      used: r.servers.reduce((sum, x) => sum + heOf(x), 0),
+    })),
   );
+  const servers = $derived(site.racks.flatMap((r) => r.servers));
   const maxKw = $derived(siteMaxPowerW(site, cat) / 1000);
   const chassisInStock = $derived(
     view.company.inventory.filter((i) => cat.componentOf(i.componentId, 'chassis')),
@@ -36,21 +43,47 @@
   let open = $state<string | null>(null);
 
   const t = $derived(siteDef.thermal);
-  const overloaded = $derived(maxKw > siteDef.power_capacity_kw);
+  const overloaded = $derived(maxKw > spec.powerKw);
   const tempState = $derived(
     site.temperatureC >= t.critical_c ? 'bad' : site.temperatureC >= t.throttle_c ? 'warn' : 'ok',
   );
 
   function details(s: Server) {
     const st = serverStats(s, cat);
-    const cap = serverCapacity({ ...s, on: true, modelId: s.modelId ?? 'kiwi_8b' }, st, cat, 1);
+    const cap = serverCapacity(
+      { ...s, on: true, modelId: s.modelId ?? cat.config.models.open_weight[0]!.id },
+      st,
+      cat,
+      modMul(company, 'ce'),
+      modMul(company, 'vram_need'),
+    );
     return { st, cap, maxW: wallPowerW(st, 1, idle) };
   }
 
+  /** Into the first rack with enough free height units. */
   async function assemble() {
     const item = chassisInStock[0];
-    if (item) await game.act({ type: 'assembleServer', chassisItemId: item.id, rackId: rack.id });
+    if (!item) return;
+    const he = cat.componentOf(item.componentId, 'chassis')?.height_units ?? 0;
+    const target = racks.find((r) => r.rack.heightUnits - r.used >= he) ?? racks[0];
+    if (target)
+      await game.act({ type: 'assembleServer', chassisItemId: item.id, rackId: target.rack.id });
   }
+
+  // ---- upgrades ----
+  const upgrades = $derived(
+    siteDef.upgrades.map((u) => {
+      const pending = site.pendingUpgrades.find((p) => p.id === u.id);
+      const built = site.upgrades.includes(u.id);
+      const missing =
+        u.requires_upgrade && !site.upgrades.includes(u.requires_upgrade)
+          ? `braucht „${siteDef.upgrades.find((x) => x.id === u.requires_upgrade)?.name}“`
+          : u.requires_research && !company.research.completed.includes(u.requires_research)
+            ? `braucht Forschung ${u.requires_research}`
+            : null;
+      return { u, pending, built, missing };
+    }),
+  );
 </script>
 
 <section class="panel-body">
@@ -58,9 +91,9 @@
     <h3>{siteDef.name}</h3>
     <dl class="facts">
       <dt>Strom jetzt</dt>
-      <dd>{fmt(site.loadKw, 2)} kW von {fmt(siteDef.power_capacity_kw, 1)} kW</dd>
+      <dd>{fmt(site.loadKw, 2)} kW von {fmt(spec.powerKw, 1)} kW</dd>
       <dt>Strom bei Volllast</dt>
-      <dd class:warn={maxKw > siteDef.power_capacity_kw * 0.85} class:bad={overloaded}>
+      <dd class:warn={maxKw > spec.powerKw * 0.85} class:bad={overloaded}>
         {fmt(maxKw, 2)} kW
       </dd>
       <dt>Temperatur</dt>
@@ -68,9 +101,11 @@
         {fmt(site.temperatureC, 1)} °C <span class="muted">(drosselt ab {t.throttle_c} °C)</span>
       </dd>
       <dt>Kühlung</dt>
-      <dd>{fmt(siteDef.cooling_capacity_kw, 1)} kW</dd>
-      <dt>Rack</dt>
-      <dd>{usedHe} von {rack.heightUnits} HE belegt</dd>
+      <dd>{fmt(spec.coolingKw, 1)} kW</dd>
+      {#each racks as r (r.rack.id)}
+        <dt>Rack {r.no}</dt>
+        <dd>{r.used} von {r.rack.heightUnits} HE belegt</dd>
+      {/each}
     </dl>
     {#if site.fuseBlown}
       <p class="bad">Sicherung durchgebrannt, alle Server sind aus.</p>
@@ -97,14 +132,42 @@
     </div>
   </div>
 
-  {#if rack.servers.length === 0}
+  <div class="box">
+    <h3>{siteDef.name} ausbauen</h3>
+    <ul class="upgrades">
+      {#each upgrades as x (x.u.id)}
+        <li>
+          <div class="info">
+            <strong>{x.u.name}</strong>
+            <span class="muted">{x.u.description}</span>
+            {#if x.missing && !x.built}<span class="muted">{x.missing}</span>{/if}
+          </div>
+          {#if x.built}
+            <span class="done">gebaut</span>
+          {:else if x.pending}
+            <span class="muted">fertig {gameTime(x.pending.readyAt)}</span>
+          {:else}
+            <button
+              class="btn small"
+              disabled={!!x.missing || company.money < x.u.cost}
+              onclick={() => game.act({ type: 'buyUpgrade', siteId: site.id, upgradeId: x.u.id })}
+            >
+              {eur(x.u.cost)}
+            </button>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+  </div>
+
+  {#if servers.length === 0}
     <p class="muted">
       Noch kein Server. So geht es los: Gehäuse, 1–2 Grafikkarten, Prozessor, Arbeitsspeicher, SSD
       und Netzteil kaufen, Gehäuse ins Rack einbauen, Teile einsetzen, einschalten.
     </p>
   {/if}
 
-  {#each rack.servers as s (s.id)}
+  {#each servers as s (s.id)}
     {@const d = details(s)}
     <article class="box server" data-status={s.status}>
       <header class="server-head">
@@ -273,6 +336,33 @@
     border-radius: var(--radius-control);
     background: #fff;
     max-width: 220px;
+  }
+  .upgrades {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--s2);
+  }
+  .upgrades li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--s3);
+    padding-bottom: var(--s2);
+    border-bottom: 1px solid var(--panel-edge);
+  }
+  .upgrades .info {
+    display: grid;
+    font-size: var(--fs-small);
+  }
+  .upgrades .info strong {
+    font-size: var(--fs-body);
+  }
+  .done {
+    color: var(--ok);
+    font-weight: 600;
+    white-space: nowrap;
   }
   .warn-text {
     color: #9a6110;

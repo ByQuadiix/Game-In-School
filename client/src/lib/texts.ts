@@ -28,6 +28,17 @@ export const ACTION_ERROR: Record<ActionError, (p: Params) => string> = {
   fuse_ok: () => 'Die Sicherung ist in Ordnung.',
   unknown_site: () => 'Diesen Standort gibt es nicht.',
   site_too_hot: (p) => `Der Raum ist zu heiß (${num(p?.temperature)} °C). Lass ihn erst abkühlen.`,
+  unknown_research: () => 'Diesen Forschungsknoten gibt es nicht.',
+  research_done: () => 'Das ist schon erforscht.',
+  research_already: () => 'Das wird schon erforscht oder steht in der Warteschlange.',
+  research_locked: () => 'Dafür fehlt noch eine Voraussetzung.',
+  not_enough_data: (p) =>
+    `Zu wenig Trainingsdaten: ${num(p?.need)} nötig, ${num(p?.have)} vorhanden.`,
+  no_event: () => 'Dieses Ereignis ist schon vorbei.',
+  option_locked: () => 'Diese Möglichkeit hast du gerade nicht.',
+  unknown_upgrade: () => 'Diesen Ausbau gibt es nicht.',
+  upgrade_owned: () => 'Das ist schon gebaut oder in Arbeit.',
+  upgrade_locked: () => 'Dafür fehlt noch eine Voraussetzung.',
   unknown_model: () => 'Dieses Modell ist nicht verfügbar.',
   model_too_big: (p) =>
     `Zu wenig Grafikspeicher: ${num(p?.need)} GB nötig, ${num(p?.have)} GB vorhanden.`,
@@ -52,6 +63,7 @@ export const STATUS_TEXT = {
   running: 'läuft',
   throttled: 'gedrosselt (zu warm)',
   overheated: 'überhitzt, abgeschaltet',
+  down: 'defekt',
 } as const;
 
 export const COMPONENT_TYPE = {
@@ -63,8 +75,25 @@ export const COMPONENT_TYPE = {
   chassis: 'Gehäuse',
 } as const;
 
-export function logText(code: string, p: Params, componentName: (id: string) => string): string {
+export interface LogNames {
+  component: (id: string) => string;
+  event: (id: string) => string;
+  option: (eventId: string, optionId: string) => string;
+  research: (id: string) => string;
+  upgrade: (id: string) => string;
+}
+
+export function logText(code: string, p: Params, names: LogNames): string {
+  const componentName = names.component;
   switch (code) {
+    case 'event_started':
+      return `Ereignis: ${names.event(String(p?.eventId))}`;
+    case 'event_resolved':
+      return `${names.event(String(p?.eventId))}: ${names.option(String(p?.eventId), String(p?.optionId))}${p?.auto ? ' (automatisch)' : ''}`;
+    case 'research_done':
+      return `Forschung abgeschlossen: ${names.research(String(p?.nodeId))}`;
+    case 'upgrade_done':
+      return `Ausbau fertig: ${names.upgrade(String(p?.upgradeId))}`;
     case 'company_founded':
       return `${p?.name} ist gegründet. Viel Erfolg!`;
     case 'delivery_arrived':
@@ -103,4 +132,28 @@ export const fmt = num;
 /** "Tag 3, 14:00" from a tick (1 tick = 1 hour). */
 export function gameTime(tick: number): string {
   return `Tag ${Math.floor(tick / 24) + 1}, ${String(tick % 24).padStart(2, '0')}:00`;
+}
+
+/** Names for log entries from the world's config. */
+export function logNames(cat: import('@ki-firma/shared/sim').Catalog): LogNames {
+  const cfg = cat.config;
+  const safe = (f: () => string | undefined, id: string) => {
+    try {
+      return f() ?? id;
+    } catch {
+      return id;
+    }
+  };
+  return {
+    component: (id) => safe(() => cat.component(id).name, id),
+    event: (id) => cfg.events.events.find((e) => e.id === id)?.title.replace(/!$/, '') ?? id,
+    option: (eid, oid) =>
+      cfg.events.events.find((e) => e.id === eid)?.options.find((o) => o.id === oid)?.label ?? oid,
+    research: (id) => {
+      const n = cfg.research.nodes.find((x) => x.id === id);
+      return n ? `${n.id} ${n.name}` : id;
+    },
+    upgrade: (id) =>
+      cfg.sites.sites.flatMap((s) => s.upgrades).find((u) => u.id === id)?.name ?? id,
+  };
 }

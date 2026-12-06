@@ -21,6 +21,7 @@ export type ToRunner =
   | { type: 'action'; reqId: number; companyId: string; action: Action }
   | { type: 'speed'; speed: Speed }
   | { type: 'save'; kind: SaveKind; note?: string; reqId?: number }
+  | { type: 'triggerEvent'; eventId: string }
   | { type: 'stop' };
 
 /** Runner -> manager. */

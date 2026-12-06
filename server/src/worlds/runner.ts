@@ -2,6 +2,8 @@ import { diff } from '@ki-firma/shared';
 import type { GameConfig } from '@ki-firma/shared/config-schema';
 import {
   applyAction,
+  catalog,
+  forceEvent,
   playerView,
   tick,
   type PlayerView,
@@ -66,6 +68,16 @@ export class WorldRunner {
         case 'save':
           this.snapshot(msg.kind, msg.note, msg.reqId);
           break;
+        case 'triggerEvent': {
+          const human = Object.values(this.state.companies).find(
+            (c) => c.controller.kind === 'human',
+          );
+          if (human && forceEvent(this.state, human, catalog(this.init.config), msg.eventId)) {
+            this.onAlert();
+            this.flushNow();
+          }
+          break;
+        }
         case 'stop':
           this.stop();
           break;
@@ -90,15 +102,20 @@ export class WorldRunner {
     this.send({ type: 'speed', speed });
   }
 
+  /** Events slow the game down (CONCEPT 5.13): 2x/4x -> 1x, on "Leicht" -> pause. */
+  private onAlert(): void {
+    const level = this.init.config.difficulty.levels[this.state.settings.difficulty];
+    if (level?.pause_on_event) this.setSpeed(0);
+    else if (this.speed > 1) this.setSpeed(1);
+  }
+
   private step(): void {
     try {
       const { alerts } = tick(this.state, this.init.config);
       // Events slow the game down so the player can react (CONCEPT 5.13):
       // 2x/4x -> 1x; on difficulties with pause_on_event (Leicht) -> pause.
       if (alerts.length) {
-        const level = this.init.config.difficulty.levels[this.state.settings.difficulty];
-        if (level?.pause_on_event) this.setSpeed(0);
-        else if (this.speed > 1) this.setSpeed(1);
+        this.onAlert();
         this.flushNow();
         return;
       }
