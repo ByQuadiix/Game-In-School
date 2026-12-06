@@ -25,10 +25,10 @@ Arbeitsweise, Umgebung, Fallstricke und Konventionen.
   **2026-12-06: M2 (Simulationskern) fertig** und per Fast-Forward auf `main`:
   deterministische Simulation, Welten in Worker-Threads, Slots, Autosave, Snapshots, schlichte
   spielbare Oberfläche, Headless-Runner. Details, Annahmen und Offenes: Abschnitt 6.
-  **2026-12-06: M3 (MVP Phase 1) fertig** auf Branch `m3-mvp` (noch nicht auf `main`): Ereignisse,
+  **2026-12-06: M3 (MVP Phase 1) fertig** und per Fast-Forward auf `main`: Ereignisse,
   Forschung, Training, Garagen-Ausbau, Bot BilligByte, lebendige 3D-Garage, Übersicht mit Graphen,
   Erste Schritte, Balancing (Garage nach ~1,5–1,8 h bei 1× ausgereizt). **Offen:** Abnahme am
-  Schul-PC durch den User, offene Fragen in Abschnitt 6 (M3). **Danach: M4** (Phase 2, Wachstum).
+  Schul-PC (User testet nach M4), offene Fragen in Abschnitt 6 (M3). **Nächster Schritt: M4** (Phase 2).
 
 ---
 
@@ -283,7 +283,7 @@ will 1–2 h für Phase 1. → **Auftrag für M3 (User 2026-12-06):** mit Elektr
 +1 kW), Forschung (USV, Effizienz), Kosten und Nachfrage so justieren, dass Phase 1 bei 1× etwa
 1–2 h dauert. Mit `npm run sim` prüfen und Ergebnis dokumentieren.
 
-### M3: MVP, Phase 1 spielbar (FERTIG 2026-12-06, Branch `m3-mvp`)
+### M3: MVP, Phase 1 spielbar (FERTIG 2026-12-06, auf `main`)
 1 Open-Weight-Modell (Kiwi-8B), 5 Forschungsknoten (M1, E1, E2, R1, R4), 3 Events (Sicherung, Lüfter,
 Influencer), 1 Bot (BilligByte), Schwierigkeit wirkt, 3D-Garage mit Servern im Rack, Neues-Spiel-Dialog,
 Dashboard, Tutorial-Hinweise. **Plus Balancing Phase 1 (Pacing 1–2 h, siehe oben).**
