@@ -532,7 +532,10 @@ export const ContractsConfig = z
 
 export const BotsConfig = z
   .object({
+    /** Default number of bots in a new world; players choose min_count..max_count. */
     count: z.number().int().min(0).max(5),
+    min_count: z.number().int().min(0).max(5).default(1),
+    max_count: z.number().int().min(0).max(5).default(3),
     personalities: z
       .array(
         z
@@ -547,6 +550,12 @@ export const BotsConfig = z
             gpu: id,
             gpu_fallback: id,
             research: z.array(z.string()),
+            follow_competitors: z.boolean().default(true),
+            min_price_mul: nonneg.default(0.5),
+            models: z.array(id).min(1),
+            services: z.partialRecord(serviceId, nonneg).default({ chat: 1 }),
+            staff: z.partialRecord(z.enum(STAFF_ROLES), z.number().int().min(0)).default({}),
+            colocation: id,
           })
           .strict(),
       )
@@ -731,6 +740,11 @@ export function crossCheck(c: GameConfig): string[] {
     }
     for (const r of b.research)
       if (!nodes.has(r)) problems.push(`bots.yaml: ${b.id}: unbekannte Forschung „${r}“`);
+    const modelIds = new Set([...c.models.open_weight, ...c.models.own].map((m) => m.id));
+    for (const m of b.models)
+      if (!modelIds.has(m)) problems.push(`bots.yaml: ${b.id}: unbekanntes Modell „${m}“`);
+    if (!c.sites.sites.find((s) => s.id === b.colocation)?.colocation)
+      problems.push(`bots.yaml: ${b.id}: „${b.colocation}“ ist kein Colocation-Anbieter`);
   }
   if (c.economy.market.price_min_mul > c.economy.market.price_max_mul) {
     problems.push('economy.yaml: market.price_min_mul ist größer als price_max_mul');

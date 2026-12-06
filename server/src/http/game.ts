@@ -147,6 +147,7 @@ export async function buildGameApp(
         description: l.description,
       })),
       defaultDifficulty: cfg.difficulty.default_level,
+      bots: { min: cfg.bots.min_count, max: cfg.bots.max_count, default: cfg.bots.count },
       slots: ctx.store.slotsOf(accountId, cfg.economy.slots_per_account),
     };
   }
@@ -168,6 +169,14 @@ export async function buildGameApp(
     if (!(body.difficulty in cfg.difficulty.levels)) {
       throw new AppError(400, 'invalid_difficulty', 'Unbekannte Schwierigkeit.');
     }
+    const botCount = body.botCount ?? cfg.bots.count;
+    if (botCount < cfg.bots.min_count || botCount > cfg.bots.max_count) {
+      throw new AppError(
+        400,
+        'invalid_bot_count',
+        `Wähle ${cfg.bots.min_count} bis ${cfg.bots.max_count} Bots.`,
+      );
+    }
     const existing = ctx.store.slotsOf(account.id, cfg.economy.slots_per_account)[slot - 1]?.world;
     if (existing) {
       // Overwriting needs the old company name typed in (CONCEPT 5.12).
@@ -188,13 +197,14 @@ export async function buildGameApp(
       slot,
       body.companyName,
       body.difficulty,
+      botCount,
     );
     ctx.audit({
       actor: { type: 'account', id: account.id, name: account.username },
       action: existing ? 'world_replaced' : 'world_created',
       target: `${body.companyName} (Slot ${slot})`,
       ip: clientIp(req),
-      detail: { worldId, difficulty: body.difficulty },
+      detail: { worldId, difficulty: body.difficulty, botCount },
     });
     return slotsResponse(account.id);
   });

@@ -89,6 +89,8 @@ export interface SlotsResponse {
   slotsPerAccount: number;
   difficulties: { id: string; name: string; description: string }[];
   defaultDifficulty: string;
+  /** Bots per new world (M4: 1-3, default 2). */
+  bots: { min: number; max: number; default: number };
   slots: {
     slot: number;
     world: null | {
@@ -109,6 +111,8 @@ export const NewGameRequest = z
   .object({
     companyName: z.string().trim().min(COMPANY_NAME_MIN).max(COMPANY_NAME_MAX),
     difficulty: z.string().min(1).max(30),
+    /** Number of bots; the server checks it against bots.yaml (min/max). */
+    botCount: z.number().int().min(0).max(5).optional(),
     /** Required when the slot is taken: the current company name, typed by the player. */
     replaceConfirm: z.string().max(60).optional(),
   })

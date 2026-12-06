@@ -122,10 +122,11 @@ console.log(
   `Garage ausgereizt: ${fullDay === null ? 'nicht erreicht' : `Tag ${fullDay} (${((fullDay * 24 * config.economy.tick_ms_at_1x) / 3_600_000).toFixed(2)} h Echtzeit bei 1×)`}`,
 );
 for (const b of Object.values(state.companies).filter((x) => x.controller.kind === 'bot')) {
-  const bs = b.sites[0]!.racks.flatMap((r) => r.servers);
+  const bs = b.sites.flatMap((st) => st.racks.flatMap((r) => r.servers));
   console.log(
     `Bot ${b.name}: Geld ${b.money.toFixed(0)} €, Server ${bs.length} (${bs.filter((x) => x.on).length} an), Preis ${(b.prices.chat ?? 0).toFixed(2)} €, ` +
       `Anteil Hobby ${((b.shares['hobby/chat'] ?? 0) * 100).toFixed(1)} % / Startup ${((b.shares['startup/chat'] ?? 0) * 100).toFixed(1)} %, Ruf ${b.reputation.toFixed(0)}, ` +
+      `Phase ${b.phase}, Standorte ${b.sites.map((st) => `${st.type}(${st.racks.length})`).join(' ')}, Personal ${JSON.stringify(b.staff)}, ` +
       `Ausbau ${b.sites[0]!.upgrades.join(', ') || '–'}, Forschung ${b.research.completed.join(', ') || '–'}`,
   );
 }

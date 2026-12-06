@@ -85,13 +85,14 @@ export class WorldStore {
     slot: number,
     companyName: string,
     difficulty: string,
+    botCount = config.bots.count,
   ): string {
     const id = randomBytes(8).toString('hex');
     const seed = randomInt(0, 2 ** 31);
-    // Bots (CONCEPT 8.2): drawn from the personalities, the count comes from bots.yaml.
+    // Bots (CONCEPT 8.2): drawn from the personalities (no repeats while there are enough).
     const personalities = config.bots.personalities;
     const bots = Array.from(
-      { length: config.bots.count },
+      { length: botCount },
       (_, i) => personalities[(seed + i) % personalities.length]!,
     );
     const state = createWorld(config, {

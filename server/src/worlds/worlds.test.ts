@@ -140,6 +140,36 @@ describe('slots API', () => {
         .statusCode,
     ).toBe(400);
 
+    // Bot count: 1-3 (bots.yaml), default 2, drawn without repeats.
+    expect(empty.bots).toEqual({ min: 1, max: 3, default: 2 });
+    expect(
+      (
+        await gamePost(
+          game,
+          '/api/slots/2',
+          { companyName: 'Y', difficulty: 'normal', botCount: 4 },
+          cookie,
+        )
+      ).statusCode,
+    ).toBe(400);
+    const three = await gamePost(
+      game,
+      '/api/slots/2',
+      { companyName: 'Dreier', difficulty: 'normal', botCount: 3 },
+      cookie,
+    );
+    expect(three.statusCode).toBe(200);
+    const row = ctx.dbh.sqlite
+      .prepare("SELECT bot_count n FROM worlds WHERE name = 'Dreier'")
+      .get();
+    expect(row).toEqual({ n: 3 });
+    await game.inject({
+      method: 'DELETE',
+      url: '/api/slots/2',
+      payload: { confirm: 'Dreier' },
+      headers: { origin: GAME_ORIGIN, cookie },
+    });
+
     const del = await game.inject({
       method: 'DELETE',
       url: '/api/slots/1',

@@ -317,7 +317,8 @@ describe('bot BilligByte', () => {
       run(s, 24 * 3);
       if (cut) applyAction(s, cid, { type: 'setPrice', price: 0.25 }, base);
       const prices: number[] = [];
-      for (let d = 0; d < 8; d++) {
+      // 20 days: prices move at most 10 % per decision (no price spirals between bots).
+      for (let d = 0; d < 20; d++) {
         run(s, 24);
         prices.push(s.companies[botId]!.prices.chat!);
       }
@@ -326,7 +327,7 @@ describe('bot BilligByte', () => {
     const a = play(false);
     const b = play(true);
     expect(b.slice(0, 4)).toEqual(a.slice(0, 4)); // not seen yet (< 5 days)
-    expect(b.at(-1)!).toBeLessThan(a.at(-1)!); // seen: undercuts (down to its cost floor)
+    expect(b.at(-1)!).toBeLessThan(a.at(-1)!); // seen: undercuts (down to its price floor)
   });
 
   it('is part of the market: shares are split between player, bot and the rest', () => {

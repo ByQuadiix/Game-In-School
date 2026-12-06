@@ -17,6 +17,7 @@
   let form = $state<{ slot: number; kind: 'new' | 'delete' } | null>(null);
   let companyName = $state('');
   let difficulty = $state('normal');
+  let botCount = $state(2);
   let confirm = $state('');
   let formError = $state<string | null>(null);
   let busy = $state(false);
@@ -27,6 +28,7 @@
     try {
       data = await api<SlotsResponse>('GET', '/api/slots');
       difficulty = data.defaultDifficulty;
+      botCount = data.bots.default;
       loadError = null;
     } catch (err) {
       loadError = (err as Error).message;
@@ -38,7 +40,10 @@
     companyName = '';
     confirm = '';
     formError = null;
-    if (data) difficulty = data.defaultDifficulty;
+    if (data) {
+      difficulty = data.defaultDifficulty;
+      botCount = data.bots.default;
+    }
   }
 
   async function createGame(e: SubmitEvent, slot: number, replacing: string | null) {
@@ -57,6 +62,7 @@
       data = await api<SlotsResponse>('POST', `/api/slots/${slot}`, {
         companyName: name,
         difficulty,
+        botCount,
         ...(replacing && { replaceConfirm: confirm }),
       });
       form = null;
@@ -194,6 +200,21 @@
                   </div>
                   <p class="hint">
                     {data.difficulties.find((d) => d.id === difficulty)?.description}
+                  </p>
+                </fieldset>
+                <fieldset class="field">
+                  <legend>Konkurrenz</legend>
+                  <div class="choices">
+                    {#each Array.from({ length: data.bots.max - data.bots.min + 1 }, (_, i) => data!.bots.min + i) as n (n)}
+                      <label class="choice">
+                        <input type="radio" name="bots-{s.slot}" value={n} bind:group={botCount} />
+                        {n}
+                        {n === 1 ? 'Bot' : 'Bots'}
+                      </label>
+                    {/each}
+                  </div>
+                  <p class="hint">
+                    Computer-Firmen, die nach denselben Regeln spielen. Mehr Bots, mehr Konkurrenz.
                   </p>
                 </fieldset>
                 {#if s.world}
