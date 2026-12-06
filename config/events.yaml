@@ -5,13 +5,17 @@
 #   company.utilization, time.day, time.hour, research.<ID> (1 = done),
 #   site.load_ratio (full load / connection), site.temperature, site.servers_running, site.own (1 = own site),
 #   site.upgrade.<id> (1 = built), server.running, server.age_days, company.technicians,
-#   build.remaining, build.total (scope build)
+#   build.remaining, build.total (scope build), company.phase, company.bots,
+#   staff.<role> (researcher, technician, sales, support, security)
 # Scopes: company, site, server, build (a build order the technicians are assembling right now;
 #   it pauses while the event waits for an answer).
 # Effects: money, reputation, modifier, downtime, server_down, site_power, chance, retrigger,
 #   build_delay (order pauses), replace_part (defective part leaves the order, a replacement
-#   arrives after `hours` at price_mul x market price; 0 = free under warranty).
-# Texts: {site}, {server}, {order} (blueprint name) and {part} (one part of the order).
+#   arrives after `hours` at price_mul x market price; 0 = free under warranty),
+#   part_cost (pay price_mul x market price of a part of the server), contract (start a
+#   contract from contracts.yaml right away), staff (add/remove people of a role),
+#   rival_campaign (a bot cuts its prices for `hours`; the event picks the bot: {rival}).
+# Texts: {site}, {server}, {order} (blueprint name), {part} (one part of the order), {rival}.
 # [Annahme] Probabilities and costs are starting values for balancing.
 
 # No events in the first days of a new game.
@@ -214,3 +218,250 @@ events:
         cost: 400
         effects:
           - { type: build_delay, hours: 4 }
+
+  # Phase 2 (M4, CONCEPT 7.2 #5, #8-#11, #15, #18; #16 = model releases in models.yaml).
+  - id: gpu_defect
+    title: Grafikkarte defekt
+    text: >-
+      In {server} ist eine Grafikkarte ausgefallen. Der Server rechnet nicht mehr, bis die Karte
+      ersetzt ist.
+    scope: server
+    trigger:
+      condition: server.running == 1 && server.age_days > 20
+      chance_per_day: 0.006
+      cooldown_days: 10
+    prevented_by:
+      - { research: R4, chance_mul: 0.6 }
+    timer_hours: 6
+    default_option: [normal]
+    options:
+      - id: express
+        label: Expresstausch
+        description: Neue Karte zum 1,5-fachen Marktpreis. Vier Stunden Ausfall.
+        effects:
+          - { type: part_cost, part: gpu, price_mul: 1.5 }
+          - { type: server_down, hours: 4 }
+      - id: warranty
+        label: Garantie nutzen
+        description: Kostenlos, aber der Hersteller braucht eine Woche. Nur bei Servern unter einem Jahr.
+        requires: server.age_days < 365
+        requires_text: Die Garantie gilt nur im ersten Jahr.
+        effects:
+          - { type: server_down, hours: 168 }
+      - id: normal
+        label: Normal nachbestellen
+        description: Karte zum Marktpreis, drei Tage Ausfall. Techniker bauen schneller ein.
+        effects:
+          - { type: part_cost, part: gpu, price_mul: 1 }
+          - { type: server_down, hours: 72 }
+
+  - id: ddos
+    title: DDoS-Angriff!
+    text: >-
+      Jemand überflutet eure API mit sinnlosen Anfragen. Echte Kunden kommen kaum noch durch.
+    scope: company
+    trigger:
+      condition: company.phase >= 2 && company.reputation >= 50 && company.servers_running > 0
+      chance_per_day: 0.012
+      cooldown_days: 20
+    prevented_by:
+      - { research: R8, chance_mul: 0.2 }
+    timer_hours: 4
+    default_option: [security, sit_out]
+    options:
+      - id: security
+        label: Das Security-Team wehrt ab
+        description: Filter greifen, Kunden merken kaum etwas.
+        requires: staff.security >= 1
+        requires_text: Mit Security-Personal wäre der Angriff schnell abgewehrt.
+        effects: []
+      - id: scrubbing
+        label: Scrubbing-Dienst buchen
+        description: Ein Dienstleister filtert den Angriff weg.
+        cost: 1200
+        effects: []
+      - id: rate_limit
+        label: Rate-Limits einschalten
+        description: Kostenlos. Zwei Tage lang 25 % weniger Durchsatz.
+        effects:
+          - { type: modifier, target: ce, op: mul, value: 0.75, duration_hours: 48 }
+      - id: sit_out
+        label: Aussitzen
+        description: Kostenlos. Sechs Stunden geht fast nichts, und der Ruf leidet.
+        effects:
+          - { type: downtime, hours: 6 }
+          - { type: reputation, amount: -4 }
+
+  - id: data_leak
+    title: Datenleck
+    text: >-
+      Ein Sicherheitsforscher meldet: Über eine Lücke waren Chatverläufe eurer Kunden einsehbar.
+      Noch weiß es niemand außer euch.
+    scope: company
+    trigger:
+      condition: company.phase >= 2 && staff.security == 0 && company.servers_running > 2
+      chance_per_day: 0.005
+      cooldown_days: 60
+    timer_hours: 8
+    default_option: [cover_up]
+    options:
+      - id: open
+        label: Offen informieren
+        description: Ehrlich währt am längsten. Ruf −5 und ein kleines Bußgeld.
+        cost: 2000
+        effects:
+          - { type: reputation, amount: -5 }
+      - id: forensics
+        label: Externe Forensik beauftragen
+        description: Profis klären alles auf und schließen die Lücke. Teuer, Ruf −2.
+        cost: 6000
+        effects:
+          - { type: reputation, amount: -2 }
+      - id: cover_up
+        label: Vertuschen
+        description: Mit etwas Glück merkt es keiner. Sonst wird es richtig teuer.
+        effects:
+          - type: chance
+            p: 0.5
+            then:
+              - { type: reputation, amount: -25 }
+              - { type: money, amount: -20000 }
+
+  - id: viral_hype
+    title: Ihr geht viral!
+    text: >-
+      Ein Video über eure KI hat Millionen Aufrufe. Gleich stürmen viele neue Kunden auf eure Server.
+    scope: company
+    trigger:
+      condition: company.phase >= 2 && company.servers_running > 0
+      chance_per_day: 0.01
+      cooldown_days: 40
+    timer_hours: 8
+    default_option: [rush]
+    options:
+      - id: burst
+        label: Kurzfristig Cloud-Rechenzeit mieten
+        description: Drei Tage 50 % mehr Leistung. Teuer, aber alle neuen Kunden werden bedient.
+        cost: 3500
+        effects:
+          - { type: modifier, target: ce, op: mul, value: 1.5, duration_hours: 72 }
+          - { type: modifier, target: attractiveness, op: mul, value: 1.6, duration_hours: 72 }
+          - { type: modifier, target: share_shift, op: mul, value: 3, duration_hours: 72 }
+      - id: raise
+        label: Preise erhöhen
+        description: Drei Tage 25 % teurer. Weniger Ansturm, mehr Umsatz pro Anfrage.
+        effects:
+          - { type: modifier, target: effective_price, op: mul, value: 1.25, duration_hours: 72 }
+          - { type: modifier, target: attractiveness, op: mul, value: 1.5, duration_hours: 72 }
+      - id: waitlist
+        label: Warteliste
+        description: Neue Kunden kommen langsam dazu, das wirkt seriös. Ruf +3.
+        effects:
+          - { type: reputation, amount: 3 }
+          - { type: modifier, target: attractiveness, op: mul, value: 1.2, duration_hours: 72 }
+      - id: rush
+        label: Den Ansturm laufen lassen
+        description: Kostenlos. Sehr viele neue Kunden; reicht die Kapazität nicht, leidet die Zuverlässigkeit.
+        effects:
+          - { type: modifier, target: attractiveness, op: mul, value: 2, duration_hours: 72 }
+          - { type: modifier, target: share_shift, op: mul, value: 3, duration_hours: 72 }
+
+  - id: rush_order
+    title: Großkunde mit Eilauftrag
+    text: >-
+      Ein Großkunde braucht sofort viel Chat-Kapazität für eine Messe, zwei Wochen lang. Er zahlt
+      gut, aber bei Ausfällen wird es teuer.
+    scope: company
+    trigger:
+      condition: company.phase >= 2 && staff.sales >= 1 && company.servers_running > 0
+      chance_per_day: 0.015
+      cooldown_days: 20
+    timer_hours: 12
+    default_option: [decline]
+    options:
+      - id: accept
+        label: Annehmen
+        description: Voller Auftrag, doppelter Preis. Braucht freie Chat-Kapazität.
+        effects:
+          - { type: contract, template: chat_sla, volume_mul: 1.5, days: 14, price_mul: 2 }
+      - id: partial
+        label: Teilweise annehmen
+        description: Die Hälfte der Menge, sicherer zu schaffen.
+        effects:
+          - { type: contract, template: chat_sla, volume_mul: 0.75, days: 14, price_mul: 2 }
+      - id: decline
+        label: Ablehnen
+        description: Kein Risiko, kein Geld.
+        effects: []
+
+  - id: researcher_leaves
+    title: Top-Forscherin will kündigen
+    text: >-
+      Eure beste Forscherin hat ein Angebot von der Konkurrenz. Sie bleibt nur, wenn ihr etwas
+      bietet.
+    scope: company
+    trigger:
+      condition: staff.researcher >= 3
+      chance_per_day: 0.006
+      cooldown_days: 45
+    timer_hours: 12
+    default_option: [let_go]
+    options:
+      - id: raise
+        label: Gehaltserhöhung (Einmalprämie)
+        description: Sie bleibt.
+        cost: 6000
+        effects: []
+      - id: project
+        label: Ein eigenes Forschungsprojekt anbieten
+        description: Kostet nichts, aber nur die Hälfte bleibt dann wirklich.
+        effects:
+          - type: chance
+            p: 0.5
+            then:
+              - { type: staff, role: researcher, add: -1 }
+      - id: let_go
+        label: Gehen lassen
+        description: Ein Forscher weniger.
+        effects:
+          - { type: staff, role: researcher, add: -1 }
+
+  - id: price_war
+    title: Preiskampf!
+    text: >-
+      {rival} startet eine Rabattaktion: zwei Wochen lang 30 % billiger. Viele Kunden schauen sich
+      das an.
+    scope: company
+    trigger:
+      condition: company.phase >= 2 && company.bots >= 1 && company.servers_running > 0
+      chance_per_day: 0.008
+      cooldown_days: 40
+    timer_hours: 8
+    default_option: [prepared, ignore]
+    options:
+      - id: prepared
+        label: Vorbereitet reagieren
+        description: Dank der Marktanalyse wusstet ihr Bescheid; Stammkunden haben Rabattgutscheine.
+        requires: research.B3 == 1
+        requires_text: Mit „B3 Marktanalyse“ wärt ihr vorgewarnt gewesen.
+        effects:
+          - { type: rival_campaign, price_mul: 0.7, hours: 336 }
+          - { type: modifier, target: share_shift, op: mul, value: 0.5, duration_hours: 336 }
+      - id: match
+        label: Mitziehen
+        description: Zwei Wochen 25 % billiger. Hält die Kunden, kostet Umsatz.
+        effects:
+          - { type: rival_campaign, price_mul: 0.7, hours: 336 }
+          - { type: modifier, target: effective_price, op: mul, value: 0.75, duration_hours: 336 }
+      - id: quality
+        label: Qualität betonen (Werbung)
+        description: Eine Kampagne über Zuverlässigkeit und gute Antworten.
+        cost: 2500
+        effects:
+          - { type: rival_campaign, price_mul: 0.7, hours: 336 }
+          - { type: modifier, target: attractiveness, op: mul, value: 1.15, duration_hours: 336 }
+      - id: ignore
+        label: Ignorieren
+        description: Kostet nichts; einige Kunden wechseln.
+        effects:
+          - { type: rival_campaign, price_mul: 0.7, hours: 336 }

@@ -255,6 +255,16 @@ export type Effect =
   | { type: 'retrigger'; after_hours: number }
   | { type: 'build_delay'; hours: number }
   | { type: 'own_model'; model: string }
+  | { type: 'part_cost'; part: 'gpu' | 'psu' | 'cpu'; price_mul: number }
+  | {
+      type: 'contract';
+      template: string;
+      volume_mul: number;
+      days: number;
+      price_mul: number;
+    }
+  | { type: 'staff'; role: StaffRole; add: number }
+  | { type: 'rival_campaign'; price_mul: number; hours: number }
   | { type: 'replace_part'; hours: number; price_mul: number };
 
 export const Effect: z.ZodType<Effect> = z.lazy(() =>
@@ -284,6 +294,26 @@ export const Effect: z.ZodType<Effect> = z.lazy(() =>
     z.object({ type: z.literal('retrigger'), after_hours: pos }).strict(),
     z.object({ type: z.literal('build_delay'), hours: pos }).strict(),
     z.object({ type: z.literal('own_model'), model: id }).strict(),
+    z
+      .object({
+        type: z.literal('part_cost'),
+        part: z.enum(['gpu', 'psu', 'cpu']),
+        price_mul: nonneg,
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('contract'),
+        template: id,
+        volume_mul: pos,
+        days: pos,
+        price_mul: pos,
+      })
+      .strict(),
+    z
+      .object({ type: z.literal('staff'), role: z.enum(STAFF_ROLES), add: z.number().int() })
+      .strict(),
+    z.object({ type: z.literal('rival_campaign'), price_mul: pos, hours: pos }).strict(),
     z.object({ type: z.literal('replace_part'), hours: pos, price_mul: nonneg }).strict(),
   ]),
 );
@@ -612,6 +642,8 @@ export function crossCheck(c: GameConfig): string[] {
     for (const e of effects) {
       if (e.type === 'own_model' && !ownIds.has(e.model))
         problems.push(`${where}: unbekanntes eigenes Modell „${e.model}“`);
+      if (e.type === 'contract' && !c.contracts.templates.some((t) => t.id === e.template))
+        problems.push(`${where}: unbekannte Vertragsvorlage „${e.template}“`);
       if (e.type === 'chance') {
         ownRefs(e.then, where);
         if (e.else) ownRefs(e.else, where);
@@ -619,6 +651,8 @@ export function crossCheck(c: GameConfig): string[] {
     }
   };
   for (const n of c.research.nodes) ownRefs(n.effects, `research.yaml: ${n.id}`);
+  for (const ev of c.events.events)
+    for (const o of ev.options) ownRefs(o.effects, `events.yaml: ${ev.id}.${o.id}`);
   dupes(
     'contracts.yaml',
     c.contracts.templates.map((t) => t.id),

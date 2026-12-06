@@ -2,6 +2,7 @@ import type { Effect } from '../config/schemas.ts';
 import type { Catalog } from './catalog.ts';
 import { rngNext } from './rng.ts';
 import { repairShare } from './staff.ts';
+import { startContract } from './contracts.ts';
 import { newId } from './create.ts';
 import type { Company, WorldState } from './types.ts';
 
@@ -21,6 +22,8 @@ export interface EffectContext {
   /** Build order and part (events with scope "build"). */
   orderId?: string | null;
   itemId?: string | null;
+  /** Bot competitor the event is about (event #18). */
+  rivalId?: string | null;
 }
 
 /** Applies effects in order (CONCEPT 7.3: a fixed list of effect types). Deterministic. */
@@ -109,6 +112,56 @@ export function applyEffects(effects: Effect[], ctx: EffectContext): void {
           tick: state.tick,
           code: 'own_model_ready',
           params: { name, quality },
+        });
+        break;
+      }
+      case 'part_cost': {
+        // Replacement part at the current market price (event #5: GPU defect).
+        const server = c.sites
+          .flatMap((s) => s.racks.flatMap((r) => r.servers))
+          .find((s) => s.id === ctx.serverId);
+        const part = server?.parts.find((p) => ctx.cat.component(p.componentId).type === e.part);
+        if (!part) break;
+        const price = state.market.hardware[part.componentId]?.price ?? 0;
+        const cost = Math.round(price * e.price_mul * ctx.severity);
+        c.money -= cost;
+        c.today.purchases += cost;
+        break;
+      }
+      case 'contract':
+        startContract(state, c, ctx.cat, e.template, e.volume_mul, e.days, e.price_mul);
+        break;
+      case 'staff': {
+        const now = c.staff[e.role] ?? 0;
+        c.staff[e.role] = Math.max(0, now + e.add);
+        if (c.staff[e.role] !== now)
+          c.log.push({
+            tick: state.tick,
+            code: e.add < 0 ? 'staff_fired' : 'staff_hired',
+            params: { role: e.role, count: Math.abs(c.staff[e.role]! - now) },
+          });
+        break;
+      }
+      case 'rival_campaign': {
+        // A bot cuts its prices for a while (event #18).
+        const rival = ctx.rivalId ? state.companies[ctx.rivalId] : undefined;
+        if (!rival) break;
+        const until = state.tick + Math.round(e.hours);
+        rival.modifiers.push({
+          source: ctx.source,
+          target: 'effective_price',
+          op: 'mul',
+          value: e.price_mul,
+          until,
+          siteId: null,
+        });
+        rival.modifiers.push({
+          source: ctx.source,
+          target: 'share_shift',
+          op: 'mul',
+          value: 2,
+          until,
+          siteId: null,
         });
         break;
       }

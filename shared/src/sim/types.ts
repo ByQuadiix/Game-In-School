@@ -215,8 +215,10 @@ export interface ActiveEvent {
   /** Build order and its (defective) part, for events with scope "build". */
   orderId?: string | null;
   itemId?: string | null;
+  /** Bot competitor the event is about (event #18). */
+  rivalId?: string | null;
   /** Names for the text placeholders. */
-  params: { site?: string; server?: string; order?: string; part?: string };
+  params: { site?: string; server?: string; order?: string; part?: string; rival?: string };
 }
 
 export interface ResearchJob {

@@ -48,7 +48,14 @@ export function eventVars(
         return state.tick % HOURS_PER_DAY;
       case 'company.technicians':
         return c.staff.technician ?? 0;
+      case 'company.phase':
+        return c.phase;
+      case 'company.bots':
+        return Object.values(state.companies).filter(
+          (o) => o.controller.kind === 'bot' && o.status === 'active',
+        ).length;
     }
+    if (name.startsWith('staff.')) return c.staff[name.slice(6)] ?? 0;
     if (order) {
       if (name === 'build.remaining') return order.remaining;
       if (name === 'build.total') return order.total;
@@ -109,6 +116,13 @@ function startEvent(
   order: BuildOrder | null = null,
 ): void {
   if (def.scope === 'build' && !order?.items.length) return;
+  // Events about a bot competitor (#18) pick one now, so the text can name it.
+  const aboutRival = def.options.some((o) => o.effects.some((e) => e.type === 'rival_campaign'));
+  const bots = Object.values(state.companies).filter(
+    (o) => o.controller.kind === 'bot' && o.status === 'active' && o.id !== c.id,
+  );
+  if (aboutRival && !bots.length) return;
+  const rival = aboutRival ? bots[Math.floor(rngNext(state.rng) * bots.length)]! : null;
   // Build events concern one part of the order (e.g. the defective one).
   const part = order ? order.items[Math.floor(rngNext(state.rng) * order.items.length)]! : null;
   const level = cat.config.difficulty.levels[state.settings.difficulty];
@@ -119,6 +133,7 @@ function startEvent(
     siteId: site?.id ?? null,
     serverId: server?.id ?? null,
     ...(order && { orderId: order.id, itemId: part?.id ?? null }),
+    ...(rival && { rivalId: rival.id }),
     startedAt: state.tick,
     deadline: state.tick + hours,
     params: {
@@ -126,6 +141,7 @@ function startEvent(
       ...(server && { server: server.name }),
       ...(order && { order: order.name }),
       ...(part && { part: cat.component(part.componentId).name }),
+      ...(rival && { rival: rival.name }),
     },
   };
   c.events.lastStartedAt = state.tick;
@@ -182,6 +198,7 @@ export function resolveEvent(
     eventId: def.id,
     orderId: active.orderId ?? null,
     itemId: active.itemId ?? null,
+    rivalId: active.rivalId ?? null,
   });
   c.events.active = null;
   c.events.cooldowns[def.id] = state.tick + def.trigger.cooldown_days * HOURS_PER_DAY;

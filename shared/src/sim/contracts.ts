@@ -3,7 +3,16 @@ import { newId } from './create.ts';
 import { rngNext } from './rng.ts';
 import { serviceAvailable } from './services.ts';
 import { staffCount } from './staff.ts';
-import { HOURS_PER_DAY, type Company, type Contract, type WorldState } from './types.ts';
+import {
+  HOURS_PER_DAY,
+  type Company,
+  type Contract,
+  type ContractOffer,
+  type WorldState,
+} from './types.ts';
+import type { GameConfig } from '../config/schemas.ts';
+
+type Template = GameConfig['contracts']['templates'][number];
 
 // Contracts with large customers (M4, contracts.yaml): service contracts with an SLA and
 // training jobs for business customers.
@@ -26,6 +35,14 @@ export function contractsDaily(state: WorldState, c: Company, cat: Catalog): voi
   );
   if (!templates.length) return;
   const t = templates[Math.floor(rngNext(state.rng) * templates.length)]!;
+  const offer = makeOffer(state, cat, t);
+  c.contracts.offers.push(offer);
+  c.log.push({ tick: state.tick, code: 'contract_offer', params: { customer: offer.customer } });
+}
+
+/** Draws an offer from a template (customer, size, duration, money). */
+export function makeOffer(state: WorldState, cat: Catalog, t: Template): ContractOffer {
+  const cfg = cat.config.contracts;
   const customer = cfg.customers[Math.floor(rngNext(state.rng) * cfg.customers.length)]!;
   const days = Math.round(between(state, t.days));
   const base = {
@@ -40,7 +57,7 @@ export function contractsDaily(state: WorldState, c: Company, cat: Catalog): voi
     const seg = cat.segments.find((s) => s.id === t.reference_segment)!;
     const volume = round2(between(state, t.volume));
     const feePerHour = round2(volume * (seg.reference.price[t.service] ?? 1) * t.price_mul);
-    c.contracts.offers.push({
+    return {
       ...base,
       kind: 'service',
       service: t.service,
@@ -49,19 +66,55 @@ export function contractsDaily(state: WorldState, c: Company, cat: Catalog): voi
       sla: t.sla,
       minQuality: t.min_quality,
       penalty: Math.round(feePerHour * HOURS_PER_DAY * t.penalty_fee_days),
-    });
+    };
   } else {
     const ceHours = Math.round(between(state, t.ce_hours) / 100) * 100;
     const pay = Math.round(ceHours * t.pay_per_ce_hour);
-    c.contracts.offers.push({
+    return {
       ...base,
       kind: 'training',
       ceHours,
       pay,
       penalty: Math.round(pay * t.penalty_share),
-    });
+    };
   }
-  c.log.push({ tick: state.tick, code: 'contract_offer', params: { customer } });
+}
+
+/** Starts a contract right away (event #11: rush order), scaled by the event. */
+export function startContract(
+  state: WorldState,
+  c: Company,
+  cat: Catalog,
+  templateId: string,
+  volumeMul: number,
+  days: number,
+  priceMul: number,
+): Contract | null {
+  const t = cat.config.contracts.templates.find((x) => x.id === templateId);
+  if (!t) return null;
+  const o = makeOffer(state, cat, t);
+  if (o.kind === 'service') {
+    o.volume = round2((o.volume ?? 0) * volumeMul);
+    o.feePerHour = round2((o.feePerHour ?? 0) * volumeMul * priceMul);
+    o.penalty = Math.round((o.penalty ?? 0) * volumeMul * priceMul);
+  } else {
+    o.ceHours = Math.round((o.ceHours ?? 0) * volumeMul);
+    o.pay = Math.round((o.pay ?? 0) * volumeMul * priceMul);
+    o.penalty = Math.round((o.penalty ?? 0) * volumeMul * priceMul);
+  }
+  o.days = days;
+  const ct: Contract = {
+    ...o,
+    startedAt: state.tick,
+    endsAt: state.tick + days * HOURS_PER_DAY,
+    dayNeed: 0,
+    dayServed: 0,
+    breaches: 0,
+    ceDone: 0,
+  };
+  c.contracts.active.push(ct);
+  c.log.push({ tick: state.tick, code: 'contract_accepted', params: { customer: ct.customer } });
+  return ct;
 }
 
 /** CE per hour the training jobs want now (a bit ahead of schedule, more when late). */

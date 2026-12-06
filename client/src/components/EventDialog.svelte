@@ -38,7 +38,8 @@
       .replaceAll('{site}', active?.params.site ?? 'Garage')
       .replaceAll('{server}', active?.params.server ?? 'einem Server')
       .replaceAll('{order}', active?.params.order ?? 'Bauauftrag')
-      .replaceAll('{part}', active?.params.part ?? 'ein Teil');
+      .replaceAll('{part}', active?.params.part ?? 'ein Teil')
+      .replaceAll('{rival}', active?.params.rival ?? 'Ein Konkurrent');
   const text = $derived(fill(def?.text ?? ''));
 
   let busy = $state(false);
