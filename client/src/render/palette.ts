@@ -16,4 +16,8 @@ export const PALETTE = {
   ledOk: 0x2e9e62,
   ledWarn: 0xd9902b,
   groundLight: 0x8a8478,
+  ledBad: 0xc8412f,
+  fuseBox: 0x9aa0a8,
+  fuseDoor: 0xb7bcc3,
+  smoke: 0x8a8d94,
 } as const;

@@ -1,4 +1,5 @@
 import type { GameConfig } from '../config/schemas.ts';
+import { siteMaxPowerW } from './actions.ts';
 import { catalog, type Catalog } from './catalog.ts';
 import { emptyDay } from './create.ts';
 import { rngNext } from './rng.ts';
@@ -76,12 +77,23 @@ function deliver(state: WorldState, company: Company): void {
   }
 }
 
+/** Something the player should notice now (CONCEPT 5.13: events slow the game down). */
+export interface TickAlert {
+  companyId: string;
+  code: 'fuse_blown' | 'site_overheated';
+}
+
+export interface TickResult {
+  alerts: TickAlert[];
+}
+
 /**
  * Advances the world by one game hour. Mutates `state` in place and is fully
  * deterministic: no clock, no Math.random(), only state.rng (CLAUDE.md 7).
  * Order follows CONCEPT 4.3 (research, events and bots follow in M3).
  */
-export function tick(state: WorldState, config: GameConfig): void {
+export function tick(state: WorldState, config: GameConfig): TickResult {
+  const alerts: TickAlert[] = [];
   const cat = catalog(config);
   const eco = config.economy;
   const hour = state.tick % HOURS_PER_DAY;
@@ -163,6 +175,29 @@ export function tick(state: WorldState, config: GameConfig): void {
       }
       const itKw = itW / 1000;
       site.loadKw = itKw * def.pue;
+
+      // The servers ran for this hour; if their full-load draw exceeds the grid
+      // connection, the fuse blows now and everything in the room goes dark.
+      const maxKw = siteMaxPowerW(site, cat) / 1000;
+      if (maxKw > def.power_capacity_kw) {
+        for (const rack of site.racks) {
+          for (const s of rack.servers) {
+            s.on = false;
+            s.status = 'off';
+          }
+        }
+        site.fuseBlown = true;
+        addLog(c, {
+          tick: state.tick,
+          code: 'fuse_blown',
+          params: {
+            loadKw: +maxKw.toFixed(2),
+            capacityKw: def.power_capacity_kw,
+            cost: def.fuse_replacement_cost,
+          },
+        });
+        alerts.push({ companyId: c.id, code: 'fuse_blown' });
+      }
       powerCost += site.loadKw * cat.region(site.regionId).power_price_per_kwh;
       rent += def.rent_per_month / (eco.days_per_month * HOURS_PER_DAY);
 
@@ -184,12 +219,14 @@ export function tick(state: WorldState, config: GameConfig): void {
             }
           }
         }
-        if (any)
+        if (any) {
           addLog(c, {
             tick: state.tick,
             code: 'site_overheated',
             params: { temperature: Math.round(site.temperatureC) },
           });
+          alerts.push({ companyId: c.id, code: 'site_overheated' });
+        }
       }
     }
 
@@ -240,4 +277,5 @@ export function tick(state: WorldState, config: GameConfig): void {
   }
 
   state.tick++;
+  return { alerts };
 }

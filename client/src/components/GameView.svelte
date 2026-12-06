@@ -39,6 +39,21 @@
 
   const view = $derived(game.view!);
   const company = $derived(view.company);
+  const site = $derived(company.sites[0]!);
+  const fuseCost = $derived(game.joined!.catalog.site(site.type).fuse_replacement_cost);
+  let replacing = $state(false);
+  async function replaceFuse() {
+    replacing = true;
+    await game.act({ type: 'replaceFuse', siteId: site.id });
+    replacing = false;
+  }
+  let fuseWasBlown = false;
+  $effect(() => {
+    const blown = site.fuseBlown;
+    scene?.setFuseBlown(blown);
+    if (blown && !fuseWasBlown) scene?.focusFuseBox();
+    fuseWasBlown = blown;
+  });
   const SPEEDS: { speed: Speed; label: string; key: string }[] = [
     { speed: 0, label: 'Pause', key: 'Leertaste' },
     { speed: 1, label: '1×', key: '1' },
@@ -54,7 +69,7 @@
   $effect(() => {
     const servers = company.sites.flatMap((s) => s.racks.flatMap((r) => r.servers));
     const color = servers.some((s) => s.status === 'overheated')
-      ? 0xc8412f
+      ? PALETTE.ledBad
       : servers.some((s) => s.status === 'throttled')
         ? PALETTE.ledWarn
         : servers.some((s) => s.on)
@@ -162,6 +177,22 @@
         <div class="panel message">
           <h2>3D-Ansicht nicht verfügbar</h2>
           <p>Dieser Browser bietet kein WebGL2. Spielen geht trotzdem über die Leiste rechts.</p>
+        </div>
+      {/if}
+
+      {#if site.fuseBlown}
+        <div class="panel alert" role="alert">
+          <p>
+            <strong>Die Sicherung ist durchgebrannt!</strong> Der Sicherungskasten qualmt, alle Server
+            sind aus.
+          </p>
+          <p class="muted">
+            Die Server brauchen bei Volllast mehr Strom, als der Anschluss liefert. Schalte danach
+            nicht wieder alle ein.
+          </p>
+          <button class="btn primary" onclick={replaceFuse} disabled={replacing}>
+            Sicherung ersetzen ({eur(fuseCost)})
+          </button>
         </div>
       {/if}
 
@@ -444,6 +475,17 @@ Pixelratio {scene?.renderer.getPixelRatio().toFixed(2)}</pre>
     width: 1px;
     height: 24px;
     background: var(--panel-edge);
+  }
+  .alert {
+    position: absolute;
+    top: 60px; /* below the "Pause" label */
+    left: var(--s4);
+    display: grid;
+    gap: var(--s2);
+    justify-items: start;
+    max-width: min(420px, calc(100% - 32px));
+    padding: var(--s4);
+    border-left: 3px solid var(--bad);
   }
   .banner {
     position: absolute;

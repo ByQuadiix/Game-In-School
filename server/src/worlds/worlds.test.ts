@@ -1,6 +1,6 @@
 import type { ServerMessage } from '@ki-firma/shared';
 import { applyPatch } from '@ki-firma/shared';
-import type { PlayerView } from '@ki-firma/shared/sim';
+import { SCHEMA_VERSION, type PlayerView } from '@ki-firma/shared/sim';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
@@ -315,7 +315,7 @@ describe('admin: worlds, snapshots, config', () => {
       headers: { cookie: ac },
     });
     expect(exp.headers['content-disposition']).toContain('attachment');
-    expect(exp.json()).toMatchObject({ schemaVersion: 1, tick: 0 });
+    expect(exp.json()).toMatchObject({ schemaVersion: SCHEMA_VERSION, tick: 0 });
   });
 
   it('reloads the config and keeps the old one when the new one is invalid', async () => {

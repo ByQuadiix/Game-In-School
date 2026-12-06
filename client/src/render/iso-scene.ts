@@ -1,5 +1,6 @@
 import {
   BoxGeometry,
+  IcosahedronGeometry,
   BufferGeometry,
   Color,
   DirectionalLight,
@@ -67,6 +68,10 @@ export class IsoScene {
   private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   private drag: { x: number; y: number; target: Vector3 } | null = null;
   private statusLed: Mesh | null = null;
+  private fuseLed: Mesh | null = null;
+  private smoke: Group | null = null;
+  private smokeOn = false;
+  private lastAnimFrame = 0;
 
   constructor(
     private readonly container: HTMLElement,
@@ -135,6 +140,35 @@ export class IsoScene {
     this.requestRender();
   }
 
+  /** Moves the camera to the fuse box (CONCEPT 7.1: the camera jumps to the event). */
+  focusFuseBox(): void {
+    const box = this.scene.getObjectByName('fusebox');
+    if (!box) return;
+    // Make sure the wall with the box is visible from the camera.
+    if (![0, 3].includes(this.rotationIndex)) {
+      this.rotationIndex = 0;
+      this.azimuth = Math.PI / 4;
+      this.anim = null;
+      this.updateWalls();
+    }
+    const p = new Vector3();
+    box.getWorldPosition(p);
+    this.target.set(p.x, 1.2, p.z + 1.5);
+    this.zoomIndex = Math.max(this.zoomIndex, 2);
+    this.updateProjection();
+    this.opts.onViewChange?.();
+    this.requestRender();
+  }
+
+  /** Blown fuse: the fuse box on the wall smokes and its LED blinks red. */
+  setFuseBlown(blown: boolean): void {
+    if (blown === this.smokeOn) return;
+    this.smokeOn = blown;
+    if (this.smoke) this.smoke.visible = blown;
+    this.updateFuse(performance.now());
+    this.requestRender();
+  }
+
   requestRender(): void {
     if (this.frameRequested) return;
     this.frameRequested = true;
@@ -158,6 +192,17 @@ export class IsoScene {
 
   private frame(now: number): void {
     this.frameRequested = false;
+    // Smoke is the only continuous animation; cap it at 30 FPS (CONCEPT 2.3 rule 7).
+    const smoking = this.smokeOn && !this.reducedMotion.matches;
+    if (smoking) {
+      if (!this.anim && !this.drag && now - this.lastAnimFrame < 33) {
+        this.requestRender();
+        return;
+      }
+      this.lastAnimFrame = now;
+      this.updateFuse(now);
+      this.requestRender();
+    }
     if (this.anim) {
       const t = Math.min(1, (now - this.anim.start) / ROTATE_MS);
       const eased = 1 - (1 - t) ** 3;
@@ -279,6 +324,8 @@ export class IsoScene {
       this.walls.push(wall);
       this.scene.add(wall);
     }
+    // Fuse box on the inside of the north wall; it hides together with the wall.
+    this.walls[0]!.add(this.buildFuseBox(W - 1.5 - W / 2, 1.5 - H / 2, T / 2));
     this.updateWalls();
 
     // One placeholder rack (0.6 × 1.0 × 2.0 m, CLAUDE.md 5.2) so the scale is readable.
@@ -312,6 +359,80 @@ export class IsoScene {
     this.statusLed = led;
     rack.position.set(x + 0.3, 0, z + 0.5);
     return rack;
+  }
+
+  private buildFuseBox(x: number, y: number, z: number): Group {
+    const box = new Group();
+    box.name = 'fusebox';
+    const body = new Mesh(
+      new BoxGeometry(0.4, 0.5, 0.12),
+      new MeshLambertMaterial({ color: PALETTE.fuseBox }),
+    );
+    body.position.z = 0.06;
+    box.add(body);
+    const door = new Mesh(
+      new BoxGeometry(0.32, 0.36, 0.01),
+      new MeshLambertMaterial({ color: PALETTE.fuseDoor }),
+    );
+    door.position.set(0, -0.03, 0.125);
+    box.add(door);
+    const led = new Mesh(
+      new BoxGeometry(0.04, 0.04, 0.01),
+      new MeshBasicMaterial({ color: PALETTE.ledOk }),
+    );
+    led.name = 'led_fuse';
+    led.position.set(0.13, 0.2, 0.125);
+    box.add(led);
+    this.fuseLed = led;
+
+    // Smoke: a few low-poly puffs rising from the top of the box.
+    const smoke = new Group();
+    smoke.name = 'smoke';
+    const puffGeo = new IcosahedronGeometry(0.14, 0);
+    for (let i = 0; i < 9; i++) {
+      const puff = new Mesh(
+        puffGeo,
+        new MeshLambertMaterial({
+          color: PALETTE.smoke,
+          transparent: true,
+          opacity: 0.6,
+          depthWrite: false,
+        }),
+      );
+      puff.userData.phase = i / 9;
+      smoke.add(puff);
+    }
+    smoke.position.set(0, 0.28, 0.12);
+    smoke.visible = false;
+    box.add(smoke);
+    this.smoke = smoke;
+
+    box.position.set(x, y, z);
+    return box;
+  }
+
+  /** Smoke rising and the fuse LED blinking (static when reduced motion is on). */
+  private updateFuse(now: number): void {
+    const still = this.reducedMotion.matches;
+    if (this.fuseLed) {
+      const blinkOn = still || Math.floor(now / 400) % 2 === 0;
+      const color = this.smokeOn ? (blinkOn ? PALETTE.ledBad : PALETTE.rackSlot) : PALETTE.ledOk;
+      (this.fuseLed.material as MeshBasicMaterial).color.setHex(color);
+    }
+    if (!this.smoke || !this.smokeOn) return;
+    const CYCLE_MS = 2400;
+    for (const puff of this.smoke.children as Mesh[]) {
+      const t = still
+        ? (puff.userData.phase as number)
+        : (now / CYCLE_MS + (puff.userData.phase as number)) % 1;
+      puff.position.set(
+        Math.sin(t * 9 + (puff.userData.phase as number) * 20) * 0.12 * t,
+        t * 1.2,
+        t * 0.35,
+      );
+      puff.scale.setScalar(0.6 + t * 2.2);
+      (puff.material as MeshLambertMaterial).opacity = 0.75 * (1 - t) ** 0.7;
+    }
   }
 
   private bindInput(): void {

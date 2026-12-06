@@ -169,6 +169,7 @@ export const SitesConfig = z
             power_capacity_kw: pos,
             cooling_capacity_kw: pos,
             pue: z.number().min(1),
+            fuse_replacement_cost: nonneg,
             racks: z
               .array(
                 z

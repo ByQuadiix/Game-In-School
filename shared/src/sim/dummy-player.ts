@@ -40,6 +40,7 @@ export function dummyPlayerStep(
   const rack = site.racks[0]!;
 
   if (c.service.price !== opts.price) act({ type: 'setPrice', price: opts.price });
+  if (site.fuseBlown) act({ type: 'replaceFuse', siteId: site.id });
 
   // Assemble servers from chassis in stock.
   for (const item of [...c.inventory]) {

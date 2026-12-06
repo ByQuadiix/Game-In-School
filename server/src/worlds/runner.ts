@@ -92,7 +92,16 @@ export class WorldRunner {
 
   private step(): void {
     try {
-      tick(this.state, this.init.config);
+      const { alerts } = tick(this.state, this.init.config);
+      // Events slow the game down so the player can react (CONCEPT 5.13):
+      // 2x/4x -> 1x; on difficulties with pause_on_event (Leicht) -> pause.
+      if (alerts.length) {
+        const level = this.init.config.difficulty.levels[this.state.settings.difficulty];
+        if (level?.pause_on_event) this.setSpeed(0);
+        else if (this.speed > 1) this.setSpeed(1);
+        this.flushNow();
+        return;
+      }
     } catch (err) {
       this.setSpeed(0);
       this.send({ type: 'error', message: (err as Error).stack ?? String(err) });

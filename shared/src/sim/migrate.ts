@@ -9,11 +9,16 @@ export function migrateState(raw: unknown): WorldState {
   if (!s || typeof s !== 'object' || typeof s.schemaVersion !== 'number') {
     throw new Error('Not a world state');
   }
-  const v = s.schemaVersion;
+  let v = s.schemaVersion;
   if (v > SCHEMA_VERSION) {
     throw new Error(`World state schema ${v} is newer than this server (${SCHEMA_VERSION})`);
   }
-  // v1 is current; no steps yet.
-  s.schemaVersion = SCHEMA_VERSION;
+  if (v === 1) {
+    // v2: sites got a fuse.
+    for (const c of Object.values(s.companies))
+      for (const site of c.sites) site.fuseBlown ??= false;
+    v = 2;
+  }
+  s.schemaVersion = v;
   return s;
 }

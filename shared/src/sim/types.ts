@@ -1,7 +1,7 @@
 import type { RngState } from './rng.ts';
 
 /** Bump when the stored WorldState shape changes; add a migration in migrate.ts. */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export type Speed = 0 | 1 | 2 | 4;
 export const SPEEDS: readonly Speed[] = [0, 1, 2, 4];
@@ -74,6 +74,8 @@ export interface Site {
   temperatureC: number;
   /** Last hour: electrical load at the wall incl. PUE, kW. */
   loadKw: number;
+  /** The fuse blew (load above the grid connection); servers stay off until it is replaced. */
+  fuseBlown: boolean;
   racks: Rack[];
 }
 

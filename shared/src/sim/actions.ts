@@ -25,6 +25,7 @@ export const Action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('setServerPower'), serverId: id, on: z.boolean() }).strict(),
   z.object({ type: z.literal('assignModel'), serverId: id, modelId: id.nullable() }).strict(),
   z.object({ type: z.literal('setPrice'), price: z.number().min(0.01).max(100) }).strict(),
+  z.object({ type: z.literal('replaceFuse'), siteId: id }).strict(),
 ]);
 export type Action = z.infer<typeof Action>;
 
@@ -47,7 +48,9 @@ export type ActionError =
   | 'slot_full'
   | 'cannot_install'
   | 'server_incomplete'
-  | 'site_power_exceeded'
+  | 'fuse_blown'
+  | 'fuse_ok'
+  | 'unknown_site'
   | 'site_too_hot'
   | 'unknown_model'
   | 'model_too_big';
@@ -227,14 +230,10 @@ export function applyAction(
       if (site.temperatureC >= thermal.critical_c) {
         return fail('site_too_hot', { temperature: Math.round(site.temperatureC) });
       }
-      const capacityW = cat.site(site.type).power_capacity_kw * 1000;
-      const needW = siteMaxPowerW(site, cat, server);
-      if (needW > capacityW) {
-        return fail('site_power_exceeded', {
-          needKw: +(needW / 1000).toFixed(2),
-          capacityKw: capacityW / 1000,
-        });
-      }
+      if (site.fuseBlown)
+        return fail('fuse_blown', { cost: cat.site(site.type).fuse_replacement_cost });
+      // No power check here on purpose: an overloaded connection blows the fuse
+      // during the next hour (tick), see blowFuseIfOverloaded().
       // Convenience: run the first model that fits, if none is chosen yet.
       if (!server.modelId) {
         const m = config.models.open_weight.find(
@@ -266,5 +265,18 @@ export function applyAction(
     case 'setPrice':
       company.service.price = Math.round(action.price * 1000) / 1000;
       return OK;
+
+    case 'replaceFuse': {
+      const site = company.sites.find((s) => s.id === action.siteId);
+      if (!site) return fail('unknown_site');
+      if (!site.fuseBlown) return fail('fuse_ok');
+      const cost = cat.site(site.type).fuse_replacement_cost;
+      if (company.money < cost) return fail('not_enough_money', { cost });
+      company.money -= cost;
+      company.today.purchases += cost;
+      site.fuseBlown = false;
+      company.log.push({ tick: state.tick, code: 'fuse_replaced', params: { cost } });
+      return OK;
+    }
   }
 }

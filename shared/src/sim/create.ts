@@ -86,6 +86,7 @@ export function createWorld(config: GameConfig, opts: NewWorld): WorldState {
           regionId: start.region,
           temperatureC: siteDef.thermal.ambient_c,
           loadKw: 0,
+          fuseBlown: false,
           racks: siteDef.racks.map((r) => ({
             id: newId(state, 'rack'),
             tile: [r.tile[0], r.tile[1]],

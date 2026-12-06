@@ -36,6 +36,7 @@
   let open = $state<string | null>(null);
 
   const t = $derived(siteDef.thermal);
+  const overloaded = $derived(maxKw > siteDef.power_capacity_kw);
   const tempState = $derived(
     site.temperatureC >= t.critical_c ? 'bad' : site.temperatureC >= t.throttle_c ? 'warn' : 'ok',
   );
@@ -59,7 +60,9 @@
       <dt>Strom jetzt</dt>
       <dd>{fmt(site.loadKw, 2)} kW von {fmt(siteDef.power_capacity_kw, 1)} kW</dd>
       <dt>Strom bei Volllast</dt>
-      <dd class:warn={maxKw > siteDef.power_capacity_kw * 0.85}>{fmt(maxKw, 2)} kW</dd>
+      <dd class:warn={maxKw > siteDef.power_capacity_kw * 0.85} class:bad={overloaded}>
+        {fmt(maxKw, 2)} kW
+      </dd>
       <dt>Temperatur</dt>
       <dd class={tempState}>
         {fmt(site.temperatureC, 1)} °C <span class="muted">(drosselt ab {t.throttle_c} °C)</span>
@@ -69,6 +72,21 @@
       <dt>Rack</dt>
       <dd>{usedHe} von {rack.heightUnits} HE belegt</dd>
     </dl>
+    {#if site.fuseBlown}
+      <p class="bad">Sicherung durchgebrannt, alle Server sind aus.</p>
+      <div class="row">
+        <button
+          class="btn small primary"
+          onclick={() => game.act({ type: 'replaceFuse', siteId: site.id })}
+        >
+          Sicherung ersetzen ({fmt(siteDef.fuse_replacement_cost)} €)
+        </button>
+      </div>
+    {:else if overloaded}
+      <p class="bad">
+        Bei Volllast reicht der Anschluss nicht. Die Sicherung wird gleich rausfliegen!
+      </p>
+    {/if}
     <div class="row">
       <button class="btn small primary" onclick={assemble} disabled={!chassisInStock.length}>
         Gehäuse ins Rack einbauen

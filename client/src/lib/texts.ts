@@ -24,8 +24,9 @@ export const ACTION_ERROR: Record<ActionError, (p: Params) => string> = {
   cannot_install: () => 'Dieses Teil kann man nicht einbauen.',
   server_incomplete: (p) =>
     `Server startet nicht: ${SERVER_PROBLEM[(p?.problem as ServerProblem) ?? 'no_gpu']}.`,
-  site_power_exceeded: (p) =>
-    `Der Netzanschluss reicht nicht: ${num(p?.needKw, 2)} kW nötig, ${num(p?.capacityKw, 1)} kW vorhanden.`,
+  fuse_blown: (p) => `Die Sicherung ist durchgebrannt. Ersetze sie zuerst (${num(p?.cost)} €).`,
+  fuse_ok: () => 'Die Sicherung ist in Ordnung.',
+  unknown_site: () => 'Diesen Standort gibt es nicht.',
   site_too_hot: (p) => `Der Raum ist zu heiß (${num(p?.temperature)} °C). Lass ihn erst abkühlen.`,
   unknown_model: () => 'Dieses Modell ist nicht verfügbar.',
   model_too_big: (p) =>
@@ -70,6 +71,10 @@ export function logText(code: string, p: Params, componentName: (id: string) => 
       return `Lieferung angekommen: ${num(p?.count)}× ${componentName(String(p?.componentId))}`;
     case 'server_throttled':
       return `${p?.server} wird gedrosselt, der Raum ist zu warm.`;
+    case 'fuse_blown':
+      return `Die Sicherung ist durchgebrannt: ${num(p?.loadKw, 2)} kW bei Volllast, der Anschluss schafft ${num(p?.capacityKw, 1)} kW. Alle Server sind aus.`;
+    case 'fuse_replaced':
+      return `Neue Sicherung eingesetzt (${num(p?.cost)} €).`;
     case 'site_overheated':
       return `Überhitzung (${num(p?.temperature)} °C)! Alle Server wurden abgeschaltet.`;
     default:

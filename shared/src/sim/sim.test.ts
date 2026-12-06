@@ -5,6 +5,7 @@ import type { GameConfig } from '../config/schemas.ts';
 import { applyAction, type Action } from './actions.ts';
 import { catalog } from './catalog.ts';
 import { createWorld } from './create.ts';
+import { migrateState } from './migrate.ts';
 import { rngNext, seedRng } from './rng.ts';
 import { serverStats } from './server.ts';
 import { tick } from './tick.ts';
@@ -165,12 +166,13 @@ describe('building and running a server', () => {
     });
   });
 
-  it('refuses to start a server that would exceed the site power (incl. PUE)', () => {
+  it('blows the fuse when the full load exceeds the connection (incl. PUE)', () => {
     const { s, cid } = world();
     buildServer(s, cid);
     buildServer(s, cid);
-    // 3rd server: 3 x ~0.78 kW x PUE 1.3 > 3 kW connection.
+    // 3rd server: 3 x ~0.78 kW x PUE 1.3 > 3 kW connection. It may be switched on ...
     const c = s.companies[cid]!;
+    const site = c.sites[0]!;
     const parts = [
       'chassis_2u',
       'gpu_vx8_used',
@@ -185,20 +187,52 @@ describe('building and running a server', () => {
     run(s, 49);
     const fresh = c.inventory.filter((i) => !before.has(i.id));
     const chassis = fresh.find((i) => i.componentId === 'chassis_2u')!;
-    act(s, cid, {
-      type: 'assembleServer',
-      chassisItemId: chassis.id,
-      rackId: c.sites[0]!.racks[0]!.id,
-    });
-    const srv = c.sites[0]!.racks[0]!.servers.at(-1)!;
+    act(s, cid, { type: 'assembleServer', chassisItemId: chassis.id, rackId: site.racks[0]!.id });
+    const srv = site.racks[0]!.servers.at(-1)!;
     for (const i of fresh.filter((x) => x !== chassis))
       act(s, cid, { type: 'installPart', serverId: srv.id, itemId: i.id });
-    expect(act(s, cid, { type: 'setServerPower', serverId: srv.id, on: true })).toMatchObject({
-      code: 'site_power_exceeded',
-      params: { capacityKw: 3 },
+    expect(act(s, cid, { type: 'setServerPower', serverId: srv.id, on: true })).toEqual({
+      ok: true,
     });
-    run(s, 24);
-    expect(c.sites[0]!.loadKw).toBeLessThanOrEqual(3);
+
+    // ... runs for one hour, then the fuse blows and the room goes dark.
+    const result = tick(s, config);
+    expect(result.alerts).toEqual([{ companyId: cid, code: 'fuse_blown' }]);
+    expect(c.lastHour.servedMtok).toBeGreaterThan(0);
+    expect(site.fuseBlown).toBe(true);
+    expect(site.racks[0]!.servers.every((x) => !x.on)).toBe(true);
+    expect(c.log.at(-1)).toMatchObject({ code: 'fuse_blown', params: { capacityKw: 3, cost: 45 } });
+
+    // Nothing starts until the fuse is replaced (45 EUR).
+    const first = site.racks[0]!.servers[0]!;
+    expect(act(s, cid, { type: 'setServerPower', serverId: first.id, on: true })).toMatchObject({
+      code: 'fuse_blown',
+    });
+    const money = c.money;
+    expect(act(s, cid, { type: 'replaceFuse', siteId: site.id })).toEqual({ ok: true });
+    expect(c.money).toBe(money - 45);
+    expect(act(s, cid, { type: 'replaceFuse', siteId: site.id })).toMatchObject({
+      code: 'fuse_ok',
+    });
+
+    // Two servers fit: no new alert.
+    act(s, cid, { type: 'setServerPower', serverId: first.id, on: true });
+    act(s, cid, { type: 'setServerPower', serverId: site.racks[0]!.servers[1]!.id, on: true });
+    expect(tick(s, config).alerts).toEqual([]);
+    expect(site.loadKw).toBeLessThanOrEqual(3);
+  });
+
+  it('migrates v1 states (no fuse yet)', () => {
+    const { s } = world();
+    const old = structuredClone(s) as unknown as {
+      schemaVersion: number;
+      companies: Record<string, { sites: Record<string, unknown>[] }>;
+    };
+    old.schemaVersion = 1;
+    for (const c of Object.values(old.companies)) for (const site of c.sites) delete site.fuseBlown;
+    const migrated = migrateState(old);
+    expect(migrated.schemaVersion).toBe(2);
+    expect(Object.values(migrated.companies)[0]!.sites[0]!.fuseBlown).toBe(false);
   });
 
   it('heats the room above the cooling capacity and shuts servers down', () => {

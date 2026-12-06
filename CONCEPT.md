@@ -442,6 +442,9 @@ services:
 - Kennzahl **PUE** (Gesamtstrom / IT-Strom): Garage ≈ 2,0, gutes RZ ≈ 1,2. Wird durch Forschung
   und Bauteile verbessert und senkt die Stromkosten.
 - Granularität: **pro Raum**, nicht pro Kachel **[Entscheidung: Default]**.
+- **Überlast des Netzanschlusses [Entscheidung 2026-12-06]:** Server lassen sich trotzdem einschalten,
+  laufen kurz, dann brennt die Sicherung durch. Alle Server im Raum sind aus, der Sicherungskasten
+  qualmt, Ersatz kostet eine kleine Summe. Ergänzt das Zufalls-Event #1 (Sicherung bei > 85 % Last).
 
 ### 5.6 KI-Modelle
 

@@ -238,7 +238,7 @@ WebSocket inkl. Ersetzen/Sperren/Heartbeat, Admin-API, Backup, Konfig-Lader). Br
 - Snapshots und „Konfig neu laden“: in M2 erledigt.
 
 ### M2: Simulationskern (FERTIG 2026-12-06, Branch `m2-simulation`)
-User-Auftrag: „mache mit M2 weiter“ (ohne separate Planrunde; Annahmen unten, bitte bestätigen lassen).
+User-Auftrag: „mache mit M2 weiter“. Annahmen am 2026-12-06 vom User bestätigt (siehe unten).
 
 **Umgesetzt:**
 - Konfig: `economy`, `difficulty`, `hardware`, `models`, `customers`, `sites`, `regions` (YAML +
@@ -258,26 +258,32 @@ User-Auftrag: „mache mit M2 weiter“ (ohne separate Planrunde; Annahmen unten
 - Geprüft: 61 Vitest-Tests, Browser-Durchspiel (`tools/e2e/play.mjs`) lokal und im Docker-Container,
   Speichern beim Container-Stopp.
 
-**[Annahmen] (vom User noch nicht bestätigt):**
+**Entscheidungen (vom User bestätigt 2026-12-06):**
 - Welten starten **pausiert**, wenn man sie betritt.
 - In M2 noch **keine Bots**; der Rest des Marktes ist eine feste „Referenz-Konkurrenz“ pro Segment
-  (`customers.yaml` → `reference`).
-- Ein Server, der den Netzanschluss überlasten würde, lässt sich **nicht einschalten** (statt
-  Sicherung fliegt raus; das Event #1 kommt in M3).
+  (`customers.yaml` → `reference`). BilligByte kommt in M3.
+- **Überlast → Sicherung (Wunsch des Users):** Ein Server lässt sich auch dann einschalten, wenn der
+  Anschluss bei Volllast (inkl. PUE) nicht reicht. Er läuft eine Spielstunde, dann **brennt die
+  Sicherung durch**: alle Server im Raum aus, der Sicherungskasten an der Wand **qualmt** (3D, rote
+  LED blinkt, Kamera schwenkt hin), Ersatz kostet `fuse_replacement_cost` (Garage 45 € [Annahme]).
+  Bis dahin startet kein Server. Tempo fällt auf 1× (auf Leicht: Pause). Das zufällige Event #1
+  „Sicherung fliegt raus bei > 85 % Last“ kommt zusätzlich in M3.
 - Ein Preis für die Chatbot-API (gilt für beide Segmente).
-- Spielerseitige UI schon in M2 (schlicht), damit Simulation testbar ist; in M3 wird sie schön und 3D.
+- Schlichte Spieler-UI schon in M2; in M3 wird sie schön und 3D.
 - Alle Balancing-Zahlen sind Startwerte. Nachfrage gegenüber Konzept-Skizze reduziert
   (Hobby 12, Startup 8 Mio. Token/h), damit der Preis ein echtes Optimum hat (~0,90–1,00 €).
 
 **Balancing-Erkenntnisse (Headless):** Ein Server mit 2 gebrauchten GPUs amortisiert sich in
 ~2 Spielmonaten (Ziel 2–3 ✓). Die Garage (3 kW inkl. PUE 1,3) fasst nur **2 Server** und ist nach
 ~1–2 Spielwochen voll; Geld ist danach kein Engpass. Bei 1× sind das nur ~6 min Echtzeit, Konzept
-will 1–2 h für Phase 1. → In M3 mit Elektriker-Event, Forschung und Kosten nachjustieren.
+will 1–2 h für Phase 1. → **Auftrag für M3 (User 2026-12-06):** mit Elektriker-Option (Anschluss
++1 kW), Forschung (USV, Effizienz), Kosten und Nachfrage so justieren, dass Phase 1 bei 1× etwa
+1–2 h dauert. Mit `npm run sim` prüfen und Ergebnis dokumentieren.
 
 ### M3: MVP, Phase 1 spielbar (nächster Meilenstein)
 1 Open-Weight-Modell (Kiwi-8B), 5 Forschungsknoten (M1, E1, E2, R1, R4), 3 Events (Sicherung, Lüfter,
 Influencer), 1 Bot (BilligByte), Schwierigkeit wirkt, 3D-Garage mit Servern im Rack, Neues-Spiel-Dialog,
-Dashboard, Tutorial-Hinweise.
+Dashboard, Tutorial-Hinweise. **Plus Balancing Phase 1 (Pacing 1–2 h, siehe oben).**
 
 **Vor jedem Meilenstein:** kurz den Plan mit dem User abstimmen, wenn etwas vom Konzept abweicht.
 
@@ -391,6 +397,11 @@ Dashboard, Tutorial-Hinweise.
 - Netzanschluss-Prüfung und Stromrechnung rechnen beide mit PUE (Gesamtlast des Raums).
 - Der Runner schickt beim Pausieren sofort die letzte Sicht, sonst zeigt der Client einen Tick zu wenig.
 - Simulation mutiert den Zustand in place (schneller), bleibt aber deterministisch; Tests klonen bei Bedarf.
+- `WorldState.schemaVersion` ist 2 (Sicherung). Jede Formänderung: Version erhöhen und Schritt in
+  `shared/src/sim/migrate.ts` ergänzen (mit Test), sonst laden alte Spielstände nicht.
+- `tick()` liefert `alerts` (z. B. `fuse_blown`); der Runner bremst dann das Tempo. Neue Ereignisse
+  dort eintragen, damit die Tempo-Regel greift.
+- Dauer-Animationen (Rauch) laufen nur solange nötig und mit max. 30 FPS; sonst Render-on-Demand.
 
 ### Ergebnisse der Schul-PC-Diagnose (M0)
 **Mindestsystem festgelegt → [`docs/MINDESTSYSTEM.md`](docs/MINDESTSYSTEM.md)** (verbindlich).
