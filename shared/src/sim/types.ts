@@ -2,7 +2,7 @@ import type { ModifierTarget } from '../config/schemas.ts';
 import type { RngState } from './rng.ts';
 
 /** Bump when the stored WorldState shape changes; add a migration in migrate.ts. */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 export type Speed = 0 | 1 | 2 | 4;
 export const SPEEDS: readonly Speed[] = [0, 1, 2, 4];
@@ -95,6 +95,10 @@ export interface DayStats {
   purchases: number;
   /** Upgrades, fuses, event costs. */
   otherCosts: number;
+  /** Loan interest. */
+  interest?: number;
+  /** Staff salaries (from M4). */
+  salaries?: number;
   servedMtok: number;
   wonMtok: number;
   demandMtok: number;
@@ -176,6 +180,15 @@ export interface Company {
   log: LogEntry[];
   modifiers: Modifier[];
   research: { completed: string[]; active: ResearchJob | null; queue: string[] };
+  /** Game phase (CONCEPT 5.10): 1 garage, 2 growth, ... */
+  phase: number;
+  status: 'active' | 'bankrupt';
+  /** Company value at the end of the last day (CONCEPT 5.8). */
+  firmValue: number;
+  loans: { id: string; principal: number; ratePerYear: number; takenAt: number }[];
+  /** Consecutive days that ended with money below zero. */
+  negativeDays: number;
+  bailoutUsed: boolean;
   /** Reached milestones, e.g. "garage_full" (phase 1 done, CONCEPT 5.10). */
   milestones: string[];
   /** Usage data for training (CONCEPT 5.3). */

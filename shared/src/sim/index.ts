@@ -15,3 +15,4 @@ export * from './effects.ts';
 export * from './events.ts';
 export * from './research.ts';
 export * from './bots.ts';
+export * from './finance.ts';

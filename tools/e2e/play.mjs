@@ -31,7 +31,9 @@ try {
   await p.fill('#repeat', PLAYER_PASS);
   await p.clickText('Passwort ändern');
   await p.waitFor(has('Deine Spielstände'));
-  await p.waitFor(`[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Neues Spiel')`);
+  await p.waitFor(
+    `[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Neues Spiel')`,
+  );
   await sleep(500);
   await p.shot(`${OUT}/m2-1-lobby.png`);
 
@@ -43,7 +45,7 @@ try {
   console.log('Kopfzeile:', (await p.text('.bar')).replace(/\n/g, ' | '));
 
   step('Bauteile kaufen');
-  await p.clickText('Einkauf');
+  await p.tab('Einkauf');
   await sleep(300);
   const buy = async (componentId, qty = 1) => {
     await p.fill(`#q-${componentId}`, String(qty));
@@ -77,7 +79,7 @@ try {
   console.log('Zeit:', await p.text('.time'));
 
   step('Server bauen');
-  await p.clickText('Server');
+  await p.tab('Server');
   await sleep(300);
   await p.clickText('Gehäuse ins Rack einbauen');
   await p.waitFor(`!!document.querySelector('.server select')`);
@@ -103,7 +105,7 @@ try {
   );
   await sleep(12000);
   await p.shot(`${OUT}/m2-3-servers.png`);
-  await p.clickText('Dienst');
+  await p.tab('Dienst');
   await sleep(500);
   console.log(
     'Dienst:',
@@ -113,7 +115,7 @@ try {
       .join(' | '),
   );
   await p.shot(`${OUT}/m2-4-service.png`);
-  await p.clickText('Übersicht');
+  await p.tab('Übersicht');
   await sleep(500);
   await p.shot(`${OUT}/m2-5-overview.png`);
   await p.eval(

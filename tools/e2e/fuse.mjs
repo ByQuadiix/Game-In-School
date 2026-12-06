@@ -28,14 +28,16 @@ try {
   await p.fill('#repeat', PASS);
   await p.clickText('Passwort ändern');
   await p.waitFor(has('Deine Spielstände'));
-  await p.waitFor(`[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Neues Spiel')`);
+  await p.waitFor(
+    `[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Neues Spiel')`,
+  );
   await p.clickText('Neues Spiel');
   await p.fill('#name-1', 'Kurzschluss GmbH');
   await p.clickText('Firma gründen');
   await p.waitFor(has('Gehäuse ins Rack einbauen'), 10000);
 
   console.log('== 3 Server kaufen');
-  await p.clickText('Einkauf');
+  await p.tab('Einkauf');
   await sleep(300);
   for (const [id, n] of [
     ['chassis_2u', 3],
@@ -56,7 +58,7 @@ try {
   await p.eval(speed('Pause'));
 
   console.log('== Zusammenbauen');
-  await p.clickText('Server');
+  await p.tab('Server');
   await sleep(300);
   for (let n = 0; n < 3; n++) {
     await p.clickText('Gehäuse ins Rack einbauen');
@@ -122,7 +124,7 @@ try {
   await p.eval(`document.querySelector('.alert button').click()`);
   await p.waitFor(`!document.querySelector('.alert')`);
   console.log('Geld:', money, '->', before, '->', await p.text('.money'));
-  await p.clickText('Ereignisse');
+  await p.tab('Ereignisse');
   await sleep(300);
   console.log('Ereignisse:', (await p.text('.log')).split('\n').slice(0, 4).join(' | '));
   const errs = p.logs.filter((l) => /EXCEPTION|error|warn/i.test(l) && !/401/.test(l));

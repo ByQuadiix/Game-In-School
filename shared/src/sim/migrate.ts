@@ -50,6 +50,18 @@ export function migrateState(raw: unknown): WorldState {
     for (const c of Object.values(s.companies)) c.milestones ??= [];
     v = 5;
   }
+  if (v === 5) {
+    // v6: phases, company value, loans, bankruptcy.
+    for (const c of Object.values(s.companies)) {
+      c.phase ??= c.milestones.includes('garage_full') ? 2 : 1;
+      c.status ??= 'active';
+      c.firmValue ??= c.money;
+      c.loans ??= [];
+      c.negativeDays ??= 0;
+      c.bailoutUsed ??= false;
+    }
+    v = 6;
+  }
   s.schemaVersion = v;
   return s;
 }

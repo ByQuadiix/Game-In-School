@@ -49,12 +49,14 @@ try {
   await p.fill('#repeat', 'Spieler-Pass-1!');
   await p.clickText('Passwort ändern');
   await p.waitFor(has('Deine Spielstände'));
-  await p.waitFor(`[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Neues Spiel')`);
+  await p.waitFor(
+    `[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Neues Spiel')`,
+  );
   await p.clickText('Neues Spiel');
   await p.fill('#name-1', 'Ereignis AG');
   await p.clickText('Firma gründen');
   await p.waitFor(has('Gehäuse ins Rack einbauen'), 10000);
-  await p.clickText('Einkauf');
+  await p.tab('Einkauf');
   await sleep(300);
   for (const [id, n] of [
     ['chassis_2u', 1],
@@ -73,7 +75,7 @@ try {
   await p.eval(speed('4×'));
   await p.waitFor(`!document.body.innerText.includes('Unterwegs')`, 30000);
   await p.eval(speed('Pause'));
-  await p.clickText('Server');
+  await p.tab('Server');
   await sleep(300);
   await p.clickText('Gehäuse ins Rack einbauen');
   await sleep(300);
@@ -91,7 +93,7 @@ try {
   await p.waitFor(`document.querySelector('.server .badge')?.textContent.includes('läuft')`);
 
   step('Forschung E1 starten, R4 einreihen');
-  await p.clickText('Forschung');
+  await p.tab('Forschung');
   await sleep(300);
   const startBtn = (id) =>
     `[...document.querySelectorAll('.node')].find((n) => n.querySelector('header strong').textContent === '${id}').querySelector('button').click()`;
@@ -108,7 +110,7 @@ try {
   await p.shot(`${OUT}/m3-1-research.png`);
 
   step('Ausbau: zweites Rack');
-  await p.clickText('Server');
+  await p.tab('Server');
   await sleep(300);
   await p.eval(
     `[...document.querySelectorAll('.upgrades li')].find((li) => li.innerText.includes('Zweites Rack')).querySelector('button').click()`,
@@ -182,7 +184,7 @@ try {
   );
   await sleep(500);
   await p.eval(speed('Pause'));
-  await p.clickText('Forschung');
+  await p.tab('Forschung');
   await sleep(300);
   console.log(
     'Status:',
@@ -190,7 +192,7 @@ try {
       `[...document.querySelectorAll('.node')].map((n) => n.querySelector('header strong').textContent + '=' + n.querySelector('.state').textContent).join(', ')`,
     ),
   );
-  await p.clickText('Server');
+  await p.tab('Server');
   await sleep(300);
   console.log(
     'Racks:',
@@ -199,7 +201,7 @@ try {
     ),
   );
   await p.shot(`${OUT}/m3-4-after.png`);
-  await p.clickText('Ereignisse');
+  await p.tab('Ereignisse');
   await sleep(300);
   console.log('Ereignisse:', (await p.text('.log')).split('\n').slice(0, 12).join(' | '));
   const errs = p.logs.filter((l) => /EXCEPTION|error|warn/i.test(l) && !/401/.test(l));

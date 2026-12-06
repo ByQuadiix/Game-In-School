@@ -4,6 +4,7 @@ import { catalog, type Catalog } from './catalog.ts';
 import { botStep, botsDue } from './bots.ts';
 import { emptyDay, newId } from './create.ts';
 import { eventsTick } from './events.ts';
+import { chargeInterest, financeEndOfDay } from './finance.ts';
 import { expireModifiers, modAdd, modMul } from './modifiers.ts';
 import { activeTraining, researchTick } from './research.ts';
 import { siteMaxedOut, siteSpec } from './site.ts';
@@ -113,7 +114,15 @@ function deliver(state: WorldState, company: Company): void {
 /** Something the player should notice now (CONCEPT 5.13: events slow the game down). */
 export interface TickAlert {
   companyId: string;
-  code: 'fuse_blown' | 'site_overheated' | 'event';
+  code:
+    | 'fuse_blown'
+    | 'site_overheated'
+    | 'event'
+    | 'phase'
+    | 'money_negative'
+    | 'bankruptcy_warning'
+    | 'bankrupt'
+    | 'bailout';
 }
 
 export interface TickResult {
@@ -286,8 +295,9 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
       }
     }
 
-    const cost = powerCost + rent;
-    c.money += revenue - cost;
+    const interest = chargeInterest(c);
+    const cost = powerCost + rent + interest;
+    c.money += revenue - powerCost - rent;
 
     // 5. Reliability and reputation.
     if (w > 0) {
@@ -357,6 +367,13 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
       c.today.reputation = c.reputation;
       c.today.capacityMtokPerHour = capacity.get(c.id)!;
       c.today.shares = { ...c.shares };
+      const level = config.difficulty.levels[state.settings.difficulty];
+      const startMoney =
+        (level?.player_start_money ?? 0) *
+        (c.controller.kind === 'bot' ? (level?.bot_start_money_mul ?? 1) : 1);
+      for (const fa of financeEndOfDay(state, c, cat, startMoney)) {
+        if (c.controller.kind === 'human') alerts.push(fa);
+      }
       if (!c.milestones.includes('garage_full') && c.sites.some((st) => siteMaxedOut(st, cat))) {
         c.milestones.push('garage_full');
         addLog(c, { tick: state.tick, code: 'milestone_garage_full' });

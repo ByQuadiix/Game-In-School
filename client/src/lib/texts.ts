@@ -10,7 +10,8 @@ const num = (v: unknown, digits = 0) =>
 export const ACTION_ERROR: Record<ActionError, (p: Params) => string> = {
   unknown_company: () => 'Du bist gerade in keinem Spiel.',
   unknown_component: () => 'Dieses Bauteil gibt es nicht.',
-  not_available: () => 'Dieses Bauteil ist noch nicht verfügbar.',
+  not_available: (p) =>
+    p?.phase ? `Gibt es erst ab Phase ${p.phase}.` : 'Dieses Bauteil ist noch nicht verfügbar.',
   out_of_stock: (p) => `Nicht genug auf Lager beim Händler (noch ${num(p?.stock)}).`,
   not_enough_money: (p) => `Nicht genug Geld: ${num(p?.cost, 2)} € nötig.`,
   unknown_item: () => 'Dieses Teil ist nicht mehr da.',
@@ -39,6 +40,9 @@ export const ACTION_ERROR: Record<ActionError, (p: Params) => string> = {
   unknown_upgrade: () => 'Diesen Ausbau gibt es nicht.',
   upgrade_owned: () => 'Das ist schon gebaut oder in Arbeit.',
   upgrade_locked: () => 'Dafür fehlt noch eine Voraussetzung.',
+  bankrupt: () => 'Deine Firma ist insolvent.',
+  loan_limit: (p) => `So viel leiht dir die Bank nicht. Möglich sind noch ${num(p?.max)} €.`,
+  no_debt: () => 'Du hast keine Schulden.',
   unknown_model: () => 'Dieses Modell ist nicht verfügbar.',
   model_too_big: (p) =>
     `Zu wenig Grafikspeicher: ${num(p?.need)} GB nötig, ${num(p?.have)} GB vorhanden.`,
@@ -94,6 +98,18 @@ export function logText(code: string, p: Params, names: LogNames): string {
       return `Forschung abgeschlossen: ${names.research(String(p?.nodeId))}`;
     case 'milestone_garage_full':
       return 'Meilenstein: Die Garage ist ausgereizt. Mehr geht hier nicht – bald könnt ihr umziehen (kommt mit dem nächsten Update).';
+    case 'phase_reached':
+      return `Neue Phase erreicht: ${PHASE_NAME[Number(p?.phase)] ?? p?.phase}. Neue Hardware und Möglichkeiten sind freigeschaltet.`;
+    case 'money_negative':
+      return `Dein Konto ist im Minus! Nach ${num(p?.days)} Tagen im Minus ist die Firma insolvent.`;
+    case 'bankruptcy_warning':
+      return `Achtung: Noch ${num(p?.days)} Tage bis zur Insolvenz. Spare Kosten oder nimm einen Kredit auf.`;
+    case 'bankrupt':
+      return 'Die Firma ist insolvent.';
+    case 'bailout':
+      return 'Ein Investor rettet die Firma und übernimmt 30 %. Dein Ruf leidet.';
+    case 'loan_taken':
+      return `Kredit über ${num(p?.amount)} € aufgenommen.`;
     case 'upgrade_done':
       return `Ausbau fertig: ${names.upgrade(String(p?.upgradeId))}`;
     case 'company_founded':
@@ -172,3 +188,10 @@ export const TIPS: string[] = [
   'Kunden merken, wenn deine Server überlastet sind: Anfragen bleiben liegen. Das senkt die Zuverlässigkeit und mit der Zeit deinen Ruf.',
   'Rechenzentren messen ihre Zuverlässigkeit in „Neunen“: 99,9 % Verfügbarkeit heißt höchstens etwa 9 Stunden Ausfall im Jahr.',
 ];
+
+export const PHASE_NAME: Record<number, string> = {
+  1: 'Garage',
+  2: 'Wachstum',
+  3: 'Expansion',
+  4: 'Late Game',
+};

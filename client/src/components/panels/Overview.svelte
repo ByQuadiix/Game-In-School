@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { DayStats } from '@ki-firma/shared/sim';
+  import { debt, loanHeadroom, loanRate, type DayStats } from '@ki-firma/shared/sim';
   import { CHART, type Series } from '../../lib/chart.ts';
   import type { Game } from '../../lib/game.svelte.ts';
   import { eur, fmt } from '../../lib/texts.ts';
@@ -20,7 +20,8 @@
   const result = (d: DayStats) => d.revenue - d.powerCost - d.rent;
   const cost = (v: number) => (v > 0.004 ? `−${eur(v, 2)}` : eur(0, 2));
 
-  const eurShort = (v: number) => (Math.abs(v) >= 1000 ? `${fmt(v / 1000, 1)}k €` : `${fmt(v)} €`);
+  // Thousands only for big numbers, so small ranges keep distinct axis labels.
+  const eurShort = (v: number) => (Math.abs(v) >= 100_000 ? `${fmt(v / 1000)}k €` : `${fmt(v)} €`);
   const pct = (v: number) => `${fmt(v, 1)} %`;
   const mtok = (v: number) => fmt(v, 1);
 
@@ -57,6 +58,18 @@
     })),
   ]);
   const table = $derived([...c.history.slice(-14)].reverse());
+
+  const cat = $derived(game.joined!.catalog);
+  const owed = $derived(debt(c));
+  const headroom = $derived(loanHeadroom(c, cat));
+  const rate = $derived(loanRate(c, cat));
+  let amount = $state(5000);
+  let busy = $state(false);
+  async function loan(kind: 'takeLoan' | 'repayLoan') {
+    busy = true;
+    await game.act({ type: kind, amount: Math.max(1, Math.round(amount)) });
+    busy = false;
+  }
 </script>
 
 <section class="panel-body">
@@ -73,9 +86,40 @@
       <dd>{cost(c.today.purchases)}</dd>
       <dt>Ausbau und Sonstiges</dt>
       <dd>{cost(c.today.otherCosts)}</dd>
+      <dt>Zinsen</dt>
+      <dd>{cost(c.today.interest ?? 0)}</dd>
       <dt>Kontostand</dt>
       <dd><strong>{eur(c.money)}</strong></dd>
     </dl>
+  </div>
+
+  <div class="box">
+    <h3>Firmenwert und Kredit</h3>
+    <dl class="facts">
+      <dt>Firmenwert</dt>
+      <dd><strong>{eur(c.firmValue)}</strong></dd>
+      <dt>Schulden</dt>
+      <dd>{eur(owed)}</dd>
+      <dt>Kreditrahmen frei</dt>
+      <dd>{eur(headroom)}</dd>
+      <dt>Zins für neue Kredite</dt>
+      <dd>{fmt(rate * 100, 1)} % pro Jahr</dd>
+    </dl>
+    <p class="muted small">
+      Firmenwert = Geld − Schulden + Wert der Hardware + 3 × Jahresgewinn. Die Bank leiht bis zur
+      Hälfte davon; je besser dein Ruf, desto günstiger. Zinsen werden stündlich abgebucht.
+    </p>
+    <div class="loan">
+      <label class="visually-hidden" for="loan-amount">Betrag in Euro</label>
+      <input id="loan-amount" type="number" min="100" step="1000" bind:value={amount} />
+      <span>€</span>
+      <button class="btn small" disabled={busy || headroom < 100} onclick={() => loan('takeLoan')}>
+        Kredit aufnehmen
+      </button>
+      <button class="btn small" disabled={busy || owed <= 0} onclick={() => loan('repayLoan')}>
+        Tilgen
+      </button>
+    </div>
   </div>
 
   <div class="range" role="group" aria-label="Zeitraum">
@@ -151,6 +195,24 @@
   }
   .neg {
     color: var(--bad);
+  }
+  .small {
+    font-size: var(--fs-small);
+    margin-top: var(--s2);
+  }
+  .loan {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    flex-wrap: wrap;
+    margin-top: var(--s3);
+  }
+  .loan input {
+    width: 110px;
+    min-height: 32px;
+    padding: 0 var(--s2);
+    border: 1px solid var(--panel-edge);
+    border-radius: var(--radius-control);
   }
   .range {
     display: inline-flex;

@@ -3,6 +3,7 @@ import type { GameConfig } from '../config/schemas.ts';
 import { catalog, type Catalog } from './catalog.ts';
 import { newId } from './create.ts';
 import { resolveEvent } from './events.ts';
+import { debt, loanHeadroom, loanRate } from './finance.ts';
 import { modMul } from './modifiers.ts';
 import { cancelResearch, queueResearch } from './research.ts';
 import { fitsModel, serverStats, wallPowerW } from './server.ts';
@@ -35,6 +36,12 @@ export const Action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('setTrainingReserve'), ratio: z.number().min(0).max(1) }).strict(),
   z.object({ type: z.literal('chooseEventOption'), instanceId: id, optionId: id }).strict(),
   z.object({ type: z.literal('buyUpgrade'), siteId: id, upgradeId: id }).strict(),
+  z
+    .object({ type: z.literal('takeLoan'), amount: z.number().int().min(100).max(100_000_000) })
+    .strict(),
+  z
+    .object({ type: z.literal('repayLoan'), amount: z.number().int().min(1).max(100_000_000) })
+    .strict(),
 ]);
 export type Action = z.infer<typeof Action>;
 
@@ -72,7 +79,10 @@ export type ActionError =
   | 'option_locked'
   | 'unknown_upgrade'
   | 'upgrade_owned'
-  | 'upgrade_locked';
+  | 'upgrade_locked'
+  | 'bankrupt'
+  | 'loan_limit'
+  | 'no_debt';
 
 const fail = (code: ActionError, params?: Record<string, string | number>): ActionResult =>
   params ? { ok: false, code, params } : { ok: false, code };
@@ -121,13 +131,16 @@ export function applyAction(
   const cat = catalog(config);
   const company = state.companies[companyId];
   if (!company) return fail('unknown_company');
+  if (company.status === 'bankrupt') return fail('bankrupt');
 
   switch (action.type) {
     case 'buyComponent': {
       const def = config.hardware.components.find((c) => c.id === action.componentId);
       const market = state.market.hardware[action.componentId];
       if (!def || !market) return fail('unknown_component');
-      if (def.available_from_phase > 1) return fail('not_available');
+      if (def.available_from_phase > company.phase) {
+        return fail('not_available', { phase: def.available_from_phase });
+      }
       if (market.stock < action.quantity) return fail('out_of_stock', { stock: market.stock });
       const cost = Math.round(market.price * action.quantity * 100) / 100;
       if (company.money < cost) return fail('not_enough_money', { cost });
@@ -362,6 +375,37 @@ export function applyAction(
       company.money -= up.cost;
       company.today.otherCosts += up.cost;
       site.pendingUpgrades.push({ id: up.id, readyAt: state.tick + up.install_hours });
+      return OK;
+    }
+
+    case 'takeLoan': {
+      const headroom = loanHeadroom(company, cat);
+      if (action.amount > headroom) return fail('loan_limit', { max: headroom });
+      company.loans.push({
+        id: newId(state, 'loan'),
+        principal: action.amount,
+        ratePerYear: Math.round(loanRate(company, cat) * 10000) / 10000,
+        takenAt: state.tick,
+      });
+      company.money += action.amount;
+      company.log.push({ tick: state.tick, code: 'loan_taken', params: { amount: action.amount } });
+      return OK;
+    }
+
+    case 'repayLoan': {
+      const total = debt(company);
+      if (total <= 0) return fail('no_debt');
+      let rest = Math.min(action.amount, total);
+      if (company.money < rest) return fail('not_enough_money', { cost: rest });
+      company.money -= rest;
+      // Most expensive loans first.
+      company.loans.sort((a, b) => b.ratePerYear - a.ratePerYear);
+      for (const l of company.loans) {
+        const pay = Math.min(rest, l.principal);
+        l.principal -= pay;
+        rest -= pay;
+      }
+      company.loans = company.loans.filter((l) => l.principal > 0.005);
       return OK;
     }
   }

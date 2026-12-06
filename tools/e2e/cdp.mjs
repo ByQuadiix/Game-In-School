@@ -128,6 +128,22 @@ async function openPage(wsUrl) {
         `(() => { const el = [...document.querySelectorAll(${JSON.stringify(tag)})].find((b) => b.textContent.trim() === ${JSON.stringify(text)}); if (!el) throw new Error('no ${tag} with text: ' + ${JSON.stringify(text)}); el.click(); return true; })()`,
       );
     },
+    /** Opens a side tab; switches the group (Betrieb/Firma) first if the tab is not visible. */
+    async tab(name) {
+      const sel = `[...document.querySelectorAll('.tab')].find((b) => b.textContent.trim() === ${JSON.stringify(name)})`;
+      if (!(await page.eval(`!!${sel}`))) {
+        const groups = await page.eval(
+          `[...document.querySelectorAll('.group')].map((g) => g.textContent.trim())`,
+        );
+        for (const g of groups) {
+          await page.clickText(g);
+          await sleep(150);
+          if (await page.eval(`!!${sel}`)) break;
+        }
+      }
+      await page.eval(`${sel}.click()`);
+      await sleep(150);
+    },
     async key(key, code) {
       await send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, text: key });
       await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code });

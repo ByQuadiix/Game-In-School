@@ -29,7 +29,7 @@ const PARTS = (gpu: string, psu: string) => [
 /** The bot's turn (every bot_decision_interval_hours). Same actions as a player (CONCEPT 8.1). */
 export function botStep(state: WorldState, c: Company, cat: Catalog): void {
   const cfg = cat.config;
-  if (c.controller.kind !== 'bot') return;
+  if (c.controller.kind !== 'bot' || c.status === 'bankrupt') return;
   const personalityId = c.controller.personality;
   const p: Personality | undefined = cfg.bots.personalities.find((x) => x.id === personalityId);
   const level = cfg.difficulty.levels[state.settings.difficulty];

@@ -37,6 +37,32 @@ research:
   # Data points gained per million served tokens (opt-in usage data, CONCEPT 5.3).
   data_points_per_mtok: 40
 
+# Company value (CONCEPT 5.8) = money - debt + hardware residual value + profit_years x yearly profit.
+# [Annahme] Hardware loses value linearly over depreciation_years, keeping at least min_residual.
+firm_value:
+  profit_years: 3
+  depreciation_years: 3
+  min_residual: 0.2
+
+# Phases (CONCEPT 5.10). Phase 2 starts when the garage is maxed out or at this company value.
+phases:
+  phase2_firm_value: 150000
+
+# Bank loans (CONCEPT 5.8). [Annahme] Limit = share of company value; rate between min and max
+# depending on reputation (100 -> min, 0 -> max).
+loans:
+  limit_share_of_firm_value: 0.5
+  min_rate_per_year: 0.06
+  max_rate_per_year: 0.15
+
+# Bankruptcy: money below 0 for this many days in a row (CONCEPT 5.8).
+bankruptcy:
+  days_negative: 30
+  warn_after_days: 20
+  # Rescue on difficulties with bailout (Leicht): money becomes this share of the start money.
+  bailout_money_share: 0.5
+  bailout_reputation: -10
+
 reputation:
   # Target reputation = reliability_weight * reliability * 100 + quality_weight * quality
   reliability_weight: 0.6

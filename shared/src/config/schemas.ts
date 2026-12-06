@@ -34,6 +34,25 @@ export const EconomyConfig = z
       })
       .strict(),
     research: z.object({ founder_fp_per_hour: nonneg, data_points_per_mtok: nonneg }).strict(),
+    firm_value: z
+      .object({ profit_years: nonneg, depreciation_years: pos, min_residual: share })
+      .strict(),
+    phases: z.object({ phase2_firm_value: pos }).strict(),
+    loans: z
+      .object({
+        limit_share_of_firm_value: nonneg,
+        min_rate_per_year: nonneg,
+        max_rate_per_year: nonneg,
+      })
+      .strict(),
+    bankruptcy: z
+      .object({
+        days_negative: z.number().int().positive(),
+        warn_after_days: z.number().int().positive(),
+        bailout_money_share: nonneg,
+        bailout_reputation: z.number(),
+      })
+      .strict(),
     reputation: z
       .object({ reliability_weight: share, quality_weight: share, adjust_per_day: share })
       .strict(),

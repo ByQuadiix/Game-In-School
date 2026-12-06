@@ -2,7 +2,7 @@
   import type { MeResponse } from '@ki-firma/shared';
   import type { Speed } from '@ki-firma/shared/sim';
   import type { Game } from '../lib/game.svelte.ts';
-  import { eur, gameTime, logNames, logText } from '../lib/texts.ts';
+  import { eur, gameTime, logNames, logText, PHASE_NAME } from '../lib/texts.ts';
   import EventDialog from './EventDialog.svelte';
   import Onboarding from './Onboarding.svelte';
   import Research from './panels/Research.svelte';
@@ -31,15 +31,29 @@
   let canZoomOut = $state(false);
 
   type Tab = 'servers' | 'shop' | 'service' | 'research' | 'overview' | 'log';
-  const TABS: { id: Tab; label: string }[] = [
-    { id: 'servers', label: 'Server' },
-    { id: 'shop', label: 'Einkauf' },
-    { id: 'service', label: 'Dienst' },
-    { id: 'research', label: 'Forschung' },
-    { id: 'overview', label: 'Übersicht' },
-    { id: 'log', label: 'Ereignisse' },
+  // Two levels (decision M4): Betrieb (operations) and Firma (company).
+  const GROUPS: { id: string; label: string; tabs: { id: Tab; label: string }[] }[] = [
+    {
+      id: 'ops',
+      label: 'Betrieb',
+      tabs: [
+        { id: 'servers', label: 'Server' },
+        { id: 'shop', label: 'Einkauf' },
+      ],
+    },
+    {
+      id: 'company',
+      label: 'Firma',
+      tabs: [
+        { id: 'service', label: 'Dienst' },
+        { id: 'research', label: 'Forschung' },
+        { id: 'overview', label: 'Übersicht' },
+        { id: 'log', label: 'Ereignisse' },
+      ],
+    },
   ];
   let tab = $state<Tab>('servers');
+  const group = $derived(GROUPS.find((g) => g.tabs.some((t) => t.id === tab)) ?? GROUPS[0]!);
 
   const view = $derived(game.view!);
   const company = $derived(view.company);
@@ -112,7 +126,14 @@
       lastLogKey &&
       key !== lastLogKey &&
       last &&
-      ['research_done', 'upgrade_done', 'milestone_garage_full'].includes(last.code)
+      [
+        'research_done',
+        'upgrade_done',
+        'milestone_garage_full',
+        'phase_reached',
+        'bailout',
+        'loan_taken',
+      ].includes(last.code)
     ) {
       info = logText(last.code, last.params, logNames(game.joined!.catalog));
     }
@@ -183,6 +204,9 @@
   <header class="bar">
     <div class="who">
       <strong>{company.name}</strong>
+      <span class="phase" title="Spielphase">
+        Phase {company.phase}: {PHASE_NAME[company.phase] ?? ''}
+      </span>
       <span class="muted">{me.displayName}</span>
     </div>
     <div class="clock" aria-live="off">
@@ -283,6 +307,27 @@
         <div class="panel message">
           <h2>3D-Ansicht nicht verfügbar</h2>
           <p>Dieser Browser bietet kein WebGL2. Spielen geht trotzdem über die Leiste rechts.</p>
+        </div>
+      {/if}
+
+      {#if company.status === 'bankrupt'}
+        <div class="gameover" role="alertdialog" aria-labelledby="go-title">
+          <div class="panel go-box">
+            <h2 id="go-title">Insolvenz</h2>
+            <p>
+              {company.name} war {view.company.negativeDays} Tage im Minus und ist pleite. Alle Server
+              sind aus. Starte in den Spielständen ein neues Spiel.
+            </p>
+            <button class="btn primary" onclick={() => game.leave()}>Zu den Spielständen</button>
+          </div>
+        </div>
+      {:else if company.money < 0}
+        {@const daysLeft =
+          game.joined!.config.economy.bankruptcy.days_negative - company.negativeDays}
+        <div class="panel minus" role="alert">
+          <strong>Konto im Minus.</strong> Noch {daysLeft}
+          {daysLeft === 1 ? 'Tag' : 'Tage'} bis zur Insolvenz.
+          <button class="link" onclick={() => (tab = 'overview')}>Kredit aufnehmen</button>
         </div>
       {/if}
 
@@ -412,8 +457,19 @@ Pixelratio {scene?.renderer.getPixelRatio().toFixed(2)}</pre>
     </section>
 
     <aside class="side">
-      <nav class="tabs" aria-label="Bereiche">
-        {#each TABS as t (t.id)}
+      <nav class="groups" aria-label="Bereiche">
+        {#each GROUPS as g (g.id)}
+          <button
+            class="group"
+            aria-pressed={group.id === g.id}
+            onclick={() => (tab = g.tabs[0]!.id)}
+          >
+            {g.label}
+          </button>
+        {/each}
+      </nav>
+      <nav class="tabs" aria-label="{group.label}: Unterbereiche">
+        {#each group.tabs as t (t.id)}
           <button
             class="tab"
             aria-current={tab === t.id ? 'page' : undefined}
@@ -571,10 +627,76 @@ Pixelratio {scene?.renderer.getPixelRatio().toFixed(2)}</pre>
   }
   .side {
     display: grid;
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto auto 1fr;
     min-height: 0;
     background: var(--panel);
     border-left: 1px solid var(--panel-edge);
+  }
+  .groups {
+    display: flex;
+    gap: var(--s1);
+    padding: var(--s2) var(--s3) 0;
+  }
+  .group {
+    min-height: 32px;
+    padding: 0 var(--s3);
+    border: 1px solid var(--panel-edge);
+    border-radius: var(--radius-control);
+    background: #fff;
+    font: inherit;
+    font-size: var(--fs-small);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .group[aria-pressed='true'] {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: #fff;
+  }
+  .group:focus-visible {
+    outline: none;
+    box-shadow: var(--focus);
+  }
+  .phase {
+    font-size: var(--fs-small);
+    padding: 0 var(--s2);
+    border: 1px solid var(--panel-edge);
+    border-radius: 999px;
+    color: var(--ink-soft);
+  }
+  .minus {
+    position: absolute;
+    top: var(--s4);
+    right: var(--s4);
+    display: flex;
+    gap: var(--s2);
+    align-items: center;
+    padding: var(--s2) var(--s3);
+    border-left: 3px solid var(--bad);
+    z-index: 4;
+  }
+  .minus .link {
+    border: 0;
+    background: none;
+    color: var(--led);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .gameover {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: rgb(34 38 46 / 0.45);
+    z-index: 30;
+  }
+  .go-box {
+    display: grid;
+    gap: var(--s3);
+    width: min(420px, calc(100% - 32px));
+    padding: var(--s5);
+    border-top: 4px solid var(--bad);
   }
   .tabs {
     display: flex;
