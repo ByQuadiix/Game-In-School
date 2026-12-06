@@ -4,9 +4,9 @@ Browserbasiertes Semi-3D-Tycoon-Spiel: eine KI-Firma aufbauen, Rechenzentren bet
 gegen Bot-Firmen antreten. Konzept: [`CONCEPT.md`](CONCEPT.md). Hinweise für Entwickler und Agents:
 [`CLAUDE.md`](CLAUDE.md).
 
-**Stand:** Meilenstein M2 (Simulationskern): Spielstände, Server in der Garage bauen, Kunden
-bedienen, Geld verdienen; Tempo und Pause; Autosave. Oberfläche noch schlicht, 3D-Garage noch leer
-(kommt mit M3).
+**Stand:** Meilenstein M3 (MVP, Phase 1 spielbar): Garage mit Servern in 3D, Kunden, Preise,
+Forschung, Ereignisse, Garagen-Ausbau und der Konkurrent BilligByte. Phase 1 dauert bei 1× etwa
+1,5 Stunden, bis die Garage ausgereizt ist; der Umzug (Phase 2) folgt mit M4.
 
 ---
 
@@ -103,7 +103,8 @@ von selbst wieder; ihre Sitzung bleibt erhalten.
 Jede Welt speichert automatisch alle 60 s, beim Pausieren und wenn der Spieler geht (die letzten 5
 Autosaves bleiben). Im Admin-Panel kannst du pro Welt einen Snapshot mit Notiz anlegen, einen älteren
 Stand wiederherstellen (der Spieler landet dann kurz in der Spielstand-Auswahl) und Stände als JSON
-exportieren.
+exportieren. Zum Testen kannst du dort in einer laufenden Welt ein Ereignis auslösen (der Spieler
+muss gerade im Spiel sein).
 
 ### Balancing anpassen
 
@@ -134,7 +135,9 @@ npm test             # Vitest (Server, shared)
 npm run typecheck    # TypeScript + svelte-check
 npm run build        # client/dist, admin/dist, server/dist
 npm run cli -w server -- admin create root   # CLI ohne Docker (Daten in ./data)
-npm run sim -- --days 180 --price 0.9        # Headless-Balancing, optional --out tage.csv --config ./config-overrides
+npm run sim -- --days 300 --bots 1           # Headless-Balancing: Referenzspieler (+ Bots), Firmenwert,
+                                             # Tag „Garage ausgereizt“; optional --price, --difficulty,
+                                             # --seed, --out tage.csv, --config ./config-overrides
 ```
 
 `npm run dev` startet den Server mit `tsx watch` und beide Oberflächen mit Vite (inklusive Proxy für

@@ -49,6 +49,7 @@ try {
   await p.fill('#repeat', 'Spieler-Pass-1!');
   await p.clickText('Passwort ändern');
   await p.waitFor(has('Deine Spielstände'));
+  await p.waitFor(`[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Neues Spiel')`);
   await p.clickText('Neues Spiel');
   await p.fill('#name-1', 'Ereignis AG');
   await p.clickText('Firma gründen');

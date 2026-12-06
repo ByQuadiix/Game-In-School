@@ -31,6 +31,7 @@ try {
   await p.fill('#repeat', PLAYER_PASS);
   await p.clickText('Passwort ändern');
   await p.waitFor(has('Deine Spielstände'));
+  await p.waitFor(`[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Neues Spiel')`);
   await sleep(500);
   await p.shot(`${OUT}/m2-1-lobby.png`);
 

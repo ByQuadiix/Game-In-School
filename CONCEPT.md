@@ -3,7 +3,7 @@
 > Browserbasiertes Semi-3D-Tycoon-Spiel: Man baut eine KI-Firma auf, betreibt Rechenzentren,
 > forscht an eigenen Modellen und produziert im Late Game eigene Hardware, im Wettbewerb mit Bot-Firmen.
 
-**Stand:** 2026-12-05 · **Status:** M0 und M1 (Fundament) umgesetzt, Spielinhalt folgt ab M2
+**Stand:** 2026-12-06 · **Status:** M0–M3 umgesetzt (Phase 1 spielbar), weiter mit M4
 
 **Legende:**
 - **[Entscheidung]**: von dir in der Fragerunde festgelegt.
@@ -561,6 +561,11 @@ Standortgröße); neue Inhalte werden schrittweise eingeblendet. Grobe Zielzeite
 | **3 Expansion** | Forschung „RZ-Planung“ + Firmenwert ≥ 2 Mio. € | Eigene RZ in Regionen, Standortwahl, große Modelle, Hardware-Knappheit, größere Events | 6–12 h |
 | **4 Late Game** | Hardware-Design-Zweig | Chip-Design, Fabriken, Produktionsketten, Hardware an Bots verkaufen/verweigern, Übernahmen | 5–10 h |
 | **5 Endgame** | Siegbedingung erfüllt | Sieg-Bildschirm, Bestenliste, Endlos-Modus | – |
+
+**Garagen-Ausbau (Phase 1) [Entscheidung 2026-12-06]:** Damit Phase 1 trägt, lässt sich die Garage in
+Stufen ausbauen: Hausanschluss 3 → 5 → 8 kW, Klimagerät (5 kW Kühlung, PUE 1,45), zweites Rack, USV
+(nach Forschung R1). Phase 1 endet mit dem Meilenstein „Garage ausgereizt“ (kein größerer Anschluss
+mehr und ≥ 85 % belegt, oder alle Racks voll). Gemessen: ~1,4–1,8 h bei 1×.
 
 **Standortwahl (Phase 3)**, 6–8 fiktive Regionen **[Annahme]**:
 

@@ -25,7 +25,10 @@ Arbeitsweise, Umgebung, Fallstricke und Konventionen.
   **2026-12-06: M2 (Simulationskern) fertig** und per Fast-Forward auf `main`:
   deterministische Simulation, Welten in Worker-Threads, Slots, Autosave, Snapshots, schlichte
   spielbare Oberfläche, Headless-Runner. Details, Annahmen und Offenes: Abschnitt 6.
-  **Nächster Schritt: M3** (MVP Phase 1: 3D-Garage, Forschung, Events, Bot), vorher Plan abstimmen.
+  **2026-12-06: M3 (MVP Phase 1) fertig** auf Branch `m3-mvp` (noch nicht auf `main`): Ereignisse,
+  Forschung, Training, Garagen-Ausbau, Bot BilligByte, lebendige 3D-Garage, Übersicht mit Graphen,
+  Erste Schritte, Balancing (Garage nach ~1,5–1,8 h bei 1× ausgereizt). **Offen:** Abnahme am
+  Schul-PC durch den User, offene Fragen in Abschnitt 6 (M3). **Danach: M4** (Phase 2, Wachstum).
 
 ---
 
@@ -280,7 +283,7 @@ will 1–2 h für Phase 1. → **Auftrag für M3 (User 2026-12-06):** mit Elektr
 +1 kW), Forschung (USV, Effizienz), Kosten und Nachfrage so justieren, dass Phase 1 bei 1× etwa
 1–2 h dauert. Mit `npm run sim` prüfen und Ergebnis dokumentieren.
 
-### M3: MVP, Phase 1 spielbar (nächster Meilenstein)
+### M3: MVP, Phase 1 spielbar (FERTIG 2026-12-06, Branch `m3-mvp`)
 1 Open-Weight-Modell (Kiwi-8B), 5 Forschungsknoten (M1, E1, E2, R1, R4), 3 Events (Sicherung, Lüfter,
 Influencer), 1 Bot (BilligByte), Schwierigkeit wirkt, 3D-Garage mit Servern im Rack, Neues-Spiel-Dialog,
 Dashboard, Tutorial-Hinweise. **Plus Balancing Phase 1 (Pacing 1–2 h, siehe oben).**
@@ -301,6 +304,40 @@ Dashboard, Tutorial-Hinweise. **Plus Balancing Phase 1 (Pacing 1–2 h, siehe ob
 
 Reihenfolge: 1 Ereignisse, 2 Forschung, 3 Garagen-Ausbau, 4 Bot BilligByte, 5 3D-Garage,
 6 Dashboard/Einstieg, 7 Balancing, 8 Abnahme.
+
+**Umgesetzt:**
+- Ereignisse (`events.yaml`): Sicherung (> 85 % Last; Elektriker +1 kW, USV-Option), Lüfter defekt
+  (R4: rechtzeitig tauschen), Influencer. Sichere Formelsprache für Bedingungen (`sim/expr.ts`),
+  Effekt-System (`sim/effects.ts`) und Modifikatoren (`sim/modifiers.ts`), Schonfrist, Abklingzeiten,
+  Mindestabstand je Schwierigkeit, Standardoption nach Countdown, Tempo-Regel (1× bzw. Pause auf
+  Leicht). Admin kann Ereignisse zum Testen auslösen (Welten → Spielstände).
+- Forschung (`research.yaml`: M1, E1, E2, R1, R4), Warteschlange, Training mit Datenpunkten und
+  Rechenzeit-Regler.
+- Garagen-Ausbau (`sites.yaml` → `upgrades`): 5/8 kW, Klimagerät, 2. Rack, USV (nach R1).
+- Bot BilligByte (`bots.yaml`, `sim/bots.ts`): gleiche Aktionen wie Spieler, Preis = gesehener
+  Spielerpreis (verzögert) × 0,9, nie unter Kosten × Untergrenze; Schwierigkeit wirkt; Konkurrenz und
+  Bot-Boni im Dienst-Reiter sichtbar.
+- 3D: Racks/Server/LEDs/Lüfter aus dem Zustand (Instancing, 12 Draw-Calls), Ausbauten sichtbar,
+  Temperatur-Licht, Klick aufs Rack, Grafik-Einstellungen (Qualität, Animationen).
+- Übersicht mit Graphen (eigene SVG-Komponente `client/src/components/Chart.svelte`), Erste-Schritte-
+  Checkliste mit „Wusstest du?“-Tipps, Beschreibungen der Schwierigkeiten.
+- Meilenstein `garage_full` (Garage ausgereizt), Schema v5.
+- Geprüft: 82 Vitest-Tests; Browser-Tests `play`, `fuse`, `m3-events`, `perf` gegen den Docker-
+  Container; 60 FPS bei CPU ×4 in 1080p.
+
+**Balancing (Headless, Referenzspieler + BilligByte, 3 Seeds × 4 Stufen):** Grundnachfrage 24/16
+Mio. Token/h, Wachstum 1,2/1,7 pro Jahr. Garage ausgereizt nach 216–274 Spieltagen (1,4–1,8 h bei 1×).
+Ab ~0,90 € Preis breites Plateau beim Firmenwert (~255–260 k€ nach 250 Tagen), Dumping (0,50 €)
+deutlich schlechter. Firmenwert 150 k€ wird um Tag 250 erreicht. Die Garage fasst ~6 Server
+(8 kW inkl. Klimagerät-PUE). Schwächen: Geld ist in Phase 1 kaum ein Engpass (Nachfrage bremst);
+Schwierigkeitsstufen unterscheiden sich für den Spieler nur mäßig (ein Bot) → in M4 nachschärfen.
+
+**Offene Fragen an den User / [Annahmen]:**
+- **Abweichung:** Forschung 0,5 FP/h statt der vereinbarten ~1 FP/h (sonst sind alle 5 Knoten nach
+  ~12 von ~225 Tagen fertig). Bestätigen lassen.
+- Kosten der Ausbauten (1.500/4.000/2.500/800/1.800 €), Sicherung 45 €, Ereignis-Wahrscheinlichkeiten,
+  E2 zusätzlich +20 % Rechenleistung (Konzept nennt nur VRAM −40 %, Qualität −2).
+- Firmenwert im Runner: Hardware-Restwert 50 % der Anschaffung.
 
 **Vor jedem Meilenstein:** kurz den Plan mit dem User abstimmen, wenn etwas vom Konzept abweicht.
 
@@ -416,8 +453,17 @@ Reihenfolge: 1 Ereignisse, 2 Forschung, 3 Garagen-Ausbau, 4 Bot BilligByte, 5 3D
 - Simulation mutiert den Zustand in place (schneller), bleibt aber deterministisch; Tests klonen bei Bedarf.
 - `WorldState.schemaVersion` ist 2 (Sicherung). Jede Formänderung: Version erhöhen und Schritt in
   `shared/src/sim/migrate.ts` ergänzen (mit Test), sonst laden alte Spielstände nicht.
-- `tick()` liefert `alerts` (z. B. `fuse_blown`); der Runner bremst dann das Tempo. Neue Ereignisse
-  dort eintragen, damit die Tempo-Regel greift.
+- `tick()` liefert `alerts` (`fuse_blown`, `site_overheated`, `event`); der Runner bremst dann das
+  Tempo. Neue bremsende Dinge dort eintragen. Bots lösen keine Alerts aus.
+- Schema-Version ist jetzt 5 (v3 Forschung/Ereignisse/Ausbau, v4 Preisverlauf, v5 Meilensteine).
+- **Prettier formatiert nach jedem Commit um.** Skriptgesteuerte Text-Ersetzungen (Python/sed) vorher
+  gegen die aktuelle Datei prüfen, sonst greifen sie nicht (mehrfach passiert).
+- Svelte 5: `{@const}` muss direkt in `{#each}`/`{#if}` stehen, nicht in einem HTML-Element.
+- YAML: Text mit Doppelpunkt („Wie gedacht: …“) in Anführungszeichen setzen.
+- Browser-Tests: nach der Überschrift auf die eigentlichen Daten warten (Slots laden asynchron).
+  Headless-Chrome rendert per Software; FPS nur im sichtbaren Chrome messen (`perf.mjs`).
+- Test-Server mit `Stop-Process -Force` beenden heißt: kein letztes Speichern (Autosave nur alle
+  60 s). Für Speicher-Tests SIGTERM bzw. `docker compose stop` nutzen.
 - Dauer-Animationen (Rauch) laufen nur solange nötig und mit max. 30 FPS; sonst Render-on-Demand.
 
 ### Ergebnisse der Schul-PC-Diagnose (M0)
