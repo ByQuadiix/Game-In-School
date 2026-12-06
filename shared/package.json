@@ -8,7 +8,9 @@
     "./protocol": "./src/protocol/index.ts",
     "./config": "./src/config/index.ts",
     "./auth": "./src/auth/index.ts",
-    "./ui/base.css": "./ui/base.css"
+    "./ui/base.css": "./ui/base.css",
+    "./config-schema": "./src/config/schemas.ts",
+    "./sim": "./src/sim/index.ts"
   },
   "dependencies": {
     "yaml": "2.9.1",

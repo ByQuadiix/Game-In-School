@@ -1,0 +1,111 @@
+import type { GameConfig } from '../config/schemas.ts';
+import { catalog } from './catalog.ts';
+import { seedRng } from './rng.ts';
+import {
+  SCHEMA_VERSION,
+  type Company,
+  type Controller,
+  type DayStats,
+  type WorldState,
+} from './types.ts';
+
+export interface NewCompany {
+  name: string;
+  controller: Controller;
+}
+
+export interface NewWorld {
+  seed: number;
+  difficulty: string;
+  mode?: 'private' | 'shared';
+  companies: NewCompany[];
+}
+
+export function emptyDay(day: number, money: number, reputation: number): DayStats {
+  return {
+    day,
+    revenue: 0,
+    powerCost: 0,
+    rent: 0,
+    purchases: 0,
+    servedMtok: 0,
+    wonMtok: 0,
+    demandMtok: 0,
+    money,
+    reputation,
+    capacityMtokPerHour: 0,
+    shares: {},
+  };
+}
+
+/** Next deterministic id, e.g. "s12". */
+export function newId(state: WorldState, prefix: string): string {
+  return `${prefix}${state.nextId++}`;
+}
+
+export function createWorld(config: GameConfig, opts: NewWorld): WorldState {
+  const cat = catalog(config);
+  const level = config.difficulty.levels[opts.difficulty];
+  if (!level) throw new Error(`Unknown difficulty "${opts.difficulty}"`);
+
+  const state: WorldState = {
+    schemaVersion: SCHEMA_VERSION,
+    tick: 0,
+    rng: seedRng(opts.seed),
+    nextId: 1,
+    settings: {
+      difficulty: opts.difficulty,
+      seed: opts.seed,
+      mode: opts.mode ?? 'private',
+      botCount: 0,
+    },
+    market: {
+      hardware: Object.fromEntries(
+        config.hardware.components.map((c) => [c.id, { price: c.price, stock: c.stock }]),
+      ),
+      demand: Object.fromEntries(cat.segments.map((s) => [s.id, s.base_demand_mtok_per_hour])),
+    },
+    companies: {},
+  };
+
+  const start = config.economy.start;
+  const siteDef = cat.site(start.site);
+  for (const nc of opts.companies) {
+    const id = newId(state, 'c');
+    const money = level.player_start_money;
+    const company: Company = {
+      id,
+      name: nc.name,
+      controller: nc.controller,
+      money,
+      reputation: start.reputation,
+      sites: [
+        {
+          id: newId(state, 'site'),
+          type: siteDef.id,
+          regionId: start.region,
+          temperatureC: siteDef.thermal.ambient_c,
+          loadKw: 0,
+          racks: siteDef.racks.map((r) => ({
+            id: newId(state, 'rack'),
+            tile: [r.tile[0], r.tile[1]],
+            heightUnits: r.height_units,
+            servers: [],
+          })),
+        },
+      ],
+      inventory: [],
+      deliveries: [],
+      // Start at the reference price of the first segment.
+      service: { price: cat.segments[0]?.reference.price ?? 1 },
+      shares: Object.fromEntries(cat.segments.map((s) => [s.id, 0])),
+      reliability: 1,
+      lastHour: { capacityMtok: 0, wonMtok: 0, servedMtok: 0, revenue: 0, cost: 0, utilization: 0 },
+      today: emptyDay(0, money, start.reputation),
+      history: [],
+      log: [{ tick: 0, code: 'company_founded', params: { name: nc.name } }],
+    };
+    state.companies[id] = company;
+  }
+  return state;
+}

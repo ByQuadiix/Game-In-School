@@ -1,8 +1,41 @@
 # Economy and general game settings. Values are defaults; put a file with the
-# same name into the ./config volume to override single keys.
+# same name into ./config-overrides to override single keys.
+# [Annahme] All numbers are starting values for balancing (CONCEPT 5.8, A6).
 
 # Save slots per account (CONCEPT 5.12).
 slots_per_account: 3
 
 # Real-time milliseconds per tick at speed 1x. 1 tick = 1 game hour.
 tick_ms_at_1x: 1000
+
+# Days per game month (rent, statistics).
+days_per_month: 30
+
+start:
+  site: garage
+  region: heimatland
+  reputation: 30
+
+# Rules for building servers (CONCEPT 5.4).
+server_rules:
+  cores_per_gpu: 4 # fewer cores -> compute scaled down proportionally
+  ram_per_vram: 0.5 # RAM >= 0.5 x VRAM, otherwise ram_malus
+  ram_malus: 0.7
+  psu_headroom: 0.9 # total power must stay <= 90 % of the PSU rating
+  idle_power_ratio: 0.4 # share of the power draw at 0 % load
+
+# Hardware market (CONCEPT 5.4).
+market:
+  price_volatility_per_day: 0.03 # random walk step
+  price_min_mul: 0.85
+  price_max_mul: 1.25
+  price_reversion_per_day: 0.1 # pull back towards the base price
+
+reputation:
+  # Target reputation = reliability_weight * reliability * 100 + quality_weight * quality
+  reliability_weight: 0.6
+  quality_weight: 0.4
+  adjust_per_day: 0.05 # share of the gap closed per game day
+
+# Moving average of reliability (served / won demand) over roughly this many hours.
+reliability_window_hours: 24

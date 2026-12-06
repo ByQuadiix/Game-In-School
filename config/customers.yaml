@@ -1,0 +1,28 @@
+# Customer segments (CONCEPT 5.7). M2: hobby and startup.
+# Attractiveness A = (Q/Qref)^q * (P/Pref)^-p * reliability^r * (reputation/50)^s
+# The "reference" is the rest of the market (other providers outside the game).
+# [Annahme] Values are starting values for balancing.
+segments:
+  - id: hobby
+    name: Hobby & Entwickler
+    base_demand_mtok_per_hour: 12
+    growth_per_year: 0.6
+    min_quality: 25
+    exponents: { quality: 0.8, price: 2.0, reliability: 1.0, reputation: 0.3 }
+    reference: { price: 0.6, quality: 40, weight: 4 }
+    max_shift_per_day: 0.05
+    available_from_phase: 1
+  - id: startup
+    name: Startups
+    base_demand_mtok_per_hour: 8
+    growth_per_year: 0.8
+    min_quality: 38
+    exponents: { quality: 1.5, price: 1.2, reliability: 2.0, reputation: 0.6 }
+    reference: { price: 0.9, quality: 45, weight: 4 }
+    max_shift_per_day: 0.05
+    available_from_phase: 1
+
+# Daily demand cycle: demand * (1 + amplitude * sin), peak at peak_hour.
+daily_cycle:
+  amplitude: 0.35
+  peak_hour: 15

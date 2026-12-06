@@ -1,0 +1,5 @@
+# Regions (CONCEPT 5.10). M2: home region only; more follow in M5.
+regions:
+  - id: heimatland
+    name: Heimatland
+    power_price_per_kwh: 0.30

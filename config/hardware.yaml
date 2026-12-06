@@ -1,0 +1,117 @@
+# Hardware catalogue (CONCEPT 5.4). All names are fictional.
+# [Annahme] Prices and values are starting values for balancing.
+# Common keys: id, type, name, price (EUR), condition (new|used), stock, restock_per_day,
+# lead_time_hours, available_from_phase.
+components:
+  # ---- GPUs / accelerators ----
+  - id: gpu_vx8_used
+    type: gpu
+    name: Voltara VX-8 (gebraucht)
+    condition: used
+    ce: 20
+    vram_gb: 12
+    power_w: 250
+    price: 400
+    mtbf_days: 180
+    stock: 12
+    restock_per_day: 2
+    lead_time_hours: 48
+  - id: gpu_vx16
+    type: gpu
+    name: Voltara VX-16
+    ce: 45
+    vram_gb: 16
+    power_w: 300
+    price: 900
+    mtbf_days: 720
+    stock: 20
+    restock_per_day: 4
+    lead_time_hours: 24
+  - id: gpu_nb24
+    type: gpu
+    name: Nebelbank NB-24
+    ce: 70
+    vram_gb: 24
+    power_w: 380
+    price: 1650
+    mtbf_days: 720
+    stock: 8
+    restock_per_day: 1
+    lead_time_hours: 72
+
+  # ---- CPUs ----
+  - id: cpu_k8
+    type: cpu
+    name: Kernwerk K8
+    cores: 8
+    power_w: 95
+    price: 180
+    lead_time_hours: 24
+  - id: cpu_k16
+    type: cpu
+    name: Kernwerk K16
+    cores: 16
+    power_w: 140
+    price: 420
+    lead_time_hours: 24
+
+  # ---- RAM ----
+  - id: ram_16
+    type: ram
+    name: Speicherriegel 16 GB
+    gb: 16
+    power_w: 5
+    price: 55
+    lead_time_hours: 24
+  - id: ram_32
+    type: ram
+    name: Speicherriegel 32 GB
+    gb: 32
+    power_w: 6
+    price: 95
+    lead_time_hours: 24
+
+  # ---- storage ----
+  - id: ssd_2
+    type: storage
+    name: Flitz-SSD 2 TB
+    tb: 2
+    power_w: 8
+    price: 120
+    lead_time_hours: 24
+
+  # ---- power supplies ----
+  - id: psu_750
+    type: psu
+    name: Netzteil 750 W (80 %)
+    max_w: 750
+    efficiency: 0.8
+    price: 90
+    lead_time_hours: 24
+  - id: psu_1200
+    type: psu
+    name: Netzteil 1200 W (90 %)
+    max_w: 1200
+    efficiency: 0.9
+    price: 210
+    lead_time_hours: 24
+
+  # ---- chassis ----
+  - id: chassis_2u
+    type: chassis
+    name: Gehäuse Kiste 2 HE
+    height_units: 2
+    gpu_slots: 2
+    ram_slots: 4
+    power_w: 20
+    price: 120
+    lead_time_hours: 24
+  - id: chassis_4u
+    type: chassis
+    name: Gehäuse Turm 4 HE
+    height_units: 4
+    gpu_slots: 4
+    ram_slots: 8
+    power_w: 35
+    price: 240
+    lead_time_hours: 48

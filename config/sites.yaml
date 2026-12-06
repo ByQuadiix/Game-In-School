@@ -1,0 +1,21 @@
+# Site types (CONCEPT 5.5, 5.10). M2: garage only.
+# [Annahme] Values are starting values for balancing.
+sites:
+  - id: garage
+    name: Garage
+    size: [8, 6] # tiles (1 tile = 1 m)
+    rent_per_month: 150
+    power_capacity_kw: 3
+    cooling_capacity_kw: 2
+    pue: 1.3
+    racks:
+      - { tile: [1, 1], height_units: 12 }
+    thermal:
+      ambient_c: 22
+      heat_c_per_kw: 1.5 # room warms up by this per kW of load, even when cooled
+      overload_c_per_kw: 8 # extra per kW above the cooling capacity
+      approach_per_hour: 0.35 # share of the gap to the target temperature per hour
+      throttle_c: 30
+      throttle_ce_mul: 0.7
+      critical_c: 40
+      shutdown_c: 50

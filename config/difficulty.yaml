@@ -1,0 +1,68 @@
+# Difficulty levels (CONCEPT 8.4). In M2 only player_start_money is used;
+# bot and event values follow in M3.
+levels:
+  leicht:
+    name: Leicht
+    player_start_money: 30000
+    bot_start_money_mul: 0.6
+    bot_research_mul: 0.7
+    bot_decision_interval_hours: 72
+    bot_reaction_delay_hours: 336
+    bot_decision_noise: 0.4
+    bot_price_floor_mul: 1.4
+    bot_info_advantage: false
+    event_frequency_mul: 0.5
+    event_severity_mul: 0.6
+    event_timer_mul: 1.0
+    pause_on_event: true
+    bailout: true
+    leaderboard_mul: 0.5
+  normal:
+    name: Normal
+    player_start_money: 20000
+    bot_start_money_mul: 1.0
+    bot_research_mul: 1.0
+    bot_decision_interval_hours: 24
+    bot_reaction_delay_hours: 120
+    bot_decision_noise: 0.15
+    bot_price_floor_mul: 1.15
+    bot_info_advantage: false
+    event_frequency_mul: 1.0
+    event_severity_mul: 1.0
+    event_timer_mul: 1.0
+    pause_on_event: false
+    bailout: false
+    leaderboard_mul: 1.0
+  schwer:
+    name: Schwer
+    player_start_money: 15000
+    bot_start_money_mul: 1.3
+    bot_research_mul: 1.0
+    bot_decision_interval_hours: 8
+    bot_reaction_delay_hours: 48
+    bot_decision_noise: 0.05
+    bot_price_floor_mul: 1.0
+    bot_info_advantage: false
+    event_frequency_mul: 1.3
+    event_severity_mul: 1.25
+    event_timer_mul: 0.75
+    pause_on_event: false
+    bailout: false
+    leaderboard_mul: 1.5
+  brutal:
+    name: Brutal
+    player_start_money: 12000
+    bot_start_money_mul: 2.0
+    bot_research_mul: 1.25
+    bot_decision_interval_hours: 2
+    bot_reaction_delay_hours: 12
+    bot_decision_noise: 0
+    bot_price_floor_mul: 0.85
+    bot_info_advantage: true
+    event_frequency_mul: 1.7
+    event_severity_mul: 1.5
+    event_timer_mul: 0.5
+    pause_on_event: false
+    bailout: false
+    leaderboard_mul: 2.5
+default_level: normal

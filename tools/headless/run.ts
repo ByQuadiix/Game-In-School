@@ -1,0 +1,105 @@
+// Headless balancing runner (CONCEPT 8.5): simulates a world without client and
+// without real time and prints one CSV line per game day.
+//
+//   npm run sim -- --days 180 --difficulty normal --price 0.6 --seed 1 [--out file.csv] [--config dir]
+import { loadConfig } from '@ki-firma/shared/config';
+import {
+  createWorld,
+  DEFAULT_DUMMY,
+  dummyPlayerStep,
+  tick,
+  type WorldState,
+} from '@ki-firma/shared/sim';
+import { writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+
+const { values: args } = parseArgs({
+  options: {
+    days: { type: 'string', default: '180' },
+    difficulty: { type: 'string', default: 'normal' },
+    price: { type: 'string', default: String(DEFAULT_DUMMY.price) },
+    seed: { type: 'string', default: '1' },
+    reserve: { type: 'string', default: String(DEFAULT_DUMMY.reserve) },
+    out: { type: 'string' },
+    config: { type: 'string' },
+    quiet: { type: 'boolean', default: false },
+  },
+});
+
+const root = resolve(import.meta.dirname, '../..');
+const { config, hash } = loadConfig(
+  resolve(root, 'config'),
+  args.config ? resolve(args.config) : undefined,
+);
+const days = Number(args.days);
+const state: WorldState = createWorld(config, {
+  seed: Number(args.seed),
+  difficulty: args.difficulty!,
+  companies: [{ name: 'Dummy', controller: { kind: 'human', accountId: 0 } }],
+});
+const cid = Object.keys(state.companies)[0]!;
+const c = state.companies[cid]!;
+const opts = { ...DEFAULT_DUMMY, price: Number(args.price), reserve: Number(args.reserve) };
+
+const t0 = performance.now();
+for (let h = 0; h < days * 24; h++) {
+  dummyPlayerStep(state, cid, config, opts);
+  tick(state, config);
+}
+const ms = performance.now() - t0;
+
+const header =
+  'day,money,revenue,power,rent,purchases,capacity_mtok_h,served_mtok,won_mtok,share_hobby,share_startup,reputation';
+const lines = c.history.map((d) =>
+  [
+    d.day,
+    d.money.toFixed(0),
+    d.revenue.toFixed(1),
+    d.powerCost.toFixed(1),
+    d.rent.toFixed(1),
+    d.purchases.toFixed(0),
+    d.capacityMtokPerHour.toFixed(2),
+    d.servedMtok.toFixed(1),
+    d.wonMtok.toFixed(1),
+    (d.shares.hobby ?? 0).toFixed(3),
+    (d.shares.startup ?? 0).toFixed(3),
+    d.reputation.toFixed(1),
+  ].join(','),
+);
+const csv = [header, ...lines].join('\n') + '\n';
+if (args.out) writeFileSync(args.out, csv);
+
+// Summary for humans.
+const firstPositive = c.history.findIndex(
+  (d, i) => i > 0 && d.money >= c.history[0]!.money + c.history[0]!.purchases,
+);
+const rack = c.sites[0]!.racks[0]!;
+const sum = (k: 'revenue' | 'powerCost' | 'rent' | 'purchases') =>
+  c.history.reduce((a, d) => a + d[k], 0);
+console.log(
+  `config ${hash}, ${days} Tage, Schwierigkeit ${args.difficulty}, Preis ${opts.price} €/Mio. Token, Seed ${args.seed}`,
+);
+console.log(
+  `Simulationszeit: ${ms.toFixed(0)} ms (${((days * 24) / (ms / 1000)).toFixed(0)} Ticks/s)`,
+);
+console.log(
+  `Ende: Geld ${c.money.toFixed(0)} €, Server ${rack.servers.length} (${rack.servers.filter((s) => s.on).length} an), Ruf ${c.reputation.toFixed(1)}, Raum ${c.sites[0]!.temperatureC.toFixed(1)} °C, Last ${c.sites[0]!.loadKw.toFixed(2)} kW`,
+);
+console.log(
+  `Summe: Umsatz ${sum('revenue').toFixed(0)} €, Strom ${sum('powerCost').toFixed(0)} €, Miete ${sum('rent').toFixed(0)} €, Einkäufe ${sum('purchases').toFixed(0)} €`,
+);
+console.log(
+  `Marktanteil Ende: Hobby ${((c.shares.hobby ?? 0) * 100).toFixed(1)} %, Startup ${((c.shares.startup ?? 0) * 100).toFixed(1)} %, Auslastung ${(c.lastHour.utilization * 100).toFixed(0)} %, Zuverlässigkeit ${(c.reliability * 100).toFixed(1)} %`,
+);
+console.log(
+  `Erster Tag mit mehr Geld als vor dem ersten Kauf: ${firstPositive < 0 ? 'nie' : `Tag ${c.history[firstPositive]!.day}`}`,
+);
+if (!args.quiet) {
+  console.log('\nTag  Geld    Umsatz/Tag  Kapazität  Hobby  Startup  Ruf');
+  for (const d of c.history.filter((_, i) => i % 15 === 0 || i === c.history.length - 1)) {
+    console.log(
+      `${String(d.day).padStart(3)}  ${d.money.toFixed(0).padStart(6)}  ${d.revenue.toFixed(0).padStart(9)}  ${d.capacityMtokPerHour.toFixed(1).padStart(9)}  ${(d.shares.hobby! * 100).toFixed(1).padStart(5)}  ${(d.shares.startup! * 100).toFixed(1).padStart(6)}  ${d.reputation.toFixed(0).padStart(3)}`,
+    );
+  }
+}

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse as parseYaml } from 'yaml';
-import { CONFIG_FILES, type ConfigName, type GameConfig } from './schemas.ts';
+import { CONFIG_FILES, crossCheck, type ConfigName, type GameConfig } from './schemas.ts';
 
 export * from './schemas.ts';
 
@@ -91,6 +91,8 @@ export function loadConfig(defaultsDir: string, overrideDir?: string): LoadedCon
 
   if (problems.length) throw new ConfigError(problems);
   const config = result as GameConfig;
+  const crossProblems = crossCheck(config);
+  if (crossProblems.length) throw new ConfigError(crossProblems);
   const hash = createHash('sha256').update(stableStringify(config)).digest('hex').slice(0, 16);
   return { config, hash, overrides };
 }

@@ -1,0 +1,11 @@
+# Open-weight models (CONCEPT 5.6). Fictional names.
+# ce_per_mtok: compute (CE) needed for 1 million tokens per hour of throughput.
+# [Annahme] Values are starting values for balancing.
+open_weight:
+  - id: kiwi_8b
+    name: Kiwi-8B
+    kind: text
+    quality: 42
+    vram_gb: 10
+    ce_per_mtok: 18
+    available_from_tick: 0
