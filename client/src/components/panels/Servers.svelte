@@ -1,0 +1,263 @@
+<script lang="ts">
+  import {
+    serverCapacity,
+    serverStats,
+    siteMaxPowerW,
+    wallPowerW,
+    type Server,
+  } from '@ki-firma/shared/sim';
+  import type { Game } from '../../lib/game.svelte.ts';
+  import { fmt, LIMIT_TEXT, SERVER_PROBLEM, STATUS_TEXT } from '../../lib/texts.ts';
+
+  let { game }: { game: Game } = $props();
+
+  const view = $derived(game.view!);
+  const cat = $derived(game.joined!.catalog);
+  const site = $derived(view.company.sites[0]!);
+  const siteDef = $derived(cat.site(site.type));
+  const rack = $derived(site.racks[0]!);
+  const idle = $derived(cat.config.economy.server_rules.idle_power_ratio);
+
+  const usedHe = $derived(
+    rack.servers.reduce(
+      (sum, s) => sum + (cat.componentOf(s.chassis.componentId, 'chassis')?.height_units ?? 0),
+      0,
+    ),
+  );
+  const maxKw = $derived(siteMaxPowerW(site, cat) / 1000);
+  const chassisInStock = $derived(
+    view.company.inventory.filter((i) => cat.componentOf(i.componentId, 'chassis')),
+  );
+  const partsInStock = $derived(
+    view.company.inventory.filter((i) => !cat.componentOf(i.componentId, 'chassis')),
+  );
+
+  let pick = $state<Record<string, string>>({});
+  let open = $state<string | null>(null);
+
+  const t = $derived(siteDef.thermal);
+  const tempState = $derived(
+    site.temperatureC >= t.critical_c ? 'bad' : site.temperatureC >= t.throttle_c ? 'warn' : 'ok',
+  );
+
+  function details(s: Server) {
+    const st = serverStats(s, cat);
+    const cap = serverCapacity({ ...s, on: true, modelId: s.modelId ?? 'kiwi_8b' }, st, cat, 1);
+    return { st, cap, maxW: wallPowerW(st, 1, idle) };
+  }
+
+  async function assemble() {
+    const item = chassisInStock[0];
+    if (item) await game.act({ type: 'assembleServer', chassisItemId: item.id, rackId: rack.id });
+  }
+</script>
+
+<section class="panel-body">
+  <div class="box room">
+    <h3>{siteDef.name}</h3>
+    <dl class="facts">
+      <dt>Strom jetzt</dt>
+      <dd>{fmt(site.loadKw, 2)} kW von {fmt(siteDef.power_capacity_kw, 1)} kW</dd>
+      <dt>Strom bei Volllast</dt>
+      <dd class:warn={maxKw > siteDef.power_capacity_kw * 0.85}>{fmt(maxKw, 2)} kW</dd>
+      <dt>Temperatur</dt>
+      <dd class={tempState}>
+        {fmt(site.temperatureC, 1)} °C <span class="muted">(drosselt ab {t.throttle_c} °C)</span>
+      </dd>
+      <dt>Kühlung</dt>
+      <dd>{fmt(siteDef.cooling_capacity_kw, 1)} kW</dd>
+      <dt>Rack</dt>
+      <dd>{usedHe} von {rack.heightUnits} HE belegt</dd>
+    </dl>
+    <div class="row">
+      <button class="btn small primary" onclick={assemble} disabled={!chassisInStock.length}>
+        Gehäuse ins Rack einbauen
+      </button>
+      {#if !chassisInStock.length}<span class="muted">
+          Kein Gehäuse im Lager. Kaufe eins im Einkauf.
+        </span>{/if}
+    </div>
+  </div>
+
+  {#if rack.servers.length === 0}
+    <p class="muted">
+      Noch kein Server. So geht es los: Gehäuse, 1–2 Grafikkarten, Prozessor, Arbeitsspeicher, SSD
+      und Netzteil kaufen, Gehäuse ins Rack einbauen, Teile einsetzen, einschalten.
+    </p>
+  {/if}
+
+  {#each rack.servers as s (s.id)}
+    {@const d = details(s)}
+    <article class="box server" data-status={s.status}>
+      <header class="server-head">
+        <button
+          class="link"
+          onclick={() => (open = open === s.id ? null : s.id)}
+          aria-expanded={open === s.id}
+        >
+          <strong>{s.name}</strong>
+        </button>
+        <span class="badge {s.status}">{STATUS_TEXT[s.status]}</span>
+        <button
+          class="btn small {s.on ? '' : 'primary'}"
+          onclick={() => game.act({ type: 'setServerPower', serverId: s.id, on: !s.on })}
+        >
+          {s.on ? 'Ausschalten' : 'Einschalten'}
+        </button>
+      </header>
+      <p class="muted">
+        {cat.component(s.chassis.componentId).name}, {fmt(d.st.ce, 1)} CE, {fmt(d.st.vramGb)} GB Grafikspeicher,
+        max. {fmt(d.maxW)} W{#if s.modelId}, {cat.model(s.modelId)?.name}: {fmt(d.cap, 2)} Mio. Token/h{/if}
+      </p>
+      {#if d.st.problems.length}
+        <p class="warn-text">Fehlt: {d.st.problems.map((p) => SERVER_PROBLEM[p]).join(', ')}</p>
+      {/if}
+      {#each d.st.limits as l (l)}<p class="warn-text">{LIMIT_TEXT[l]}</p>{/each}
+
+      {#if open === s.id || !s.on}
+        <ul class="parts">
+          {#each s.parts as p (p.id)}
+            <li>
+              {cat.component(p.componentId).name}
+              <button
+                class="btn small"
+                disabled={s.on}
+                onclick={() => game.act({ type: 'removePart', serverId: s.id, itemId: p.id })}
+              >
+                Ausbauen
+              </button>
+            </li>
+          {/each}
+        </ul>
+        {#if !s.on}
+          <div class="row">
+            <label class="visually-hidden" for="pick-{s.id}">Teil zum Einbauen</label>
+            <select id="pick-{s.id}" bind:value={pick[s.id]} disabled={!partsInStock.length}>
+              <option value="">
+                {partsInStock.length ? 'Teil aus dem Lager wählen' : 'Lager ist leer'}
+              </option>
+              {#each partsInStock as i (i.id)}<option value={i.id}>
+                  {cat.component(i.componentId).name}
+                </option>{/each}
+            </select>
+            <button
+              class="btn small"
+              disabled={!pick[s.id]}
+              onclick={async () => {
+                const itemId = pick[s.id];
+                if (itemId && (await game.act({ type: 'installPart', serverId: s.id, itemId })).ok)
+                  pick[s.id] = '';
+              }}
+            >
+              Einbauen
+            </button>
+            {#if s.parts.length === 0}
+              <button
+                class="btn small danger"
+                onclick={() => game.act({ type: 'dismantleServer', serverId: s.id })}
+              >
+                Gehäuse ausbauen
+              </button>
+            {/if}
+          </div>
+        {/if}
+      {/if}
+    </article>
+  {/each}
+</section>
+
+<style>
+  .facts {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: var(--s1) var(--s4);
+    margin: 0 0 var(--s3);
+  }
+  dt {
+    color: var(--ink-soft);
+  }
+  dd {
+    margin: 0;
+  }
+  .warn {
+    color: #9a6110;
+    font-weight: 600;
+  }
+  .bad {
+    color: var(--bad);
+    font-weight: 600;
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
+  }
+  .server {
+    display: grid;
+    gap: var(--s2);
+  }
+  .server-head {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+  }
+  .server-head .link {
+    margin-right: auto;
+  }
+  .link {
+    border: 0;
+    background: none;
+    padding: 0;
+    cursor: pointer;
+    font: inherit;
+    text-align: left;
+  }
+  .link:focus-visible {
+    outline: none;
+    box-shadow: var(--focus);
+  }
+  .badge {
+    padding: 0 var(--s2);
+    border-radius: 999px;
+    font-size: var(--fs-small);
+    font-weight: 600;
+    border: 1px solid var(--panel-edge);
+  }
+  .badge.running {
+    color: var(--ok);
+    border-color: currentColor;
+  }
+  .badge.throttled {
+    color: #9a6110;
+    border-color: var(--warn);
+  }
+  .badge.overheated {
+    color: var(--bad);
+    border-color: currentColor;
+  }
+  .parts {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--s1);
+  }
+  .parts li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--s2);
+  }
+  select {
+    min-height: 32px;
+    border: 1px solid var(--panel-edge);
+    border-radius: var(--radius-control);
+    background: #fff;
+    max-width: 220px;
+  }
+  .warn-text {
+    color: #9a6110;
+    font-size: var(--fs-small);
+  }
+</style>

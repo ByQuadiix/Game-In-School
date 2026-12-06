@@ -28,4 +28,6 @@ try {
   })`);
   console.log('CPU x4, 1920x1080, DPR 1, Dauerdrehung:', res);
   await p.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-} finally { await b.close(); }
+} finally {
+  await b.close();
+}

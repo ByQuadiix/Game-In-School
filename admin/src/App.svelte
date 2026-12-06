@@ -105,7 +105,7 @@
     </header>
     <main class="content">
       {#if tab === 'accounts'}<Accounts {toast} />
-      {:else if tab === 'worlds'}<Worlds />
+      {:else if tab === 'worlds'}<Worlds {toast} />
       {:else if tab === 'audit'}<Audit />
       {:else}<System {toast} />{/if}
     </main>

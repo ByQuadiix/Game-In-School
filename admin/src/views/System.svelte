@@ -9,6 +9,7 @@
     configHash: string;
     configOverrides: string[];
     onlinePlayers: number;
+    activeWorlds: number;
     nodeVersion: string;
     uptimeSeconds: number;
   }
@@ -21,9 +22,31 @@
     touched ? checkPasswordPolicy(next).map((p) => PASSWORD_PROBLEM_TEXT[p]) : [],
   );
 
-  onMount(async () => {
+  const loadInfo = async () => {
     info = await api<SystemInfo>('GET', '/api/system');
-  });
+  };
+  onMount(loadInfo);
+
+  let reloadProblems = $state<string[]>([]);
+  let reloadError = $state<string | null>(null);
+  async function reload() {
+    reloadProblems = [];
+    reloadError = null;
+    try {
+      const r = await api<{ hash: string; changed: boolean }>('POST', '/api/config/reload', {});
+      toast(
+        r.changed
+          ? `Neue Konfiguration aktiv (${r.hash}). Laufende Welten übernehmen sie beim nächsten Start.`
+          : 'Konfiguration unverändert.',
+      );
+      await loadInfo();
+    } catch (err) {
+      if (err instanceof RequestError) {
+        reloadError = err.message;
+        reloadProblems = err.body.problems ?? [];
+      } else reloadError = 'Neu laden fehlgeschlagen.';
+    }
+  }
 
   const uptime = (s: number) => `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
 
@@ -49,6 +72,8 @@
     <dl class="panel facts">
       <dt>Spieler online</dt>
       <dd>{info.onlinePlayers}</dd>
+      <dt>Laufende Welten</dt>
+      <dd>{info.activeWorlds}</dd>
       <dt>Laufzeit</dt>
       <dd>{uptime(info.uptimeSeconds)}</dd>
       <dt>Node.js</dt>
@@ -59,6 +84,23 @@
       <dd>{info.configOverrides.length ? info.configOverrides.join(', ') : 'keine'}</dd>
     </dl>
   {/if}
+
+  <div class="panel pw">
+    <h3>Balancing-Konfiguration</h3>
+    <p class="muted">
+      Liest die YAML-Dateien neu (Standardwerte im Image plus <code>config-overrides</code>).
+      Ungültige Dateien werden abgelehnt, die bisherige Konfiguration bleibt dann aktiv.
+    </p>
+    {#if reloadError}
+      <div class="error-box" role="alert">
+        {reloadError}
+        {#if reloadProblems.length}<ul>
+            {#each reloadProblems as p (p)}<li>{p}</li>{/each}
+          </ul>{/if}
+      </div>
+    {/if}
+    <button class="btn reload" onclick={reload}>Konfiguration neu laden</button>
+  </div>
 
   <form class="panel pw" onsubmit={change} novalidate>
     <h3>Eigenes Admin-Passwort ändern</h3>
@@ -101,6 +143,9 @@
   }
   dd {
     margin: 0;
+  }
+  .reload {
+    justify-self: start;
   }
   .pw {
     display: grid;

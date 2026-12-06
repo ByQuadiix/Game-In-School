@@ -66,6 +66,7 @@ export class IsoScene {
   private readonly resizeObserver: ResizeObserver;
   private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   private drag: { x: number; y: number; target: Vector3 } | null = null;
+  private statusLed: Mesh | null = null;
 
   constructor(
     private readonly container: HTMLElement,
@@ -124,6 +125,13 @@ export class IsoScene {
     this.target.set(this.opts.width / 2, 0.6, this.opts.depth / 2);
     this.zoomIndex = DEFAULT_ZOOM;
     this.updateProjection();
+    this.requestRender();
+  }
+
+  /** Colours the rack's status LED (null = off). */
+  setStatusLed(color: number | null): void {
+    if (!this.statusLed) return;
+    (this.statusLed.material as MeshBasicMaterial).color.setHex(color ?? PALETTE.rackSlot);
     this.requestRender();
   }
 
@@ -301,6 +309,7 @@ export class IsoScene {
     led.name = 'led_status';
     led.position.set(0.2, 1.75, 0.51);
     rack.add(led);
+    this.statusLed = led;
     rack.position.set(x + 0.3, 0, z + 0.5);
     return rack;
   }

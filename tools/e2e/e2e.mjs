@@ -35,7 +35,13 @@ try {
   await admin.fill('#c-name', 'Anna Test');
   await admin.fill('#c-pass', 'abc');
   await sleep(200);
-  console.log('Validierung:', (await admin.text('form.create')).split('\n').filter((l) => l.startsWith('Mindestens')).join(' | '));
+  console.log(
+    'Validierung:',
+    (await admin.text('form.create'))
+      .split('\n')
+      .filter((l) => l.startsWith('Mindestens'))
+      .join(' | '),
+  );
   await admin.fill('#c-pass', temp);
   await admin.eval(`document.querySelector('form.create button[type=submit]').click()`);
   await admin.waitFor(`document.body.innerText.includes('Zugangsdaten für')`);
@@ -60,7 +66,13 @@ try {
   await game.fill('#current', temp);
   await game.fill('#next', 'kurz');
   await sleep(200);
-  console.log('Regeln:', (await game.text('form')).split('\n').filter((l) => l.startsWith('Mindestens')).join(' | '));
+  console.log(
+    'Regeln:',
+    (await game.text('form'))
+      .split('\n')
+      .filter((l) => l.startsWith('Mindestens'))
+      .join(' | '),
+  );
   await game.shot(`${OUT}/3-game-password.png`);
   await game.fill('#next', final);
   await game.fill('#repeat', final);
@@ -87,9 +99,11 @@ try {
   await admin.waitFor(`document.body.innerText.includes('online')`);
   const row = `[...document.querySelectorAll('tbody tr')].find((tr) => tr.innerText.includes('${user}'))`;
   console.log('Admin-Zeile:', (await admin.eval(`${row}.innerText`)).replace(/\s+/g, ' '));
-  await admin.eval(`[...${row}.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Sperren').click()`);
+  await admin.eval(
+    `[...${row}.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Sperren').click()`,
+  );
   await game.waitFor(`document.body.innerText.includes('gesperrt')`, 5000);
-  console.log('Spieler sieht:', (await game.text('.notice')));
+  console.log('Spieler sieht:', await game.text('.notice'));
   await game.shot(`${OUT}/6-game-locked.png`);
 
   step('Protokoll');

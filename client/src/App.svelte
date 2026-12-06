@@ -3,7 +3,10 @@
   import { onMount } from 'svelte';
   import ChangePassword from './components/ChangePassword.svelte';
   import GameView from './components/GameView.svelte';
+  import Lobby from './components/Lobby.svelte';
   import Login from './components/Login.svelte';
+  import { Game } from './lib/game.svelte.ts';
+  import { GameConnection } from './net/connection.svelte.ts';
   import SceneView from './components/SceneView.svelte';
   import { api, RequestError } from './lib/api.ts';
 
@@ -11,6 +14,27 @@
   let view = $state<View>('loading');
   let me = $state<MeResponse | null>(null);
   let notice = $state<string | null>(null);
+  let game = $state<Game | null>(null);
+  let conn = $state<GameConnection | null>(null);
+
+  /** One connection from login to logout; lobby and game share it. */
+  function connect() {
+    disconnect();
+    const g = new Game();
+    const c = new GameConnection({
+      onMessage: (m) => g.handle(m),
+      onFinalClose: (code) => kicked(code),
+    });
+    g.conn = c;
+    game = g;
+    conn = c;
+    c.start();
+  }
+  function disconnect() {
+    conn?.stop();
+    conn = null;
+    game = null;
+  }
 
   const KICK_TEXT: Record<number, string> = {
     [CloseCode.replaced]:
@@ -24,6 +48,7 @@
     me = m;
     notice = null;
     view = m.mustChangePassword ? 'password' : 'game';
+    if (view === 'game') connect();
   }
 
   async function check() {
@@ -36,6 +61,7 @@
   }
 
   async function logout() {
+    disconnect();
     try {
       await api('POST', '/api/logout', {});
     } catch {
@@ -46,6 +72,7 @@
   }
 
   function kicked(code: number) {
+    disconnect();
     if (code === CloseCode.passwordChangeRequired && me) {
       view = 'password';
       return;
@@ -58,8 +85,12 @@
   onMount(check);
 </script>
 
-{#if view === 'game' && me}
-  <GameView {me} onlogout={logout} onkicked={kicked} />
+{#if view === 'game' && me && game && conn}
+  {#if game.joined && game.view}
+    <GameView {me} {game} {conn} onlogout={logout} />
+  {:else}
+    <Lobby {me} {game} onlogout={logout} />
+  {/if}
 {:else}
   <div class="entry">
     <SceneView shiftX={0.17} />

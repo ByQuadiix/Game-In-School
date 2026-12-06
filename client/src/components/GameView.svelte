@@ -1,15 +1,24 @@
 <script lang="ts">
   import type { MeResponse } from '@ki-firma/shared';
-  import { onDestroy, onMount } from 'svelte';
-  import { GameConnection } from '../net/connection.svelte.ts';
+  import type { Speed } from '@ki-firma/shared/sim';
+  import type { Game } from '../lib/game.svelte.ts';
+  import { eur, gameTime } from '../lib/texts.ts';
+  import type { GameConnection } from '../net/connection.svelte.ts';
+  import { PALETTE } from '../render/palette.ts';
   import type { IsoScene, SceneStats } from '../render/iso-scene.ts';
+  import Finance from './panels/Finance.svelte';
+  import Log from './panels/Log.svelte';
+  import Servers from './panels/Servers.svelte';
+  import Service from './panels/Service.svelte';
+  import Shop from './panels/Shop.svelte';
   import SceneView from './SceneView.svelte';
 
   let {
     me,
+    game,
+    conn,
     onlogout,
-    onkicked,
-  }: { me: MeResponse; onlogout: () => void; onkicked: (code: number) => void } = $props();
+  }: { me: MeResponse; game: Game; conn: GameConnection; onlogout: () => void } = $props();
 
   const debug = new URLSearchParams(location.search).has('debug');
   let scene = $state<IsoScene | null>(null);
@@ -18,9 +27,48 @@
   let canZoomIn = $state(false);
   let canZoomOut = $state(false);
 
-  const conn = new GameConnection({ onFinalClose: (code) => onkicked(code) });
-  onMount(() => conn.start());
-  onDestroy(() => conn.stop());
+  type Tab = 'servers' | 'shop' | 'service' | 'finance' | 'log';
+  const TABS: { id: Tab; label: string }[] = [
+    { id: 'servers', label: 'Server' },
+    { id: 'shop', label: 'Einkauf' },
+    { id: 'service', label: 'Dienst' },
+    { id: 'finance', label: 'Finanzen' },
+    { id: 'log', label: 'Ereignisse' },
+  ];
+  let tab = $state<Tab>('servers');
+
+  const view = $derived(game.view!);
+  const company = $derived(view.company);
+  const SPEEDS: { speed: Speed; label: string; key: string }[] = [
+    { speed: 0, label: 'Pause', key: 'Leertaste' },
+    { speed: 1, label: '1×', key: '1' },
+    { speed: 2, label: '2×', key: '2' },
+    { speed: 4, label: '4×', key: '3' },
+  ];
+  let lastRunning: Speed = 1;
+  $effect(() => {
+    if (game.speed > 0) lastRunning = game.speed;
+  });
+
+  // Rack LED shows the overall server state.
+  $effect(() => {
+    const servers = company.sites.flatMap((s) => s.racks.flatMap((r) => r.servers));
+    const color = servers.some((s) => s.status === 'overheated')
+      ? 0xc8412f
+      : servers.some((s) => s.status === 'throttled')
+        ? PALETTE.ledWarn
+        : servers.some((s) => s.on)
+          ? PALETTE.ledOk
+          : null;
+    scene?.setStatusLed(color);
+  });
+
+  // Toast for action errors.
+  $effect(() => {
+    if (!game.error) return;
+    const t = setTimeout(() => (game.error = null), 4500);
+    return () => clearTimeout(t);
+  });
 
   function syncZoom() {
     canZoomIn = scene?.canZoom(1) ?? false;
@@ -42,9 +90,15 @@
 
   function onkey(e: KeyboardEvent) {
     const el = e.target as HTMLElement;
-    if (el.closest('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (el.closest('input, textarea, select, button') || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
-    if (k === 'q') scene?.rotate(-1);
+    if (k === ' ') {
+      e.preventDefault();
+      game.setSpeed(game.speed === 0 ? lastRunning : 0);
+    } else if (k === '1') game.setSpeed(1);
+    else if (k === '2') game.setSpeed(2);
+    else if (k === '3') game.setSpeed(4);
+    else if (k === 'q') scene?.rotate(-1);
     else if (k === 'e') scene?.rotate(1);
     else if (k === '+' || k === '=') zoom(1);
     else if (k === '-') zoom(-1);
@@ -67,138 +121,179 @@
 <div class="game">
   <header class="bar">
     <div class="who">
-      <strong>{me.displayName}</strong>
-      <span class="garage">Garage</span>
+      <strong>{company.name}</strong>
+      <span class="muted">{me.displayName}</span>
+    </div>
+    <div class="clock" aria-live="off">
+      <span class="time">{gameTime(view.tick)}</span>
+      <span class="money" class:neg={company.money < 0}>{eur(company.money)}</span>
+    </div>
+    <div class="speeds" role="group" aria-label="Spieltempo">
+      {#each SPEEDS as s (s.speed)}
+        <button
+          class="speed"
+          aria-pressed={game.speed === s.speed}
+          title="{s.label} (Taste {s.key})"
+          onclick={() => game.setSpeed(s.speed)}
+        >
+          {s.label}
+        </button>
+      {/each}
     </div>
     <div class="status" data-state={conn.status} role="status" aria-live="polite">
       <span class="dot" aria-hidden="true"></span>{statusText}
     </div>
+    <button class="btn small" onclick={() => game.leave()}>Spielstände</button>
     <button class="btn small" onclick={onlogout}>Abmelden</button>
   </header>
 
-  <main class="stage">
-    <SceneView
-      interactive
-      onready={ready}
-      onviewchange={syncZoom}
-      onstats={debug ? (s) => (stats = s) : undefined}
-    />
+  <div class="main">
+    <section class="stage" aria-label="Garage">
+      <SceneView
+        interactive
+        onready={ready}
+        onviewchange={syncZoom}
+        onstats={debug ? (s) => (stats = s) : undefined}
+      />
 
-    {#if noWebGL}
-      <div class="panel message">
-        <h2>3D-Ansicht nicht verfügbar</h2>
-        <p>
-          Dieser Browser bietet kein WebGL2. Das Spiel wird später auch ohne 3D-Ansicht spielbar
-          sein. Prüfe bis dahin, ob in Chrome die Hardwarebeschleunigung eingeschaltet ist.
-        </p>
-      </div>
-    {/if}
+      {#if game.speed === 0}<div class="paused" aria-hidden="true">Pause</div>{/if}
 
-    {#if conn.status === 'reconnecting'}
-      <div class="panel banner" role="alert">
-        Verbindung zum Server unterbrochen. Neuer Versuch läuft, dein Spielstand liegt sicher auf
-        dem Server.
-      </div>
-    {/if}
+      {#if noWebGL}
+        <div class="panel message">
+          <h2>3D-Ansicht nicht verfügbar</h2>
+          <p>Dieser Browser bietet kein WebGL2. Spielen geht trotzdem über die Leiste rechts.</p>
+        </div>
+      {/if}
 
-    {#if scene}
-      <div class="controls panel" role="toolbar" aria-label="Kamera">
-        <button
-          class="icon-btn"
-          title="Nach links drehen (Q)"
-          aria-label="Nach links drehen"
-          onclick={() => scene?.rotate(-1)}
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" />
-          </svg>
-        </button>
-        <button
-          class="icon-btn"
-          title="Nach rechts drehen (E)"
-          aria-label="Nach rechts drehen"
-          onclick={() => scene?.rotate(1)}
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path d="M21 12a9 9 0 1 1-3-6.7" /><path d="M21 4v5h-5" />
-          </svg>
-        </button>
-        <span class="sep" aria-hidden="true"></span>
-        <button
-          class="icon-btn"
-          title="Hineinzoomen (+)"
-          aria-label="Hineinzoomen"
-          disabled={!canZoomIn}
-          onclick={() => zoom(1)}
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-          >
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-        </button>
-        <button
-          class="icon-btn"
-          title="Herauszoomen (-)"
-          aria-label="Herauszoomen"
-          disabled={!canZoomOut}
-          onclick={() => zoom(-1)}
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-          >
-            <path d="M5 12h14" />
-          </svg>
-        </button>
-        <button
-          class="icon-btn"
-          title="Ansicht zurücksetzen (0)"
-          aria-label="Ansicht zurücksetzen"
-          onclick={resetView}
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
-          </svg>
-        </button>
-      </div>
-    {/if}
+      {#if conn.status === 'reconnecting'}
+        <div class="panel banner" role="alert">
+          Verbindung zum Server unterbrochen. Neuer Versuch läuft, dein Spielstand liegt sicher auf
+          dem Server.
+        </div>
+      {/if}
 
-    {#if debug && stats}
-      <pre class="debug">Draw-Calls {stats.drawCalls}
+      {#if scene}
+        <div class="controls panel" role="toolbar" aria-label="Kamera">
+          <button
+            class="icon-btn"
+            title="Nach links drehen (Q)"
+            aria-label="Nach links drehen"
+            onclick={() => scene?.rotate(-1)}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" />
+            </svg>
+          </button>
+          <button
+            class="icon-btn"
+            title="Nach rechts drehen (E)"
+            aria-label="Nach rechts drehen"
+            onclick={() => scene?.rotate(1)}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M21 12a9 9 0 1 1-3-6.7" /><path d="M21 4v5h-5" />
+            </svg>
+          </button>
+          <span class="sep" aria-hidden="true"></span>
+          <button
+            class="icon-btn"
+            title="Hineinzoomen (+)"
+            aria-label="Hineinzoomen"
+            disabled={!canZoomIn}
+            onclick={() => zoom(1)}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+            >
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          </button>
+          <button
+            class="icon-btn"
+            title="Herauszoomen (-)"
+            aria-label="Herauszoomen"
+            disabled={!canZoomOut}
+            onclick={() => zoom(-1)}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+            >
+              <path d="M5 12h14" />
+            </svg>
+          </button>
+          <button
+            class="icon-btn"
+            title="Ansicht zurücksetzen (0)"
+            aria-label="Ansicht zurücksetzen"
+            onclick={resetView}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+            </svg>
+          </button>
+        </div>
+      {/if}
+
+      {#if debug && stats}
+        <pre class="debug">Draw-Calls {stats.drawCalls}
 Dreiecke  {stats.triangles}
 Frame     {stats.frameMs.toFixed(2)} ms
 Pixelratio {scene?.renderer.getPixelRatio().toFixed(2)}</pre>
-    {/if}
-  </main>
+      {/if}
+    </section>
+
+    <aside class="side">
+      <nav class="tabs" aria-label="Bereiche">
+        {#each TABS as t (t.id)}
+          <button
+            class="tab"
+            aria-current={tab === t.id ? 'page' : undefined}
+            onclick={() => (tab = t.id)}
+          >
+            {t.label}
+          </button>
+        {/each}
+      </nav>
+      <div class="side-body">
+        {#if tab === 'servers'}<Servers {game} />
+        {:else if tab === 'shop'}<Shop {game} />
+        {:else if tab === 'service'}<Service {game} />
+        {:else if tab === 'finance'}<Finance {game} />
+        {:else}<Log {game} />{/if}
+      </div>
+    </aside>
+  </div>
+
+  {#if game.error}<div class="toast" role="alert">{game.error}</div>{/if}
 </div>
 
 <style>
@@ -214,15 +309,51 @@ Pixelratio {scene?.renderer.getPixelRatio().toFixed(2)}</pre>
     padding: var(--s2) var(--s4);
     background: var(--panel);
     border-bottom: 1px solid var(--panel-edge);
+    flex-wrap: wrap;
   }
   .who {
     display: flex;
     align-items: baseline;
     gap: var(--s3);
-    margin-right: auto;
   }
-  .garage {
-    color: var(--ink-soft);
+  .clock {
+    display: flex;
+    align-items: baseline;
+    gap: var(--s4);
+    margin-left: auto;
+    font-weight: 600;
+  }
+  .money.neg {
+    color: var(--bad);
+  }
+  .speeds {
+    display: inline-flex;
+    border: 1px solid var(--panel-edge);
+    border-radius: var(--radius-control);
+    overflow: hidden;
+  }
+  .speed {
+    min-height: 36px;
+    min-width: 48px;
+    padding: 0 var(--s2);
+    border: 0;
+    border-right: 1px solid var(--panel-edge);
+    background: #fff;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .speed:last-child {
+    border-right: 0;
+  }
+  .speed[aria-pressed='true'] {
+    background: var(--led);
+    color: var(--led-ink);
+  }
+  .speed:focus-visible,
+  .tab:focus-visible {
+    outline: none;
+    box-shadow: var(--focus);
   }
   .status {
     display: flex;
@@ -243,9 +374,58 @@ Pixelratio {scene?.renderer.getPixelRatio().toFixed(2)}</pre>
   .status[data-state='closed'] .dot {
     background: var(--bad);
   }
+  .main {
+    display: grid;
+    grid-template-columns: 1fr minmax(340px, 420px);
+    min-height: 0;
+  }
   .stage {
     position: relative;
     overflow: hidden;
+  }
+  .paused {
+    position: absolute;
+    top: var(--s4);
+    left: var(--s4);
+    padding: var(--s1) var(--s3);
+    background: rgb(34 38 46 / 0.75);
+    color: #fff;
+    border-radius: var(--radius-control);
+    font-weight: 600;
+  }
+  .side {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    min-height: 0;
+    background: var(--panel);
+    border-left: 1px solid var(--panel-edge);
+  }
+  .tabs {
+    display: flex;
+    gap: var(--s1);
+    padding: 0 var(--s3);
+    border-bottom: 1px solid var(--panel-edge);
+    overflow-x: auto;
+  }
+  .tab {
+    min-height: 44px;
+    padding: 0 var(--s2);
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: none;
+    font: inherit;
+    font-weight: 600;
+    color: var(--ink-soft);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .tab[aria-current='page'] {
+    color: var(--ink);
+    border-bottom-color: var(--led);
+  }
+  .side-body {
+    overflow-y: auto;
+    padding: var(--s4);
   }
   .controls {
     position: absolute;
@@ -294,5 +474,17 @@ Pixelratio {scene?.renderer.getPixelRatio().toFixed(2)}</pre>
     color: #fff;
     border-radius: var(--radius-control);
     font-size: 12px;
+  }
+  .toast {
+    position: fixed;
+    bottom: var(--s4);
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: min(560px, calc(100% - 32px));
+    padding: var(--s3) var(--s4);
+    background: var(--ink);
+    color: #fff;
+    border-radius: var(--radius-control);
+    z-index: 10;
   }
 </style>
