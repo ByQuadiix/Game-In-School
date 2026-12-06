@@ -22,7 +22,8 @@ Arbeitsweise, Umgebung, Fallstricke und Konventionen.
   **Mindestsystem: [`docs/MINDESTSYSTEM.md`](docs/MINDESTSYSTEM.md)** (Intel UHD 630, überall 60 FPS).
   **2026-12-05:** Dev-Laptop eingerichtet und geprüft (Abschnitt 4.2). **M1 (Fundament) fertig** auf
   Branch `m1-fundament` (noch nicht auf `main`): Monorepo, Server mit Auth/Admin/WebSocket, CLI,
-  Backups, Spiel-Client mit leerer 3D-Garage, Admin-Panel, Docker. Details und Offenes: Abschnitt 6.
+  Backups, Spiel-Client mit leerer 3D-Garage, Admin-Panel, Docker. Läuft im Homelab hinter Zoraxy
+  (vom User am 2026-12-06 bestätigt). Details und Offenes: Abschnitt 6.
   **Nächster Schritt: M2** (Simulationskern), vorher Plan mit dem User abstimmen.
 
 ---
@@ -225,12 +226,16 @@ WebSocket inkl. Ersetzen/Sperren/Heartbeat, Admin-API, Backup, Konfig-Lader). Br
 (`tools/e2e/`) gegen gebauten Server **und** Docker-Container. Reconnect über Container-Neustart
 (~1,6 s, Sitzung bleibt). 60 FPS bei CPU ×4, 1920×1080. Image 467 MB, Start bis healthy < 10 s.
 
-**Noch offen / vom User zu testen:**
-- Deployment im Homelab hinter Zoraxy (VPS + WireGuard): `TRUSTED_PROXIES`, echte Client-IP im
-  Protokoll, WebSocket über `wss://ai-game.quadiix.net`.
-- CLI-Passworteingabe im Terminal (TTY, `docker compose exec` ohne `-T`) ist nur über Pipe getestet.
-- Build an einem Schul-PC öffnen (Login + Szene).
-- Admin-Domain ist [Annahme] `admin.ai-game.quadiix.net`.
+**Vom User bestätigt (2026-12-06):**
+- Läuft im Homelab hinter Zoraxy (VPS + WireGuard); das Admin-Protokoll zeigt echte Client-IPs
+  (nicht die WireGuard-/VPS-Adresse), `TRUSTED_PROXIES` stimmt also.
+- Erster Admin per CLI im Container angelegt (TTY-Passworteingabe funktioniert), Spieler-Login klappt.
+- Seite öffnet sich über die Domain.
+
+**Noch offen:**
+- Build an einem Schul-PC öffnen (Login + Szene + WebSocket durch das Schulnetz).
+- Admin-Domain ist weiterhin [Annahme] `admin.ai-game.quadiix.net` (User hat nicht widersprochen,
+  aber auch nicht bestätigt).
 - Snapshots (anlegen/wiederherstellen/exportieren) und „Konfig neu laden“: in M2 (vereinbart).
 
 ### M2–M3: Simulationskern und MVP (Phase 1 spielbar)
