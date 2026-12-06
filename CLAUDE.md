@@ -285,6 +285,23 @@ will 1–2 h für Phase 1. → **Auftrag für M3 (User 2026-12-06):** mit Elektr
 Influencer), 1 Bot (BilligByte), Schwierigkeit wirkt, 3D-Garage mit Servern im Rack, Neues-Spiel-Dialog,
 Dashboard, Tutorial-Hinweise. **Plus Balancing Phase 1 (Pacing 1–2 h, siehe oben).**
 
+**Plan mit dem User abgestimmt (2026-12-06, alle Defaults):**
+1. Pacing über **Garagen-Ausbau** (Anschluss 3 → 5 → 8 kW, Klimagerät, 2. Rack, USV nach R1) – kleine
+   Konzept-Erweiterung.
+2. **Fine-Tuning (M1)** braucht Datenpunkte (entstehen aus bedienten Anfragen) und Trainings-Rechenzeit
+   (Regler „x % der Rechenleistung fürs Training“, fehlt dann den Kunden).
+3. **Forschungspunkte** in Phase 1 nur vom Gründer (~1 FP/h), ein Knoten nach dem anderen,
+   Mitarbeiter erst M4.
+4. **Ereignis-Popup** wie Konzept: Zeit läuft bei 1× weiter, Countdown, Standardausgang.
+5. **Qualitätsstufen** manuell (Default „Mittel“), Auto-Benchmark erst M6.
+6. **Kein 2D-Fallback** in M3 (Panels reichen ohne WebGL), 2D-Draufsicht M6.
+7. **3D-Modelle prozedural**; Blender erst M9 (oder wenn der User es wünscht).
+8. **Pacing-Ziel** ~1,5 h bei 1× (~225 Spieltage) bis die Garage ausgereizt ist.
+9. Branch `m3-mvp`, Push nach jedem Schritt, kein PR.
+
+Reihenfolge: 1 Ereignisse, 2 Forschung, 3 Garagen-Ausbau, 4 Bot BilligByte, 5 3D-Garage,
+6 Dashboard/Einstieg, 7 Balancing, 8 Abnahme.
+
 **Vor jedem Meilenstein:** kurz den Plan mit dem User abstimmen, wenn etwas vom Konzept abweicht.
 
 ---
