@@ -46,7 +46,7 @@ firm_value:
 
 # Phases (CONCEPT 5.10). Phase 2 starts when the garage is maxed out or at this company value.
 phases:
-  phase2_firm_value: 150000
+  phase2_firm_value: 300000
 
 # Bank loans (CONCEPT 5.8). [Annahme] Limit = share of company value; rate between min and max
 # depending on reputation (100 -> min, 0 -> max).

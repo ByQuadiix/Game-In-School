@@ -49,6 +49,11 @@ const cid = Object.keys(state.companies)[0]!;
 const c = state.companies[cid]!;
 const opts = { ...DEFAULT_DUMMY, price: Number(args.price), reserve: Number(args.reserve) };
 let fullDay: number | null = null;
+const marks: Record<string, number> = {};
+const mark = (k: string, cond: boolean) => {
+  if (cond && marks[k] === undefined) marks[k] = Math.floor(state.tick / 24);
+};
+const VALUE_MARKS = [500_000, 1_000_000, 2_000_000];
 
 const t0 = performance.now();
 for (let h = 0; h < days * 24; h++) {
@@ -56,6 +61,13 @@ for (let h = 0; h < days * 24; h++) {
   tick(state, config);
   if (fullDay === null && c.log.some((l) => l.code === 'milestone_garage_full'))
     fullDay = Math.floor(state.tick / 24);
+  mark('phase2', c.phase >= 2);
+  mark(
+    'colocation',
+    c.sites.some((st) => st.type !== 'garage'),
+  );
+  mark('own_model', Object.keys(c.ownModels).length > 0);
+  for (const v of VALUE_MARKS) mark(`value_${v}`, c.firmValue >= v);
 }
 const ms = performance.now() - t0;
 
@@ -120,6 +132,37 @@ console.log(
 );
 console.log(
   `Garage ausgereizt: ${fullDay === null ? 'nicht erreicht' : `Tag ${fullDay} (${((fullDay * 24 * config.economy.tick_ms_at_1x) / 3_600_000).toFixed(2)} h Echtzeit bei 1×)`}`,
+);
+const hoursAt1x = (day: number | undefined) =>
+  day === undefined
+    ? 'nicht erreicht'
+    : `Tag ${day} (${((day * 24 * config.economy.tick_ms_at_1x) / 3_600_000).toFixed(2)} h)`;
+console.log(
+  `Phase 2: ${hoursAt1x(marks.phase2)}, Rechenzentrum: ${hoursAt1x(marks.colocation)}, eigenes Modell: ${hoursAt1x(marks.own_model)}`,
+);
+console.log(
+  `Firmenwert ${VALUE_MARKS.map((v) => `${v / 1e6} Mio.: ${hoursAt1x(marks[`value_${v}`])}`).join(', ')}; Ende ${c.firmValue.toFixed(0)} €`,
+);
+const byService: Record<string, number> = {};
+let contractRev = 0;
+let penalties = 0;
+let salaries = 0;
+for (const d of c.history) {
+  for (const [svc, v] of Object.entries(d.byService ?? {}))
+    byService[svc] = (byService[svc] ?? 0) + v.revenue;
+  contractRev += d.contractRevenue ?? 0;
+  penalties += d.penalties ?? 0;
+  salaries += d.salaries ?? 0;
+}
+console.log(
+  `Umsatz je Dienst: ${Object.entries(byService)
+    .map(([k, v]) => `${k} ${v.toFixed(0)} €`)
+    .join(
+      ', ',
+    )}; Verträge ${contractRev.toFixed(0)} €, Strafen ${penalties.toFixed(0)} €, Gehälter ${salaries.toFixed(0)} €`,
+);
+console.log(
+  `Spieler: Standorte ${c.sites.map((st) => `${st.type}(${st.racks.length})`).join(' ')}, Server ${c.sites.flatMap((st) => st.racks.flatMap((r) => r.servers)).length}, Personal ${JSON.stringify(c.staff)}, Modelle ${JSON.stringify(c.ownModels)}, Schulden ${c.loans.reduce((a, l) => a + l.principal, 0).toFixed(0)} €, Status ${c.status}`,
 );
 for (const b of Object.values(state.companies).filter((x) => x.controller.kind === 'bot')) {
   const bs = b.sites.flatMap((st) => st.racks.flatMap((r) => r.servers));

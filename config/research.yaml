@@ -94,10 +94,10 @@ nodes:
       nachdem, wie das Training läuft. Klein und sparsam (9 GB, schnell). Erhöht den Firmenwert.
     tier: 3
     kind: training
-    cost_fp: 600
-    duration_days: 8
-    training_ce_hours: 20000
-    data_points: 50000
+    cost_fp: 1500
+    duration_days: 12
+    training_ce_hours: 250000
+    data_points: 150000
     from_phase: 2
     requires: [M2]
     effects:
@@ -109,10 +109,10 @@ nodes:
       Ein eigenes Bildmodell trainieren. Qualität 48–58, nur für euch. Erhöht den Firmenwert.
     tier: 3
     kind: training
-    cost_fp: 500
-    duration_days: 6
-    training_ce_hours: 15000
-    data_points: 30000
+    cost_fp: 1200
+    duration_days: 10
+    training_ce_hours: 180000
+    data_points: 100000
     from_phase: 2
     requires: [M2]
     effects:

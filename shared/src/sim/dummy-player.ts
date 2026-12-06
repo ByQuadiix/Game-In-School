@@ -1,10 +1,15 @@
 import type { GameConfig } from '../config/schemas.ts';
+import { companyStep } from './bots.ts';
+import type { Catalog } from './catalog.ts';
+import { serviceQualities } from './services.ts';
 import { applyAction, siteMaxPowerW, type Action } from './actions.ts';
 import { catalog } from './catalog.ts';
 import { researchState } from './research.ts';
 import { serverStats, wallPowerW } from './server.ts';
 import { siteSpec } from './site.ts';
-import { HOURS_PER_DAY, type Server, type WorldState } from './types.ts';
+import { HOURS_PER_DAY, type Company, type Server, type WorldState } from './types.ts';
+
+type Personality = GameConfig['bots']['personalities'][number];
 
 /**
  * Reference player with a fixed, average strategy (CONCEPT 8.5) for the headless
@@ -24,6 +29,66 @@ export const DEFAULT_DUMMY: DummyOptions = { price: 0.9, reserve: 1500, expandAt
 
 const RESEARCH_ORDER = ['E1', 'R1', 'E2', 'R4', 'M1'];
 
+/**
+ * Phase 2: an average player's strategy as a "personality" for the shared decision logic
+ * (bots.ts companyStep): colocation when the garage is full, a small team, all three
+ * services, research towards the own model; fixed prices, no random mistakes.
+ */
+function reference(opts: DummyOptions): Personality {
+  return {
+    id: 'reference',
+    name: 'Referenz',
+    description: '',
+    undercut: 1,
+    min_price_mul: 0,
+    follow_competitors: false,
+    base_price_mul: 1,
+    expand_at_utilization: opts.expandAt,
+    cash_reserve: opts.reserve * 3,
+    gpu: 'gpu_vx16',
+    gpu_fallback: 'gpu_vx8_used',
+    research: [...RESEARCH_ORDER, 'B0', 'M2', 'E4', 'B1', 'M3', 'R2', 'E3', 'M7', 'B3', 'R8'],
+    models: [
+      'own_7b',
+      'fjord_coder_14b',
+      'fjord_14b',
+      'kiwi_8b',
+      'own_image',
+      'pinsel_diffusion_2',
+    ],
+    services: { chat: 0.6, code: 0.3, image: 0.1 },
+    staff: { researcher: 2, technician: 1, sales: 1, support: 1 },
+    colocation: 'colo_hafen',
+  };
+}
+
+function phase2Step(state: WorldState, c: Company, cat: Catalog, opts: DummyOptions): void {
+  const act = (a: Action) => applyAction(state, c.id, a, cat.config);
+  // Contracts: take service offers that fit into free capacity, one training job at a time.
+  const q = serviceQualities(c, cat, state.tick);
+  for (const o of [...c.contracts.offers]) {
+    if (o.kind === 'training') {
+      if (!c.contracts.active.some((x) => x.kind === 'training'))
+        act({ type: 'acceptContract', offerId: o.id });
+      continue;
+    }
+    const h = c.lastHour.byService[o.service!];
+    const reserved = c.contracts.active
+      .filter((x) => x.service === o.service)
+      .reduce((a, x) => a + (x.volume ?? 0), 0);
+    const free = (h?.capacity ?? 0) - reserved;
+    if ((q[o.service!] ?? 0) >= (o.minQuality ?? 0) && free >= (o.volume ?? 0) * 1.3)
+      act({ type: 'acceptContract', offerId: o.id });
+  }
+  if (state.tick % 6 !== 0) return;
+  companyStep(state, c, cat, reference(opts), {
+    noise: 0,
+    delay: 0,
+    floorMul: 1,
+    fixedPrices: { chat: opts.price, code: opts.price * 1.5, image: opts.price * 4.4 },
+  });
+}
+
 export function dummyPlayerStep(
   state: WorldState,
   companyId: string,
@@ -34,6 +99,7 @@ export function dummyPlayerStep(
   const c = state.companies[companyId];
   if (!c) return;
   const act = (a: Action) => applyAction(state, companyId, a, config);
+  if (c.phase >= 2) return phase2Step(state, c, cat, opts);
   const site = c.sites[0]!;
   const spec = siteSpec(site, cat);
   const heOf = (s: Server) => cat.componentOf(s.chassis.componentId, 'chassis')?.height_units ?? 0;

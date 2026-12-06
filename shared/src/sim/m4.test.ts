@@ -69,7 +69,7 @@ describe('phases', () => {
     expect(
       act(s, cid, { type: 'buyComponent', componentId: 'gpu_nb24', quantity: 1 }, cfg),
     ).toMatchObject({ code: 'not_available', params: { phase: 2 } });
-    c.money = 200_000;
+    c.money = cfg.economy.phases.phase2_firm_value + 50_000;
     const alerts = run(s, 24, cfg);
     expect(c.phase).toBe(2);
     expect(alerts).toContainEqual({ companyId: cid, code: 'phase' });

@@ -413,8 +413,10 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
       }
     }
 
-    const interest = chargeInterest(c);
-    const salaries = paySalaries(c, cat);
+    // A bankrupt company is out of the game: no more rent, salaries or interest.
+    if (c.status === 'bankrupt') rent = 0;
+    const interest = c.status === 'bankrupt' ? 0 : chargeInterest(c);
+    const salaries = c.status === 'bankrupt' ? 0 : paySalaries(c, cat);
     const cost = powerCost + rent + interest + salaries;
     c.money += revenue - powerCost - rent;
 

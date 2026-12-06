@@ -1,6 +1,7 @@
 import type { GameConfig, ServiceId, StaffRole } from '../config/schemas.ts';
 import { applyAction, siteMaxPowerW, type Action } from './actions.ts';
 import type { Catalog } from './catalog.ts';
+import { debt, loanHeadroom } from './finance.ts';
 import { modMul } from './modifiers.ts';
 import { researchState } from './research.ts';
 import { rngNext } from './rng.ts';
@@ -84,8 +85,39 @@ export function botStep(state: WorldState, c: Company, cat: Catalog): void {
   const p: Personality | undefined = cfg.bots.personalities.find((x) => x.id === personalityId);
   const level = cfg.difficulty.levels[state.settings.difficulty];
   if (!p || !level) return;
+  companyStep(state, c, cat, p, {
+    noise: level.bot_decision_noise,
+    delay: level.bot_info_advantage ? 0 : level.bot_reaction_delay_hours,
+    floorMul: level.bot_price_floor_mul,
+  });
+}
+
+export interface StepOptions {
+  /** Share of wrong decisions and price noise (difficulty). */
+  noise: number;
+  /** Hours until competitor prices are seen. */
+  delay: number;
+  /** Price floor as a multiple of the own unit cost. */
+  floorMul: number;
+  /** Fixed prices per service instead of the price logic (reference player). */
+  fixedPrices?: Record<string, number>;
+}
+
+/**
+ * One decision round of a company that follows a personality: maintenance, prices,
+ * research, staff, growth (bots; the headless reference player in phase 2).
+ */
+export function companyStep(
+  state: WorldState,
+  c: Company,
+  cat: Catalog,
+  p: Personality,
+  o: StepOptions,
+): void {
+  const cfg = cat.config;
+  if (c.status === 'bankrupt') return;
   const act = (a: Action) => applyAction(state, c.id, a, cfg);
-  const noise = level.bot_decision_noise;
+  const noise = o.noise;
   if (!c.sites.length) return;
   const allServers = () => c.sites.flatMap((st) => st.racks.flatMap((r) => r.servers));
   // Newest sites first: colocation before the garage once there is one.
@@ -132,13 +164,18 @@ export function botStep(state: WorldState, c: Company, cat: Catalog): void {
 
   // 2. Prices per offered service: undercut what competitors charged `delay` hours ago
   //    (premium bots keep their own level), never below cost.
-  const delay = level.bot_info_advantage ? 0 : level.bot_reaction_delay_hours;
+  const delay = o.delay;
   const yesterday = c.history.at(-1);
   const unitCost =
     yesterday && yesterday.servedMtok > 0
       ? (yesterday.powerCost + yesterday.rent) / yesterday.servedMtok
       : 0;
   for (const svc of cfg.customers.services) {
+    const fixed = o.fixedPrices?.[svc.id];
+    if (fixed !== undefined) {
+      if (c.prices[svc.id] !== fixed) act({ type: 'setPrice', price: fixed, service: svc.id });
+      continue;
+    }
     if (svc.id !== 'chat' && !(c.lastHour.byService[svc.id]?.capacity ?? 0)) continue;
     const others = Object.values(state.companies).filter(
       (o) => o.id !== c.id && (o.lastHour.byService?.[svc.id]?.capacity ?? 0) > 0,
@@ -157,7 +194,7 @@ export function botStep(state: WorldState, c: Company, cat: Catalog): void {
       target = Math.max(target, current * 1.1); // overloaded
     target *= 1 + noise * (rngNext(state.rng) * 2 - 1);
     // Unit cost is measured per million tokens; 1000 images need ~3x the compute (60 vs 18 CE).
-    const costFloor = unitCost * level.bot_price_floor_mul * (svc.id === 'image' ? 3 : 1);
+    const costFloor = unitCost * o.floorMul * (svc.id === 'image' ? 3 : 1);
     // Strategic floor (share of the market price), at most -10 % / +15 % per decision, and
     // never more than three times the market price: no price spirals between bots.
     const floor = Math.max(costFloor, reference * p.min_price_mul, 0.05);
@@ -181,7 +218,16 @@ export function botStep(state: WorldState, c: Company, cat: Catalog): void {
     if (c.trainingReserve !== 0.3) act({ type: 'setTrainingReserve', ratio: 0.3 });
   }
 
-  // 4. Staff (phase 2): hire towards the personality's team when the profit of the last week
+  // 4. Money: a bank loan before the account runs dry for long; repay when rich.
+  if (c.money < 0) {
+    const want = Math.ceil((-c.money + p.cash_reserve) / 1000) * 1000;
+    const amount = Math.min(want, loanHeadroom(c, cat));
+    if (amount >= 100) act({ type: 'takeLoan', amount });
+  } else if (c.loans.length && c.money > p.cash_reserve * 6) {
+    act({ type: 'repayLoan', amount: Math.floor(Math.min(debt(c), c.money - p.cash_reserve * 3)) });
+  }
+
+  // 5. Staff (phase 2): hire towards the personality's team when the profit of the last week
   //    carries the extra salary twice over and three months of it are in the bank. Let the
   //    newest person go when the company loses money.
   const week = c.history.slice(-7);
@@ -211,7 +257,7 @@ export function botStep(state: WorldState, c: Company, cat: Catalog): void {
     }
   }
 
-  // 5. Growth. Noise makes weaker bots miss chances.
+  // 6. Growth. Noise makes weaker bots miss chances.
   if (rngNext(state.rng) < noise) return;
   const servers = allServers();
   if (c.deliveries.length || c.inventory.length || servers.some((s) => !s.on)) return;

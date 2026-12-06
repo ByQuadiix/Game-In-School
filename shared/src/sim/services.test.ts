@@ -47,7 +47,7 @@ function server(s: WorldState, cid: string) {
 describe('services', () => {
   it('has a price per service; text models write code a bit worse', () => {
     const { s, cid, c } = world();
-    expect(c.prices).toEqual({ chat: 0.6, code: 1.3, image: 6 });
+    expect(c.prices).toEqual({ chat: 0.6, code: 1.3, image: 4 });
     expect(act(s, cid, { type: 'setPrice', price: 1.5, service: 'code' })).toEqual({ ok: true });
     expect(c.prices.code).toBe(1.5);
     expect(c.priceLog.at(-1)).toMatchObject({ price: 1.5, service: 'code' });
@@ -169,13 +169,14 @@ describe('phase-2 research and own models', () => {
       { code: 'unknown_model' },
     );
     c.research.completed.push('M1', 'M2');
-    c.dataPoints = 60_000;
+    const m3 = base.research.nodes.find((n) => n.id === 'M3')!;
+    c.dataPoints = m3.data_points + 10_000;
     expect(act(s, cid, { type: 'startResearch', nodeId: 'M3' })).toEqual({ ok: true });
     expect(c.dataPoints).toBe(10_000);
     // Finish the job directly (FP, duration and compute are tested for M1 in m3.test.ts).
-    c.research.active!.fp = 600;
-    c.research.active!.ceHours = 20_000;
-    c.research.active!.startedAt = s.tick - 8 * HOURS_PER_DAY;
+    c.research.active!.fp = m3.cost_fp;
+    c.research.active!.ceHours = m3.training_ce_hours;
+    c.research.active!.startedAt = s.tick - m3.duration_days * HOURS_PER_DAY;
     const before = firmValue(c, cat);
     run(s, 1);
     const own = c.ownModels.own_7b!;
