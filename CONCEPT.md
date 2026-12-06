@@ -1238,7 +1238,7 @@ zweit spielen wollt. Die Architektur lässt das zu.
 
 | # | Frage | Optionen / Empfehlung | Bis |
 |---|---|---|---|
-| D1 | Domain/Subdomains für Spiel und Admin | **Entschieden:** Spiel `ai-game.quadiix.net`; Admin [Annahme] `admin.ai-game.quadiix.net`. Zoraxy läuft auf separatem VPS, per WireGuard verbunden | M0 |
+| D1 | Domain/Subdomains für Spiel und Admin | **Entschieden:** Spiel `ai-game.quadiix.net`; Admin `admin.ai-game.quadiix.net` (bestätigt). Zoraxy läuft auf separatem VPS, per WireGuard verbunden | M0 |
 | D2 | Ergebnis der Diagnose-Seite an Schul-PCs | Entscheidet Qualitäts-Defaults und ob der 2D-Fallback ausgebaut werden muss | M1 |
 | D3 | Spieltitel | Arbeitstitel „KI-Firma“ | M3 |
 | D4 | Geteilte Welt: auch laufen, wenn nur einer online ist? | Empfehlung: nein (A1), optional pro Welt | M7 |

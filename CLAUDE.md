@@ -132,7 +132,7 @@ Arbeit relevant wird, **den User fragen**.
 - Admin-Port 8081 wird in Zoraxy per IP-Allowlist (LAN/VPN) abgeschottet (Annahme A8).
 - Ziel: Alles startet mit `docker compose up -d`. Erster Admin per CLI im Container, kein
   Standardpasswort.
-- Domain (D1, entschieden): Spiel **`ai-game.quadiix.net`**. Admin-Domain: [Annahme] `admin.ai-game.quadiix.net`.
+- Domain (D1, entschieden): Spiel **`ai-game.quadiix.net`**. Admin-Domain: **`admin.ai-game.quadiix.net`** (bestätigt 2026-12-06).
   Domains stehen nur in `.env`/Compose, nicht im Code.
 
 ---
@@ -234,8 +234,6 @@ WebSocket inkl. Ersetzen/Sperren/Heartbeat, Admin-API, Backup, Konfig-Lader). Br
 
 **Noch offen:**
 - Build an einem Schul-PC öffnen (Login + Szene + WebSocket durch das Schulnetz).
-- Admin-Domain ist weiterhin [Annahme] `admin.ai-game.quadiix.net` (User hat nicht widersprochen,
-  aber auch nicht bestätigt).
 - Snapshots (anlegen/wiederherstellen/exportieren) und „Konfig neu laden“: in M2 (vereinbart).
 
 ### M2–M3: Simulationskern und MVP (Phase 1 spielbar)
