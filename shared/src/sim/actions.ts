@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { STAFF_ROLES, type GameConfig } from '../config/schemas.ts';
+import { SERVICE_IDS, STAFF_ROLES, type GameConfig } from '../config/schemas.ts';
 import { cancelOrder, MAX_BLUEPRINTS, MAX_BUILD_ORDERS } from './builds.ts';
 import { catalog, type Catalog } from './catalog.ts';
 import { newId } from './create.ts';
@@ -8,6 +8,7 @@ import { debt, loanHeadroom, loanRate } from './finance.ts';
 import { modMul } from './modifiers.ts';
 import { cancelResearch, queueResearch } from './research.ts';
 import { fitsModel, serverStats, wallPowerW } from './server.ts';
+import { defaultModel, modelAvailable, modelQualityFor, serviceAvailable } from './services.ts';
 import { colocationTile, rackFreeHe, siteSpec } from './site.ts';
 import { staffCount } from './staff.ts';
 import type { Company, Item, Server, Site, WorldState } from './types.ts';
@@ -30,8 +31,21 @@ export const Action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('removePart'), serverId: id, itemId: id }).strict(),
   z.object({ type: z.literal('dismantleServer'), serverId: id }).strict(),
   z.object({ type: z.literal('setServerPower'), serverId: id, on: z.boolean() }).strict(),
-  z.object({ type: z.literal('assignModel'), serverId: id, modelId: id.nullable() }).strict(),
-  z.object({ type: z.literal('setPrice'), price: z.number().min(0.01).max(100) }).strict(),
+  z
+    .object({
+      type: z.literal('assignModel'),
+      serverId: id,
+      modelId: id.nullable(),
+      service: z.enum(SERVICE_IDS).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('setPrice'),
+      price: z.number().min(0.01).max(1000),
+      service: z.enum(SERVICE_IDS).optional(),
+    })
+    .strict(),
   z.object({ type: z.literal('replaceFuse'), siteId: id }).strict(),
   z.object({ type: z.literal('startResearch'), nodeId: id }).strict(),
   z.object({ type: z.literal('cancelResearch'), nodeId: id }).strict(),
@@ -127,7 +141,9 @@ export type ActionError =
   | 'too_many_blueprints'
   | 'too_many_orders'
   | 'no_technician'
-  | 'unknown_order';
+  | 'unknown_order'
+  | 'service_locked'
+  | 'model_wrong_service';
 
 const fail = (code: ActionError, params?: Record<string, string | number>): ActionResult =>
   params ? { ok: false, code, params } : { ok: false, code };
@@ -328,13 +344,12 @@ export function applyAction(
       }
       // Own sites: no power check on purpose: an overloaded connection blows the fuse
       // during the next hour (see tick).
-      // Convenience: run the first model that fits, if none is chosen yet.
+      // Convenience: run the best chat model that fits, if none is chosen yet.
       const vramMul = modMul(company, 'vram_need');
       if (!server.modelId) {
-        const m = config.models.open_weight.find(
-          (x) => x.available_from_tick <= state.tick && stats.vramGb >= x.vram_gb * vramMul,
-        );
+        const m = defaultModel(cat, company, state.tick, stats.vramGb, vramMul);
         server.modelId = m?.id ?? null;
+        server.service = null;
       }
       server.on = true;
       server.status = 'running';
@@ -346,22 +361,33 @@ export function applyAction(
       if (!found) return fail('unknown_server');
       if (action.modelId === null) {
         found.server.modelId = null;
+        found.server.service = null;
         return OK;
       }
       const m = cat.model(action.modelId);
-      if (!m || m.available_from_tick > state.tick) return fail('unknown_model');
+      if (!m) return fail('unknown_model');
+      if (!modelAvailable(m, company, state.tick))
+        return fail('not_available', { phase: m.available_from_phase });
+      if (action.service) {
+        if (!serviceAvailable(cat, company, action.service))
+          return fail('service_locked', { service: action.service });
+        if (modelQualityFor(cat, m, action.service) <= 0)
+          return fail('model_wrong_service', { service: action.service });
+      }
       const stats = serverStats(found.server, cat);
       const need = m.vram_gb * modMul(company, 'vram_need');
       if (stats.vramGb < need) return fail('model_too_big', { need, have: stats.vramGb });
       found.server.modelId = m.id;
+      found.server.service = action.service ?? null;
       return OK;
     }
 
     case 'setPrice': {
+      const service = action.service ?? 'chat';
       const price = Math.round(action.price * 1000) / 1000;
-      if (price !== company.service.price) {
-        company.service.price = price;
-        company.priceLog.push({ tick: state.tick, price });
+      if (price !== company.prices[service]) {
+        company.prices[service] = price;
+        company.priceLog.push({ tick: state.tick, price, service });
         if (company.priceLog.length > 50) company.priceLog.splice(0, company.priceLog.length - 50);
       }
       return OK;

@@ -14,7 +14,9 @@ export interface PlayerView {
     id: string;
     name: string;
     bot: string | null;
+    /** Chat price (for older clients); all prices in `prices`. */
     price: number;
+    prices: Record<string, number>;
     reputation: number;
     shares: Record<string, number>;
   }[];
@@ -34,7 +36,8 @@ export function playerView(state: WorldState, companyId: string): PlayerView {
         id: c.id,
         name: c.name,
         bot: c.controller.kind === 'bot' ? c.controller.personality : null,
-        price: c.service.price,
+        price: c.prices.chat ?? 0,
+        prices: c.prices,
         reputation: Math.round(c.reputation),
         shares: c.shares,
       })),

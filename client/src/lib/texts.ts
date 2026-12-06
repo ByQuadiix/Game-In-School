@@ -58,6 +58,8 @@ export const ACTION_ERROR: Record<ActionError, (p: Params) => string> = {
   no_technician: () => 'Für Bauaufträge brauchst du mindestens einen Techniker (Reiter Personal).',
   unknown_order: () => 'Diesen Bauauftrag gibt es nicht mehr.',
   unknown_model: () => 'Dieses Modell ist nicht verfügbar.',
+  service_locked: () => 'Diesen Dienst kannst du noch nicht anbieten.',
+  model_wrong_service: () => 'Dieses Modell kann diesen Dienst nicht.',
   model_too_big: (p) =>
     `Zu wenig Grafikspeicher: ${num(p?.need)} GB nötig, ${num(p?.have)} GB vorhanden.`,
 };
@@ -101,6 +103,7 @@ export interface LogNames {
   upgrade: (id: string) => string;
   role: (id: string) => string;
   site: (id: string) => string;
+  model: (id: string) => string;
 }
 
 export function logText(code: string, p: Params, names: LogNames): string {
@@ -144,6 +147,8 @@ export function logText(code: string, p: Params, names: LogNames): string {
       return `Bauauftrag „${p?.name}“ wartet: Am Standort ist kein Platz im Rack.`;
     case 'build_done':
       return `Bauauftrag „${p?.name}“ abgeschlossen: ${num(p?.count)} Server gebaut.`;
+    case 'model_released':
+      return `Neues Open-Weight-Modell: ${names.model(String(p?.modelId))}. Kunden erwarten jetzt mehr Qualität${Number(p?.phase) > 1 ? ` (nutzbar ab Phase ${p?.phase})` : ''}.`;
     case 'loan_taken':
       return `Kredit über ${num(p?.amount)} € aufgenommen.`;
     case 'upgrade_done':
@@ -210,6 +215,7 @@ export function logNames(cat: import('@ki-firma/shared/sim').Catalog): LogNames 
     upgrade: (id) =>
       cfg.sites.sites.flatMap((s) => s.upgrades).find((u) => u.id === id)?.name ?? id,
     role: (id) => cfg.staff.roles.find((r) => r.id === id)?.name ?? id,
+    model: (id) => cat.model(id)?.name ?? id,
     site: (id) => cfg.sites.sites.find((x) => x.id === id)?.name ?? id,
   };
 }

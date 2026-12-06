@@ -147,6 +147,8 @@
         'phase_reached',
         'bailout',
         'loan_taken',
+        'model_released',
+        'build_done',
       ].includes(last.code)
     ) {
       info = logText(last.code, last.params, logNames(game.joined!.catalog));

@@ -134,5 +134,5 @@ export function serverCapacity(
   if (!server.on || !server.modelId) return 0;
   const m = cat.model(server.modelId);
   if (!m || stats.vramGb < m.vram_gb * vramMul) return 0;
-  return (stats.ce * ceMul) / m.ce_per_mtok;
+  return (stats.ce * ceMul) / m.ce_per_unit;
 }

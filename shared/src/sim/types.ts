@@ -1,8 +1,8 @@
-import type { ModifierTarget } from '../config/schemas.ts';
+import type { ModifierTarget, ServiceId } from '../config/schemas.ts';
 import type { RngState } from './rng.ts';
 
 /** Bump when the stored WorldState shape changes; add a migration in migrate.ts. */
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 10;
 
 export type Speed = 0 | 1 | 2 | 4;
 export const SPEEDS: readonly Speed[] = [0, 1, 2, 4];
@@ -30,8 +30,10 @@ export interface WorldState {
 
 export interface Market {
   hardware: Record<string, { price: number; stock: number }>;
-  /** Current demand per segment in million tokens per hour. */
+  /** Current demand per market "segment/service" in units per hour. */
   demand: Record<string, number>;
+  /** Extra reference quality per service from released open-weight models (event #16). */
+  qualityShift?: Record<string, number>;
 }
 
 export type Controller =
@@ -93,6 +95,8 @@ export interface Server {
   on: boolean;
   status: ServerStatus;
   modelId: string | null;
+  /** Service the server works for (M4); null/absent = the one its model is made for. */
+  service?: ServiceId | null;
   /** Broken (e.g. fan failure) until this tick; no compute meanwhile. 0 = fine. */
   downUntil: number;
 }
@@ -141,6 +145,8 @@ export interface DayStats {
   reputation: number;
   capacityMtokPerHour: number;
   shares: Record<string, number>;
+  /** Served units and revenue per service (M4). */
+  byService?: Record<string, { served: number; revenue: number }>;
   /** Overall market share of every company at the end of the day (public, for charts). */
   marketShares?: Record<string, number>;
 }
@@ -194,10 +200,11 @@ export interface Company {
   sites: Site[];
   inventory: Item[];
   deliveries: Delivery[];
-  service: { price: number };
+  /** Price per unit for each service (M4: chat, code, image). */
+  prices: Record<string, number>;
   /** Price changes (public), so bots can react with a delay (CONCEPT 8.3). */
-  priceLog: { tick: number; price: number }[];
-  /** Market share per segment (0..1). */
+  priceLog: { tick: number; price: number; service?: string }[];
+  /** Market share per market "segment/service" (0..1). */
   shares: Record<string, number>;
   /** Moving average of served / won demand (0..1). */
   reliability: number;
@@ -211,6 +218,11 @@ export interface Company {
     utilization: number;
     /** CE hours that went into training this hour. */
     trainingCe: number;
+    /** Per service (M4). */
+    byService: Record<
+      string,
+      { capacity: number; won: number; served: number; revenue: number; utilization: number }
+    >;
   };
   today: DayStats;
   history: DayStats[];

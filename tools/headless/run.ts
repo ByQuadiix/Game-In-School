@@ -72,8 +72,8 @@ const lines = c.history.map((d) =>
     d.capacityMtokPerHour.toFixed(2),
     d.servedMtok.toFixed(1),
     d.wonMtok.toFixed(1),
-    (d.shares.hobby ?? 0).toFixed(3),
-    (d.shares.startup ?? 0).toFixed(3),
+    (d.shares['hobby/chat'] ?? 0).toFixed(3),
+    (d.shares['startup/chat'] ?? 0).toFixed(3),
     d.reputation.toFixed(1),
   ].join(','),
 );
@@ -100,7 +100,7 @@ console.log(
   `Summe: Umsatz ${sum('revenue').toFixed(0)} €, Strom ${sum('powerCost').toFixed(0)} €, Miete ${sum('rent').toFixed(0)} €, Einkäufe ${sum('purchases').toFixed(0)} €`,
 );
 console.log(
-  `Marktanteil Ende: Hobby ${((c.shares.hobby ?? 0) * 100).toFixed(1)} %, Startup ${((c.shares.startup ?? 0) * 100).toFixed(1)} %, Auslastung ${(c.lastHour.utilization * 100).toFixed(0)} %, Zuverlässigkeit ${(c.reliability * 100).toFixed(1)} %`,
+  `Marktanteil Ende: Hobby ${((c.shares['hobby/chat'] ?? 0) * 100).toFixed(1)} %, Startup ${((c.shares['startup/chat'] ?? 0) * 100).toFixed(1)} %, Auslastung ${(c.lastHour.utilization * 100).toFixed(0)} %, Zuverlässigkeit ${(c.reliability * 100).toFixed(1)} %`,
 );
 console.log(
   `Erster Tag mit mehr Geld als vor dem ersten Kauf: ${firstPositive < 0 ? 'nie' : `Tag ${c.history[firstPositive]!.day}`}`,
@@ -124,8 +124,8 @@ console.log(
 for (const b of Object.values(state.companies).filter((x) => x.controller.kind === 'bot')) {
   const bs = b.sites[0]!.racks.flatMap((r) => r.servers);
   console.log(
-    `Bot ${b.name}: Geld ${b.money.toFixed(0)} €, Server ${bs.length} (${bs.filter((x) => x.on).length} an), Preis ${b.service.price.toFixed(2)} €, ` +
-      `Anteil Hobby ${((b.shares.hobby ?? 0) * 100).toFixed(1)} % / Startup ${((b.shares.startup ?? 0) * 100).toFixed(1)} %, Ruf ${b.reputation.toFixed(0)}, ` +
+    `Bot ${b.name}: Geld ${b.money.toFixed(0)} €, Server ${bs.length} (${bs.filter((x) => x.on).length} an), Preis ${(b.prices.chat ?? 0).toFixed(2)} €, ` +
+      `Anteil Hobby ${((b.shares['hobby/chat'] ?? 0) * 100).toFixed(1)} % / Startup ${((b.shares['startup/chat'] ?? 0) * 100).toFixed(1)} %, Ruf ${b.reputation.toFixed(0)}, ` +
       `Ausbau ${b.sites[0]!.upgrades.join(', ') || '–'}, Forschung ${b.research.completed.join(', ') || '–'}`,
   );
 }
@@ -133,7 +133,7 @@ if (!args.quiet) {
   console.log('\nTag  Geld    Umsatz/Tag  Kapazität  Hobby  Startup  Ruf');
   for (const d of c.history.filter((_, i) => i % 15 === 0 || i === c.history.length - 1)) {
     console.log(
-      `${String(d.day).padStart(3)}  ${d.money.toFixed(0).padStart(6)}  ${d.revenue.toFixed(0).padStart(9)}  ${d.capacityMtokPerHour.toFixed(1).padStart(9)}  ${(d.shares.hobby! * 100).toFixed(1).padStart(5)}  ${(d.shares.startup! * 100).toFixed(1).padStart(6)}  ${d.reputation.toFixed(0).padStart(3)}`,
+      `${String(d.day).padStart(3)}  ${d.money.toFixed(0).padStart(6)}  ${d.revenue.toFixed(0).padStart(9)}  ${d.capacityMtokPerHour.toFixed(1).padStart(9)}  ${((d.shares['hobby/chat'] ?? 0) * 100).toFixed(1).padStart(5)}  ${((d.shares['startup/chat'] ?? 0) * 100).toFixed(1).padStart(6)}  ${d.reputation.toFixed(0).padStart(3)}`,
     );
   }
 }

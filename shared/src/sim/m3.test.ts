@@ -6,7 +6,8 @@ import { applyAction, type Action } from './actions.ts';
 import { createWorld } from './create.ts';
 import { siteSpec } from './site.ts';
 import { catalog } from './catalog.ts';
-import { serviceQuality, tick } from './tick.ts';
+import { serviceQualities } from './services.ts';
+import { tick } from './tick.ts';
 import type { WorldState } from './types.ts';
 
 const base = loadConfig(resolve(import.meta.dirname, '../../../config')).config;
@@ -207,7 +208,7 @@ describe('research', () => {
     expect(c.lastHour.trainingCe).toBeCloseTo(40, 5);
     run(s, 24 * 5);
     expect(c.research.completed).toContain('M1');
-    expect(serviceQuality(c, catalog(base), s.tick)).toBe(48);
+    expect(serviceQualities(c, catalog(base), s.tick).chat).toBe(48);
     run(s, 1);
     expect(c.lastHour.capacityMtok).toBeCloseTo(full, 5); // reserve only applies while training
   });
@@ -318,7 +319,7 @@ describe('bot BilligByte', () => {
       const prices: number[] = [];
       for (let d = 0; d < 8; d++) {
         run(s, 24);
-        prices.push(s.companies[botId]!.service.price);
+        prices.push(s.companies[botId]!.prices.chat!);
       }
       return prices;
     };
@@ -331,7 +332,7 @@ describe('bot BilligByte', () => {
   it('is part of the market: shares are split between player, bot and the rest', () => {
     const { s, botId } = botWorld();
     run(s, 24 * 30);
-    expect(s.companies[botId]!.shares.hobby).toBeGreaterThan(0);
+    expect(s.companies[botId]!.shares['hobby/chat']).toBeGreaterThan(0);
   });
 
   it('migrates v3 states (price log)', async () => {
@@ -339,11 +340,21 @@ describe('bot BilligByte', () => {
     const { s } = botWorld();
     const old = structuredClone(s) as unknown as {
       schemaVersion: number;
-      companies: Record<string, { priceLog?: unknown }>;
+      companies: Record<
+        string,
+        { priceLog?: unknown; prices?: Record<string, number>; service?: { price: number } }
+      >;
     };
     old.schemaVersion = 3;
-    for (const c of Object.values(old.companies)) delete c.priceLog;
+    for (const c of Object.values(old.companies)) {
+      delete c.priceLog;
+      c.service = { price: c.prices!.chat! }; // before v10 there was one price
+      delete c.prices;
+    }
     const m = migrateState(old);
-    expect(Object.values(m.companies)[0]!.priceLog).toHaveLength(1);
+    const c0 = Object.values(m.companies)[0]!;
+    expect(c0.priceLog).toHaveLength(1);
+    expect(c0.prices.chat).toBe(c0.priceLog[0]!.price);
+    expect('service' in c0).toBe(false);
   });
 });

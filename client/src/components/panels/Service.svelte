@@ -1,5 +1,13 @@
 <script lang="ts">
-  import { modAdd, modMul } from '@ki-firma/shared/sim';
+  import {
+    marketKey,
+    modAdd,
+    modMul,
+    serverService,
+    serviceAvailable,
+    serviceQualities,
+    servicePrice,
+  } from '@ki-firma/shared/sim';
   import type { Game } from '../../lib/game.svelte.ts';
   import { eur, fmt } from '../../lib/texts.ts';
 
@@ -7,69 +15,126 @@
   const view = $derived(game.view!);
   const cat = $derived(game.joined!.catalog);
   const c = $derived(view.company);
-  const model = $derived(cat.config.models.open_weight[0]!);
+  const services = $derived(cat.config.customers.services);
   const qualityBonus = $derived(modAdd(c, 'quality'));
   const priceMul = $derived(modMul(c, 'effective_price'));
+  const qualities = $derived(serviceQualities(c, cat, view.tick));
+  const servers = $derived(c.sites.flatMap((s) => s.racks.flatMap((r) => r.servers)));
 
-  let price = $state<number | null>(null);
-  const shownPrice = $derived(price ?? c.service.price);
-  const changed = $derived(price !== null && price !== c.service.price);
+  let edit = $state<Record<string, number | null>>({});
 
-  async function apply(e: SubmitEvent) {
+  async function apply(e: SubmitEvent, service: 'chat' | 'code' | 'image') {
     e.preventDefault();
-    if (price === null || !(price > 0)) return;
-    if ((await game.act({ type: 'setPrice', price })).ok) price = null;
+    const price = edit[service];
+    if (price == null || !(price > 0)) return;
+    if ((await game.act({ type: 'setPrice', price, service })).ok) edit[service] = null;
   }
   const pct = (v: number) => `${fmt(v * 100, 1)} %`;
+  const refPrices = (svc: string) =>
+    cat.segments
+      .filter((s) => svc in s.reference.price)
+      .map((s) => `${s.name} ${eur(s.reference.price[svc as 'chat']!, 2)}`)
+      .join(', ');
+  const modelsOn = (svc: string) => {
+    const names = new Map<string, number>();
+    for (const s of servers)
+      if (s.on && s.modelId && serverService(s, cat) === svc) {
+        const n = cat.model(s.modelId)?.name ?? s.modelId;
+        names.set(n, (names.get(n) ?? 0) + 1);
+      }
+    return [...names].map(([n, k]) => `${k}× ${n}`).join(', ');
+  };
+  /** Share of a service over all segments, weighted by demand. */
+  function shareOf(shares: Record<string, number>, svc: string): number {
+    let won = 0;
+    let all = 0;
+    for (const seg of cat.segments) {
+      if (!(svc in seg.demand)) continue;
+      const k = marketKey(seg.id, svc);
+      const d = view.market.demand[k] ?? 0;
+      won += (shares[k] ?? 0) * d;
+      all += d;
+    }
+    return all > 0 ? won / all : 0;
+  }
+  const markets = $derived(
+    cat.segments.flatMap((seg) =>
+      Object.keys(seg.demand).map((svc) => ({
+        key: marketKey(seg.id, svc),
+        seg,
+        svc: services.find((x) => x.id === svc)!,
+        open: c.phase >= seg.available_from_phase && serviceAvailable(cat, c, svc),
+      })),
+    ),
+  );
 </script>
 
 <section class="panel-body">
-  <div class="box">
-    <h3>Chatbot-API mit {model.name}</h3>
-    <p class="muted">
-      Qualität {model.quality + qualityBonus} von 100{#if qualityBonus}
-        (Grundmodell {model.quality}, {qualityBonus > 0 ? '+' : ''}{qualityBonus} durch Forschung){/if}.
-      Open-Weight-Modell: Konkurrenten können es auch nutzen.
-      {#if priceMul !== 1}<br /><strong>Aktion läuft:</strong> Kunden zahlen gerade {fmt(
-          priceMul * 100,
-        )} % des Preises.{/if}
+  {#if priceMul !== 1}
+    <p class="note">
+      <strong>Aktion läuft:</strong> Kunden zahlen gerade {fmt(priceMul * 100)} % des Preises.
     </p>
-    <form class="price" onsubmit={apply}>
-      <div class="field">
-        <label for="price">Preis pro 1 Mio. Token</label>
-        <div class="row">
-          <input
-            id="price"
-            type="number"
-            min="0.01"
-            max="100"
-            step="0.05"
-            value={shownPrice}
-            oninput={(e) => (price = Number(e.currentTarget.value))}
-          />
-          <span>€</span>
-          <button class="btn small primary" type="submit" disabled={!changed}>Preis setzen</button>
-        </div>
-        <span class="hint">
-          Marktüblich: {cat.segments
-            .map((s) => `${s.name} ${eur(s.reference.price, 2)}`)
-            .join(', ')}. Billiger bringt mehr Kunden, aber volle Server machen Kunden unzufrieden.
-        </span>
-      </div>
-    </form>
-  </div>
+  {/if}
+  {#each services as svc (svc.id)}
+    {@const open = serviceAvailable(cat, c, svc.id)}
+    {@const h = c.lastHour.byService?.[svc.id]}
+    {@const current = servicePrice(c, cat, svc.id)}
+    <div class="box" class:locked={!open}>
+      <h3>{svc.name}</h3>
+      {#if !open}
+        <p class="muted">Ab Phase {svc.from_phase}.</p>
+      {:else}
+        <p class="muted">
+          {#if qualities[svc.id]}
+            Qualität {fmt(qualities[svc.id]!)} von 100 mit {modelsOn(svc.id)}{#if qualityBonus}
+              (davon {qualityBonus > 0 ? '+' : ''}{qualityBonus} durch Forschung){/if}.
+          {:else}
+            Noch kein laufender Server für diesen Dienst. Wähle im Reiter „Server“ ein passendes
+            Modell.
+          {/if}
+        </p>
+        <form class="price" onsubmit={(e) => apply(e, svc.id)}>
+          <label for="price-{svc.id}">Preis pro {svc.unit}</label>
+          <div class="row">
+            <input
+              id="price-{svc.id}"
+              type="number"
+              min="0.01"
+              max="1000"
+              step="0.01"
+              value={edit[svc.id] ?? current}
+              oninput={(e) => (edit[svc.id] = Number(e.currentTarget.value))}
+            />
+            <span>€</span>
+            <button
+              class="btn small primary"
+              type="submit"
+              disabled={edit[svc.id] == null || edit[svc.id] === current}
+            >
+              Preis setzen
+            </button>
+          </div>
+          <span class="hint">Marktüblich: {refPrices(svc.id)}.</span>
+        </form>
+        {#if h && h.capacity > 0}
+          <dl class="facts">
+            <dt>Kapazität</dt>
+            <dd>{fmt(h.capacity, 2)} {svc.unit}/h</dd>
+            <dt>Bedient</dt>
+            <dd>{fmt(h.served, 2)} von {fmt(h.won, 2)} gewonnen</dd>
+            <dt>Auslastung</dt>
+            <dd class:warn={h.utilization > 0.95}>{pct(h.utilization)}</dd>
+            <dt>Umsatz</dt>
+            <dd>{eur(h.revenue, 2)} pro Stunde</dd>
+          </dl>
+        {/if}
+      {/if}
+    </div>
+  {/each}
 
   <div class="box">
-    <h3>Letzte Stunde</h3>
+    <h3>Gesamt, letzte Stunde</h3>
     <dl class="facts">
-      <dt>Kapazität</dt>
-      <dd>{fmt(c.lastHour.capacityMtok, 2)} Mio. Token</dd>
-      <dt>Anfragen gewonnen</dt>
-      <dd>{fmt(c.lastHour.wonMtok, 2)} Mio. Token</dd>
-      <dt>Bedient</dt>
-      <dd>{fmt(c.lastHour.servedMtok, 2)} Mio. Token</dd>
-      <dt>Auslastung</dt>
-      <dd class:warn={c.lastHour.utilization > 0.95}>{pct(c.lastHour.utilization)}</dd>
       <dt>Umsatz</dt>
       <dd>{eur(c.lastHour.revenue, 2)}</dd>
       <dt>Zuverlässigkeit</dt>
@@ -77,18 +142,28 @@
       <dt>Ruf</dt>
       <dd>{fmt(c.reputation, 0)} von 100</dd>
     </dl>
+    <p class="muted small">
+      Billiger bringt mehr Kunden, aber volle Server machen Kunden unzufrieden.
+    </p>
   </div>
 
   <div class="box">
     <h3>Kundengruppen</h3>
     <table class="tbl">
-      <thead><tr><th>Gruppe</th><th>Nachfrage</th><th>Dein Anteil</th></tr></thead>
+      <thead><tr><th>Gruppe</th><th>Dienst</th><th>Nachfrage</th><th>Dein Anteil</th></tr></thead>
       <tbody>
-        {#each cat.segments as s (s.id)}
-          <tr>
-            <td>{s.name}<br /><span class="muted">ab Qualität {s.min_quality}</span></td>
-            <td>{fmt(view.market.demand[s.id] ?? 0, 1)} Mio./h</td>
-            <td>{pct(c.shares[s.id] ?? 0)}</td>
+        {#each markets as m (m.key)}
+          <tr class:locked={!m.open}>
+            <td>
+              {m.seg.name}<br /><span class="muted">
+                {m.open
+                  ? `ab Qualität ${m.seg.min_quality}`
+                  : `ab Phase ${Math.max(m.seg.available_from_phase, m.svc.from_phase)}`}
+              </span>
+            </td>
+            <td>{m.svc.name}</td>
+            <td>{fmt(view.market.demand[m.key] ?? 0, 1)} {m.svc.unit}/h</td>
+            <td>{pct(c.shares[m.key] ?? 0)}</td>
           </tr>
         {/each}
       </tbody>
@@ -102,28 +177,35 @@
       <table class="tbl">
         <thead>
           <tr>
-            <th>Firma</th><th>Preis</th><th>Ruf</th>{#each cat.segments as s (s.id)}<th>
-                {s.name.split(' ')[0]}
-              </th>{/each}
+            <th>Firma</th><th>Ruf</th>{#each services as svc (svc.id)}<th>{svc.name}</th>{/each}
           </tr>
         </thead>
         <tbody>
           <tr class="me">
             <td>{c.name} (du)</td>
-            <td>{eur(c.service.price, 2)}</td>
             <td>{fmt(c.reputation)}</td>
-            {#each cat.segments as s (s.id)}<td>{pct(c.shares[s.id] ?? 0)}</td>{/each}
+            {#each services as svc (svc.id)}<td>
+                {eur(servicePrice(c, cat, svc.id), 2)}<br /><span class="muted">
+                  {pct(shareOf(c.shares, svc.id))}
+                </span>
+              </td>{/each}
           </tr>
           {#each view.competitors as o (o.id)}
             <tr>
               <td>{o.name}</td>
-              <td>{eur(o.price, 2)}</td>
               <td>{o.reputation}</td>
-              {#each cat.segments as s (s.id)}<td>{pct(o.shares[s.id] ?? 0)}</td>{/each}
+              {#each services as svc (svc.id)}<td>
+                  {eur(o.prices?.[svc.id] ?? (svc.id === 'chat' ? o.price : 0), 2)}<br /><span
+                    class="muted"
+                  >
+                    {pct(shareOf(o.shares, svc.id))}
+                  </span>
+                </td>{/each}
             </tr>
           {/each}
         </tbody>
       </table>
+      <p class="muted small">Preis und Marktanteil je Dienst (über alle Kundengruppen).</p>
       <p class="muted">Den Rest teilen sich Anbieter außerhalb des Spiels.</p>
       {#each view.competitors.filter((o) => o.bot) as o (o.id)}
         {@const pers = cat.config.bots.personalities.find((x) => x.id === o.bot)}
@@ -173,6 +255,22 @@
     padding: 0 var(--s2);
     border: 1px solid var(--panel-edge);
     border-radius: var(--radius-control);
+  }
+  .locked {
+    opacity: 0.6;
+  }
+  .note {
+    margin: 0 0 var(--s3);
+  }
+  .price {
+    display: grid;
+    gap: var(--s1);
+    margin: 0 0 var(--s3);
+  }
+  .hint,
+  .small {
+    font-size: var(--fs-small);
+    color: var(--ink-soft);
   }
   .me td {
     font-weight: 600;

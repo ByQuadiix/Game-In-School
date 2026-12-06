@@ -39,7 +39,7 @@ export function dummyPlayerStep(
   const heOf = (s: Server) => cat.componentOf(s.chassis.componentId, 'chassis')?.height_units ?? 0;
   const servers = site.racks.flatMap((r) => r.servers);
 
-  if (c.service.price !== opts.price) act({ type: 'setPrice', price: opts.price });
+  if (c.prices.chat !== opts.price) act({ type: 'setPrice', price: opts.price });
   if (site.fuseBlown) act({ type: 'replaceFuse', siteId: site.id });
 
   // Build what was delivered and switch it on (without blowing the fuse).

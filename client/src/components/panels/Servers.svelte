@@ -1,7 +1,10 @@
 <script lang="ts">
   import {
+    defaultModel,
+    modelChoices,
     modMul,
     serverCapacity,
+    serverService,
     serverStats,
     siteMaxPowerW,
     siteSpec,
@@ -60,14 +63,20 @@
 
   function details(s: Server) {
     const st = serverStats(s, cat);
+    const vramMul = modMul(company, 'vram_need');
+    const modelId =
+      s.modelId ?? defaultModel(cat, company, view.tick, st.vramGb, vramMul)?.id ?? null;
     const cap = serverCapacity(
-      { ...s, on: true, modelId: s.modelId ?? cat.config.models.open_weight[0]!.id },
+      { ...s, on: true, modelId },
       st,
       cat,
       modMul(company, 'ce'),
-      modMul(company, 'vram_need'),
+      vramMul,
     );
-    return { st, cap, maxW: wallPowerW(st, 1, idle) };
+    const svc = serverService({ ...s, modelId }, cat);
+    const unit = cat.config.customers.services.find((x) => x.id === svc)?.unit ?? 'Mio. Token';
+    const choices = modelChoices(cat, company, view.tick, st.vramGb, vramMul);
+    return { st, cap, unit, svc, maxW: wallPowerW(st, 1, idle), choices };
   }
 
   /** Into the first rack with enough free height units. */
@@ -230,12 +239,42 @@
       </header>
       <p class="muted">
         {cat.component(s.chassis.componentId).name}, {fmt(d.st.ce, 1)} CE, {fmt(d.st.vramGb)} GB Grafikspeicher,
-        max. {fmt(d.maxW)} W{#if s.modelId}, {cat.model(s.modelId)?.name}: {fmt(d.cap, 2)} Mio. Token/h{/if}
+        max. {fmt(d.maxW)} W{#if s.modelId}, {cat.model(s.modelId)?.name}: {fmt(d.cap, 2)}
+          {d.unit}/h{/if}
       </p>
       {#if d.st.problems.length}
         <p class="warn-text">Fehlt: {d.st.problems.map((p) => SERVER_PROBLEM[p]).join(', ')}</p>
       {/if}
       {#each d.st.limits as l (l)}<p class="warn-text">{LIMIT_TEXT[l]}</p>{/each}
+      {#if !d.st.problems.length && d.choices.length > 1}
+        <div class="row">
+          <label for="model-{s.id}">Modell und Dienst</label>
+          <select
+            id="model-{s.id}"
+            value={s.modelId ? `${s.modelId}|${d.svc}` : ''}
+            onchange={(e) => {
+              const [modelId, service] = e.currentTarget.value.split('|');
+              if (modelId)
+                game.act({
+                  type: 'assignModel',
+                  serverId: s.id,
+                  modelId,
+                  service: service as 'chat' | 'code' | 'image',
+                });
+            }}
+          >
+            {#if !s.modelId}<option value="">automatisch beim Einschalten</option>{/if}
+            {#each d.choices as ch (ch.model.id + ch.service)}
+              <option value="{ch.model.id}|{ch.service}" disabled={!ch.fits}>
+                {ch.model.name} für {cat.config.customers.services.find((x) => x.id === ch.service)
+                  ?.name}, Qualität {ch.quality}{ch.fits
+                  ? ''
+                  : ` (braucht ${fmt(ch.model.vram_gb * modMul(company, 'vram_need'))} GB)`}
+              </option>
+            {/each}
+          </select>
+        </div>
+      {/if}
 
       {#if open === s.id || !s.on}
         <ul class="parts">

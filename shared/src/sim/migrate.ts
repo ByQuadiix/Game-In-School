@@ -1,4 +1,4 @@
-import { SCHEMA_VERSION, type WorldState } from './types.ts';
+import { SCHEMA_VERSION, type Company, type WorldState } from './types.ts';
 
 /**
  * Brings a stored world state up to the current schemaVersion (CONCEPT 9.1).
@@ -42,7 +42,9 @@ export function migrateState(raw: unknown): WorldState {
   if (v === 3) {
     // v4: public price history for bots.
     for (const c of Object.values(s.companies))
-      c.priceLog ??= [{ tick: s.tick, price: c.service.price }];
+      c.priceLog ??= [
+        { tick: s.tick, price: (c as unknown as { service: { price: number } }).service.price },
+      ];
     v = 4;
   }
   if (v === 4) {
@@ -79,6 +81,25 @@ export function migrateState(raw: unknown): WorldState {
       c.buildOrders ??= [];
     }
     v = 9;
+  }
+  if (v === 9) {
+    // v10: services (chat/code/image) with own prices and markets "segment/service".
+    for (const c of Object.values(s.companies) as (Company & { service?: { price: number } })[]) {
+      const chat = c.service?.price ?? 1;
+      c.prices ??= { chat };
+      delete c.service;
+      for (const e of c.priceLog) (e as { service?: string }).service ??= 'chat';
+      const shares: Record<string, number> = {};
+      for (const [k, v2] of Object.entries(c.shares))
+        shares[k.includes('/') ? k : `${k}/chat`] = v2;
+      c.shares = shares;
+      c.lastHour.byService ??= {};
+    }
+    const demand: Record<string, number> = {};
+    for (const [k, d] of Object.entries(s.market.demand))
+      demand[k.includes('/') ? k : `${k}/chat`] = d;
+    s.market.demand = demand;
+    v = 10;
   }
   s.schemaVersion = v;
   return s;

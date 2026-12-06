@@ -1,4 +1,4 @@
-import type { GameConfig } from '../config/schemas.ts';
+import type { GameConfig, ServiceId } from '../config/schemas.ts';
 import { siteMaxPowerW } from './actions.ts';
 import { assembleOrders } from './builds.ts';
 import { catalog, type Catalog } from './catalog.ts';
@@ -13,11 +13,19 @@ import { paySalaries, salesShiftMul, supportReputation } from './staff.ts';
 import { rngNext } from './rng.ts';
 import { serverCapacity, serverStats, wallPowerW } from './server.ts';
 import {
+  marketKey,
+  serverService,
+  serviceAvailable,
+  servicePrice,
+  serviceQualities,
+} from './services.ts';
+import {
   HOURS_PER_DAY,
   MAX_HISTORY_DAYS,
   MAX_LOG,
   type Company,
   type LogEntry,
+  type Server,
   type WorldState,
 } from './types.ts';
 
@@ -28,32 +36,29 @@ export function addLog(company: Company, entry: LogEntry): void {
   if (company.log.length > MAX_LOG) company.log.splice(0, company.log.length - MAX_LOG);
 }
 
-/** Demand of one segment at a given tick (growth curve + daily cycle). */
-export function segmentDemand(cat: Catalog, segmentIndex: number, tick: number): number {
+/** Demand of one segment for one service at a given tick (growth curve + daily cycle). */
+export function segmentDemand(
+  cat: Catalog,
+  segmentIndex: number,
+  tick: number,
+  service: string,
+): number {
   const seg = cat.segments[segmentIndex]!;
   const { amplitude, peak_hour } = cat.config.customers.daily_cycle;
   const growth = (1 + seg.growth_per_year) ** (tick / HOURS_PER_YEAR);
   const hour = tick % HOURS_PER_DAY;
   const cycle = 1 + amplitude * Math.cos((2 * Math.PI * (hour - peak_hour)) / HOURS_PER_DAY);
-  return seg.base_demand_mtok_per_hour * growth * cycle;
+  return (seg.demand[service as ServiceId] ?? 0) * growth * cycle;
 }
 
-/** Best model quality the company currently serves (0 if none), incl. research. */
-export function serviceQuality(company: Company, cat: Catalog, tick: number): number {
-  let q = 0;
-  for (const site of company.sites) {
-    for (const rack of site.racks) {
-      for (const s of rack.servers) {
-        if (s.on && s.downUntil <= tick && s.modelId)
-          q = Math.max(q, cat.model(s.modelId)?.quality ?? 0);
-      }
-    }
-  }
-  return q > 0 ? Math.max(0, Math.min(100, q + modAdd(company, 'quality'))) : 0;
-}
+/** Price customers actually pay for a service (e.g. promotion after an event). */
+export const effectivePrice = (c: Company, cat: Catalog, service: string) =>
+  servicePrice(c, cat, service) * modMul(c, 'effective_price');
 
-/** Price customers actually pay (e.g. promotion after an event). */
-export const effectivePrice = (c: Company) => c.service.price * modMul(c, 'effective_price');
+export type ServiceHour = Record<
+  string,
+  { capacity: number; won: number; served: number; revenue: number; utilization: number }
+>;
 
 /** Finished construction work (sites.yaml upgrades). */
 function finishUpgrades(state: WorldState, c: Company, cat: Catalog): void {
@@ -129,6 +134,27 @@ function arriveTransit(state: WorldState, c: Company): void {
   }
 }
 
+/** Event #16: open-weight models released today; the rest of the market gets better. */
+function releaseModels(state: WorldState, cat: Catalog): void {
+  const day = state.tick / HOURS_PER_DAY;
+  for (const m of cat.config.models.open_weight) {
+    if (m.available_from_day !== day || day === 0) continue;
+    const svc =
+      cat.config.customers.services.find((d) => d.model_kinds[0] === m.kind)?.id ?? 'chat';
+    if (m.market_quality_shift) {
+      state.market.qualityShift ??= {};
+      state.market.qualityShift[svc] =
+        (state.market.qualityShift[svc] ?? 0) + m.market_quality_shift;
+    }
+    for (const c of Object.values(state.companies))
+      addLog(c, {
+        tick: state.tick,
+        code: 'model_released',
+        params: { modelId: m.id, phase: m.available_from_phase },
+      });
+  }
+}
+
 /** Something the player should notice now (CONCEPT 5.13: events slow the game down). */
 export interface TickAlert {
   companyId: string;
@@ -160,7 +186,10 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
   const companies = Object.values(state.companies);
 
   // 1. Market: daily restock and prices, deliveries.
-  if (hour === 0 && state.tick > 0) marketDaily(state, cat);
+  if (hour === 0 && state.tick > 0) {
+    marketDaily(state, cat);
+    releaseModels(state, cat);
+  }
   for (const c of companies) {
     deliver(state, c);
     arriveTransit(state, c);
@@ -169,12 +198,12 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
     if (c.status === 'active') assembleOrders(state, c, cat);
   }
 
-  // 2. Capacity per company: temperature throttling, research and event modifiers,
-  //    broken servers, and the share reserved for training (CONCEPT 6.1).
-  const capacity = new Map<string, number>();
+  // 2. Capacity per company and service: temperature throttling, research and event
+  //    modifiers, broken servers, and the share reserved for training (CONCEPT 6.1).
+  const capacity = new Map<string, Record<string, number>>();
   const trainingCe = new Map<string, number>();
   for (const c of companies) {
-    let cap = 0;
+    const cap: Record<string, number> = {};
     let ceSum = 0;
     const vramMul = modMul(c, 'vram_need');
     for (const site of c.sites) {
@@ -196,56 +225,95 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
           s.status = nextStatus;
           const stats = serverStats(s, cat);
           const serverCap = serverCapacity(s, stats, cat, ceMul, vramMul);
-          cap += serverCap;
-          if (serverCap > 0) ceSum += stats.ce * ceMul;
+          const svc = serverService(s, cat);
+          if (svc && serverCap > 0) {
+            cap[svc] = (cap[svc] ?? 0) + serverCap;
+            ceSum += stats.ce * ceMul;
+          }
         }
       }
     }
     const reserve = activeTraining(c, cat) ? c.trainingReserve : 0;
     trainingCe.set(c.id, ceSum * reserve);
-    capacity.set(c.id, cap * (1 - reserve));
+    for (const k of Object.keys(cap)) cap[k]! *= 1 - reserve;
+    capacity.set(c.id, cap);
   }
 
-  // 3. Customers: demand, target shares (attractiveness), inertia, won demand.
-  const won = new Map<string, number>(companies.map((c) => [c.id, 0]));
-  const quality = new Map(companies.map((c) => [c.id, serviceQuality(c, cat, state.tick)]));
+  // 3. Customers per segment and service: demand, target shares (attractiveness),
+  //    inertia, won demand.
+  const won = new Map(companies.map((c) => [c.id, {} as Record<string, number>]));
+  const quality = new Map(companies.map((c) => [c.id, serviceQualities(c, cat, state.tick)]));
   let totalDemand = 0;
   cat.segments.forEach((seg, si) => {
-    const demand = segmentDemand(cat, si, state.tick);
-    state.market.demand[seg.id] = demand;
-    totalDemand += demand;
-    const ex = seg.exponents;
-    const attr = companies.map((c) => {
-      const q = quality.get(c.id)!;
-      if ((capacity.get(c.id) ?? 0) <= 0 || q < seg.min_quality) return 0;
-      return (
-        (q / seg.reference.quality) ** ex.quality *
-        (effectivePrice(c) / seg.reference.price) ** -ex.price *
-        Math.max(0.01, c.reliability) ** ex.reliability *
-        (Math.max(1, c.reputation) / 50) ** ex.reputation *
-        modMul(c, 'attractiveness')
-      );
-    });
-    const sum = seg.reference.weight + attr.reduce((a, b) => a + b, 0);
-    companies.forEach((c, i) => {
-      const maxStep =
-        (seg.max_shift_per_day / HOURS_PER_DAY) * modMul(c, 'share_shift') * salesShiftMul(c, cat);
-      const target = attr[i]! / sum;
-      const current = c.shares[seg.id] ?? 0;
-      const next = current + Math.max(-maxStep, Math.min(maxStep, target - current));
-      c.shares[seg.id] = Math.max(0, next);
-      won.set(c.id, won.get(c.id)! + c.shares[seg.id]! * demand);
-    });
+    for (const svc of Object.keys(seg.demand)) {
+      const key = marketKey(seg.id, svc);
+      const demand = segmentDemand(cat, si, state.tick, svc);
+      state.market.demand[key] = demand;
+      totalDemand += demand;
+      const ex = seg.exponents;
+      const refPrice = seg.reference.price[svc as ServiceId] ?? 1;
+      const attr = companies.map((c) => {
+        const q = quality.get(c.id)![svc] ?? 0;
+        if (
+          (capacity.get(c.id)![svc] ?? 0) <= 0 ||
+          q < seg.min_quality ||
+          c.phase < seg.available_from_phase ||
+          !serviceAvailable(cat, c, svc)
+        )
+          return 0;
+        return (
+          (q / (seg.reference.quality + (state.market.qualityShift?.[svc] ?? 0))) ** ex.quality *
+          (effectivePrice(c, cat, svc) / refPrice) ** -ex.price *
+          Math.max(0.01, c.reliability) ** ex.reliability *
+          (Math.max(1, c.reputation) / 50) ** ex.reputation *
+          modMul(c, 'attractiveness')
+        );
+      });
+      const sum = seg.reference.weight + attr.reduce((a, b) => a + b, 0);
+      companies.forEach((c, i) => {
+        const maxStep =
+          (seg.max_shift_per_day / HOURS_PER_DAY) *
+          modMul(c, 'share_shift') *
+          salesShiftMul(c, cat);
+        const target = attr[i]! / sum;
+        const current = c.shares[key] ?? 0;
+        const next = current + Math.max(-maxStep, Math.min(maxStep, target - current));
+        c.shares[key] = Math.max(0, next);
+        const w = won.get(c.id)!;
+        w[svc] = (w[svc] ?? 0) + c.shares[key]! * demand;
+      });
+    }
   });
 
   // 4. Serve, power, heat, money.
   const idle = eco.server_rules.idle_power_ratio;
   for (const c of companies) {
-    const cap = capacity.get(c.id)!;
-    const w = won.get(c.id)!;
-    const served = Math.min(w, cap);
+    const capBy = capacity.get(c.id)!;
+    const wonBy = won.get(c.id)!;
+    const byService: ServiceHour = {};
+    let cap = 0;
+    let w = 0;
+    let served = 0;
+    let revenue = 0;
+    for (const svc of new Set([...Object.keys(capBy), ...Object.keys(wonBy)])) {
+      const cp = capBy[svc] ?? 0;
+      const wn = wonBy[svc] ?? 0;
+      const sv = Math.min(cp, wn);
+      const rev = sv * effectivePrice(c, cat, svc);
+      byService[svc] = {
+        capacity: cp,
+        won: wn,
+        served: sv,
+        revenue: rev,
+        utilization: cp > 0 ? sv / cp : 0,
+      };
+      cap += cp;
+      w += wn;
+      served += sv;
+      revenue += rev;
+    }
     const utilization = cap > 0 ? served / cap : 0;
-    const revenue = served * effectivePrice(c);
+    const utilOf = (s: Server) => byService[serverService(s, cat) ?? '']?.utilization ?? 0;
 
     let powerCost = 0;
     let rent = 0;
@@ -255,7 +323,7 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
       for (const rack of site.racks) {
         for (const s of rack.servers)
           if (s.on && s.downUntil <= state.tick)
-            itW += wallPowerW(serverStats(s, cat), utilization, idle);
+            itW += wallPowerW(serverStats(s, cat), utilOf(s), idle);
       }
       const spec = siteSpec(site, cat);
       const itKw = itW / 1000;
@@ -327,7 +395,7 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
       const r = eco.reputation;
       const target =
         r.reliability_weight * c.reliability * 100 +
-        r.quality_weight * quality.get(c.id)! +
+        r.quality_weight * Math.max(0, ...Object.values(quality.get(c.id)!)) +
         supportReputation(c, cat);
       c.reputation += (target - c.reputation) * (r.adjust_per_day / HOURS_PER_DAY);
     }
@@ -340,6 +408,7 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
       cost,
       utilization,
       trainingCe: trainingCe.get(c.id)!,
+      byService,
     };
 
     // 5b. Usage data and research (CONCEPT 4.3 step 7).
@@ -354,6 +423,12 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
     d.servedMtok += served;
     d.wonMtok += w;
     d.demandMtok += totalDemand;
+    d.byService ??= {};
+    for (const [svc, v] of Object.entries(byService)) {
+      const e = (d.byService[svc] ??= { served: 0, revenue: 0 });
+      e.served += v.served;
+      e.revenue += v.revenue;
+    }
 
     for (const site of c.sites)
       for (const rack of site.racks)
@@ -377,19 +452,25 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
   // End of day: close the statistics.
   if (hour === HOURS_PER_DAY - 1) {
     const day = Math.floor(state.tick / HOURS_PER_DAY);
-    // Overall share = segment shares weighted by segment demand.
+    // Overall share = market shares weighted by market value (demand x reference price).
     const marketShares: Record<string, number> = {};
-    const demandSum = Object.values(state.market.demand).reduce((a, b) => a + b, 0) || 1;
+    const markets = cat.segments.flatMap((seg) =>
+      Object.keys(seg.demand).map((svc) => {
+        const key = marketKey(seg.id, svc);
+        const value =
+          (state.market.demand[key] ?? 0) * (seg.reference.price[svc as ServiceId] ?? 1);
+        return { key, value };
+      }),
+    );
+    const valueSum = markets.reduce((a, m) => a + m.value, 0) || 1;
     for (const o of companies) {
-      let v = 0;
-      for (const seg of cat.segments)
-        v += (o.shares[seg.id] ?? 0) * (state.market.demand[seg.id] ?? 0);
-      marketShares[o.id] = Math.round((v / demandSum) * 10000) / 10000;
+      const v = markets.reduce((a, m) => a + (o.shares[m.key] ?? 0) * m.value, 0);
+      marketShares[o.id] = Math.round((v / valueSum) * 10000) / 10000;
     }
     for (const c of companies) {
       c.today.money = c.money;
       c.today.reputation = c.reputation;
-      c.today.capacityMtokPerHour = capacity.get(c.id)!;
+      c.today.capacityMtokPerHour = Object.values(capacity.get(c.id)!).reduce((a, b) => a + b, 0);
       c.today.shares = { ...c.shares };
       const level = config.difficulty.levels[state.settings.difficulty];
       const startMoney =

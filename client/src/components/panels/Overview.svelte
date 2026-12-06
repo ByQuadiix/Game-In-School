@@ -113,7 +113,7 @@
     </p>
     <div class="loan">
       <label class="visually-hidden" for="loan-amount">Betrag in Euro</label>
-      <input id="loan-amount" type="number" min="100" step="1000" bind:value={amount} />
+      <input id="loan-amount" type="number" min="100" step="100" bind:value={amount} />
       <span>€</span>
       <button class="btn small" disabled={busy || headroom < 100} onclick={() => loan('takeLoan')}>
         Kredit aufnehmen

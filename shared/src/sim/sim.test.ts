@@ -120,11 +120,11 @@ describe('building and running a server', () => {
     const { s, cid } = world();
     const c = s.companies[cid]!;
     buildServer(s, cid);
-    let prev = c.shares.hobby!;
+    let prev = c.shares['hobby/chat']!;
     for (let d = 0; d < 5; d++) {
       run(s, 24);
-      expect(c.shares.hobby! - prev).toBeLessThanOrEqual(0.05 + 1e-9);
-      prev = c.shares.hobby!;
+      expect(c.shares['hobby/chat']! - prev).toBeLessThanOrEqual(0.05 + 1e-9);
+      prev = c.shares['hobby/chat']!;
     }
     expect(prev).toBeGreaterThan(0);
   });

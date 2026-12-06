@@ -9,10 +9,11 @@ import { HOURS_PER_DAY, type Company, type Server, type WorldState } from './typ
 
 type Personality = GameConfig['bots']['personalities'][number];
 
-/** Price of a competitor as the bot sees it: `delay` hours late (CONCEPT 8.3). */
-export function observedPrice(c: Company, atTick: number): number {
-  let price = c.priceLog[0]?.price ?? c.service.price;
-  for (const e of c.priceLog) if (e.tick <= atTick) price = e.price;
+/** Price of a competitor for a service as the bot sees it: `delay` hours late (CONCEPT 8.3). */
+export function observedPrice(c: Company, atTick: number, service = 'chat'): number {
+  const log = c.priceLog.filter((e) => (e.service ?? 'chat') === service);
+  let price = log[0]?.price ?? c.prices[service] ?? 1;
+  for (const e of log) if (e.tick <= atTick) price = e.price;
   return price;
 }
 
@@ -61,25 +62,35 @@ export function botStep(state: WorldState, c: Company, cat: Catalog): void {
       act({ type: 'setServerPower', serverId: server.id, on: true });
   }
 
-  // 2. Price: undercut what competitors charged `delay` hours ago, never below cost.
+  // 2. Prices per offered service: undercut what competitors charged `delay` hours ago,
+  //    never below cost.
   const delay = level.bot_info_advantage ? 0 : level.bot_reaction_delay_hours;
-  const others = Object.values(state.companies).filter(
-    (o) => o.id !== c.id && o.lastHour.capacityMtok > 0,
-  );
-  const seen = others.map((o) => observedPrice(o, state.tick - delay));
-  const reference = cat.segments[0]?.reference.price ?? 1;
-  let target = seen.length ? Math.min(...seen) * p.undercut : reference * p.base_price_mul;
-  if (c.reliability < 0.8 && c.lastHour.utilization > 0.95)
-    target = Math.max(target, c.service.price * 1.1); // overloaded
   const yesterday = c.history.at(-1);
   const unitCost =
     yesterday && yesterday.servedMtok > 0
-      ? (yesterday.powerCost + yesterday.rent) / yesterday.servedMtok
+      ? (yesterday.powerCost + yesterday.rent + (yesterday.salaries ?? 0)) / yesterday.servedMtok
       : 0;
-  target *= 1 + noise * (rngNext(state.rng) * 2 - 1);
-  const price =
-    Math.round(Math.max(unitCost * level.bot_price_floor_mul, target, 0.05) * 100) / 100;
-  if (Math.abs(price - c.service.price) / c.service.price > 0.01) act({ type: 'setPrice', price });
+  for (const svc of cfg.customers.services) {
+    if (svc.id !== 'chat' && !(c.lastHour.byService[svc.id]?.capacity ?? 0)) continue;
+    const others = Object.values(state.companies).filter(
+      (o) => o.id !== c.id && (o.lastHour.byService?.[svc.id]?.capacity ?? 0) > 0,
+    );
+    const seen = others.map((o) => observedPrice(o, state.tick - delay, svc.id));
+    const reference =
+      cat.segments.find((s) => svc.id in s.reference.price)?.reference.price[svc.id] ??
+      svc.default_price;
+    const current = c.prices[svc.id] ?? svc.default_price;
+    let target = seen.length ? Math.min(...seen) * p.undercut : reference * p.base_price_mul;
+    const mine = c.lastHour.byService[svc.id];
+    if (c.reliability < 0.8 && (mine?.utilization ?? 0) > 0.95)
+      target = Math.max(target, current * 1.1); // overloaded
+    target *= 1 + noise * (rngNext(state.rng) * 2 - 1);
+    // Unit cost is measured per million tokens; 1000 images need ~3x the compute (60 vs 18 CE).
+    const costFloor = unitCost * level.bot_price_floor_mul * (svc.id === 'image' ? 3 : 1);
+    const price = Math.round(Math.max(costFloor, target, 0.05) * 100) / 100;
+    if (Math.abs(price - current) / current > 0.01)
+      act({ type: 'setPrice', price, service: svc.id });
+  }
 
   // 3. Research: next node of the personality's focus.
   if (!c.research.active && !c.research.queue.length) {

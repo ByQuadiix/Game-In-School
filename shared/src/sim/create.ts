@@ -1,4 +1,5 @@
 import type { GameConfig } from '../config/schemas.ts';
+import { marketKey } from './services.ts';
 import { catalog } from './catalog.ts';
 import { seedRng } from './rng.ts';
 import {
@@ -64,7 +65,11 @@ export function createWorld(config: GameConfig, opts: NewWorld): WorldState {
       hardware: Object.fromEntries(
         config.hardware.components.map((c) => [c.id, { price: c.price, stock: c.stock }]),
       ),
-      demand: Object.fromEntries(cat.segments.map((s) => [s.id, s.base_demand_mtok_per_hour])),
+      demand: Object.fromEntries(
+        cat.segments.flatMap((s) =>
+          Object.entries(s.demand).map(([svc, d]) => [marketKey(s.id, svc), d]),
+        ),
+      ),
     },
     companies: {},
   };
@@ -80,8 +85,16 @@ export function createWorld(config: GameConfig, opts: NewWorld): WorldState {
           )
         : undefined;
     const money = level.player_start_money * (bot ? level.bot_start_money_mul : 1);
-    const startPrice =
-      Math.round((cat.segments[0]?.reference.price ?? 1) * (bot?.base_price_mul ?? 1) * 100) / 100;
+    // Start at the reference price of the first segment that buys the service
+    // (bots: their own start price).
+    const prices = Object.fromEntries(
+      config.customers.services.map((svc) => {
+        const ref =
+          cat.segments.find((s) => svc.id in s.reference.price)?.reference.price[svc.id] ??
+          svc.default_price;
+        return [svc.id, Math.round(ref * (bot?.base_price_mul ?? 1) * 100) / 100];
+      }),
+    );
     const company: Company = {
       id,
       name: nc.name,
@@ -109,10 +122,11 @@ export function createWorld(config: GameConfig, opts: NewWorld): WorldState {
       ],
       inventory: [],
       deliveries: [],
-      // Start at the reference price of the first segment (bots: their own start price).
-      service: { price: startPrice },
-      priceLog: [{ tick: 0, price: startPrice }],
-      shares: Object.fromEntries(cat.segments.map((s) => [s.id, 0])),
+      prices,
+      priceLog: Object.entries(prices).map(([service, price]) => ({ tick: 0, price, service })),
+      shares: Object.fromEntries(
+        cat.segments.flatMap((s) => Object.keys(s.demand).map((svc) => [marketKey(s.id, svc), 0])),
+      ),
       reliability: 1,
       lastHour: {
         capacityMtok: 0,
@@ -122,6 +136,7 @@ export function createWorld(config: GameConfig, opts: NewWorld): WorldState {
         cost: 0,
         utilization: 0,
         trainingCe: 0,
+        byService: {},
       },
       today: emptyDay(0, money, start.reputation),
       history: [],

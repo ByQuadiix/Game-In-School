@@ -133,19 +133,28 @@ export type ComponentType = Component['type'];
 
 export const HardwareConfig = z.object({ components: z.array(Component).min(1) }).strict();
 
+export const SERVICE_IDS = ['chat', 'code', 'image'] as const;
+export type ServiceId = (typeof SERVICE_IDS)[number];
+const serviceId = z.enum(SERVICE_IDS);
+const MODEL_KINDS = ['text', 'code', 'image', 'video', 'multimodal'] as const;
+
 export const ModelsConfig = z
   .object({
+    other_service_penalty: nonneg.default(10),
     open_weight: z
       .array(
         z
           .object({
             id,
             name: z.string(),
-            kind: z.enum(['text', 'code', 'image', 'video', 'multimodal']),
+            kind: z.enum(MODEL_KINDS),
             quality: z.number().min(0).max(100),
             vram_gb: pos,
-            ce_per_mtok: pos,
-            available_from_tick: z.number().int().nonnegative().default(0),
+            ce_per_unit: pos,
+            available_from_day: z.number().int().nonnegative().default(0),
+            available_from_phase: z.number().int().min(1).default(1),
+            market_quality_shift: nonneg.default(0),
+            description: z.string().default(''),
           })
           .strict(),
       )
@@ -153,21 +162,37 @@ export const ModelsConfig = z
   })
   .strict();
 
+const perService = z.partialRecord(serviceId, pos);
+
 export const CustomersConfig = z
   .object({
+    services: z
+      .array(
+        z
+          .object({
+            id: serviceId,
+            name: z.string(),
+            unit: z.string(),
+            model_kinds: z.array(z.enum(MODEL_KINDS)).min(1),
+            default_price: pos,
+            from_phase: z.number().int().min(1),
+          })
+          .strict(),
+      )
+      .min(1),
     segments: z
       .array(
         z
           .object({
             id,
             name: z.string(),
-            base_demand_mtok_per_hour: pos,
+            demand: perService,
             growth_per_year: nonneg,
             min_quality: z.number().min(0).max(100),
             exponents: z
               .object({ quality: nonneg, price: nonneg, reliability: nonneg, reputation: nonneg })
               .strict(),
-            reference: z.object({ price: pos, quality: pos, weight: nonneg }).strict(),
+            reference: z.object({ price: perService, quality: pos, weight: nonneg }).strict(),
             max_shift_per_day: share,
             available_from_phase: z.number().int().min(1),
           })
@@ -500,6 +525,20 @@ export function crossCheck(c: GameConfig): string[] {
     'customers.yaml',
     c.customers.segments.map((x) => x.id),
   );
+  dupes(
+    'customers.yaml services',
+    c.customers.services.map((x) => x.id),
+  );
+  const services = new Set<string>(c.customers.services.map((x) => x.id));
+  if (!services.has('chat')) problems.push('customers.yaml: der Dienst „chat“ fehlt');
+  for (const seg of c.customers.segments) {
+    for (const svc of Object.keys(seg.demand)) {
+      if (!services.has(svc))
+        problems.push(`customers.yaml: ${seg.id}: unbekannter Dienst „${svc}“ in demand`);
+      if (!(svc in seg.reference.price))
+        problems.push(`customers.yaml: ${seg.id}: reference.price für „${svc}“ fehlt`);
+    }
+  }
   dupes(
     'sites.yaml',
     c.sites.sites.map((x) => x.id),

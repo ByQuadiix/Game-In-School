@@ -37,7 +37,7 @@
       text: 'Einen eigenen Preis festlegen',
       hint: 'im Reiter Dienst',
       tab: 'service' as Tab,
-      done: c.priceLog.length > 1,
+      done: c.priceLog.filter((e) => (e.service ?? 'chat') === 'chat').length > 1,
     },
     {
       text: 'Erste Forschung starten',

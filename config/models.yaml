@@ -1,11 +1,73 @@
 # Open-weight models (CONCEPT 5.6). Fictional names.
-# ce_per_mtok: compute (CE) needed for 1 million tokens per hour of throughput.
+# kind: what the model is made for; text models also write code (a bit worse), code models
+#   also chat (a bit worse), see `quality_other` in schemas: quality for the other service
+#   = quality - other_service_penalty.
+# ce_per_unit: compute (CE) for one unit per hour of throughput (unit of the service, see
+#   customers.yaml: 1 million tokens, or 1000 images).
+# available_from_day / available_from_phase: when it appears (event #16 announces new ones).
+# market_quality_shift: on release the rest of the market gets better: the segments' reference
+#   quality for the model's main service rises by this much.
 # [Annahme] Values are starting values for balancing.
+other_service_penalty: 10
 open_weight:
+  - id: kiwi_3b
+    name: Kiwi-3B
+    kind: text
+    quality: 30
+    vram_gb: 4
+    ce_per_unit: 8
+    description: Klein und sparsam. Reicht für Hobby-Entwickler, nicht für anspruchsvolle Kunden.
   - id: kiwi_8b
     name: Kiwi-8B
     kind: text
     quality: 42
     vram_gb: 10
-    ce_per_mtok: 18
-    available_from_tick: 0
+    ce_per_unit: 18
+    description: Solides kleines Sprachmodell. Das Startmodell.
+  - id: fjord_14b
+    name: Fjord-14B
+    kind: text
+    quality: 52
+    vram_gb: 18
+    ce_per_unit: 32
+    available_from_phase: 2
+    description: Mittelgroß, deutlich besser. Braucht mehr Grafikspeicher (zwei Karten).
+  - id: pinsel_diffusion_2
+    name: Pinsel-Diffusion 2
+    kind: image
+    quality: 45
+    vram_gb: 8
+    ce_per_unit: 60
+    available_from_phase: 2
+    description: Erzeugt Bilder aus Text. Für die Kreativbranche.
+  # Released during the game (event #16 "Neues Open-Weight-Modell").
+  - id: fjord_coder_14b
+    name: Fjord-Coder-14B
+    kind: code
+    quality: 56
+    vram_gb: 18
+    ce_per_unit: 32
+    available_from_day: 300
+    market_quality_shift: 3
+    available_from_phase: 2
+    description: Auf Programmieren spezialisiert. Stark beim Code-Dienst.
+  - id: pinsel_xl
+    name: Pinsel-XL
+    kind: image
+    quality: 55
+    vram_gb: 16
+    ce_per_unit: 90
+    available_from_day: 380
+    market_quality_shift: 3
+    available_from_phase: 2
+    description: Neue Bildgeneration, schönere Bilder, braucht mehr Rechenleistung.
+  - id: strom_32b
+    name: Strom-32B
+    kind: text
+    quality: 60
+    vram_gb: 40
+    ce_per_unit: 70
+    available_from_day: 460
+    market_quality_shift: 4
+    available_from_phase: 2
+    description: Großes Sprachmodell. Braucht einen Server mit viel Grafikspeicher.
