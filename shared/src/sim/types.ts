@@ -2,7 +2,7 @@ import type { ModifierTarget, ServiceId } from '../config/schemas.ts';
 import type { RngState } from './rng.ts';
 
 /** Bump when the stored WorldState shape changes; add a migration in migrate.ts. */
-export const SCHEMA_VERSION = 10;
+export const SCHEMA_VERSION = 11;
 
 export type Speed = 0 | 1 | 2 | 4;
 export const SPEEDS: readonly Speed[] = [0, 1, 2, 4];
@@ -231,6 +231,8 @@ export interface Company {
   research: { completed: string[]; active: ResearchJob | null; queue: string[] };
   /** Servers on the way to another rack (M4: moving between sites). */
   transit: { server: Server; toSiteId: string; toRackId: string; arrivesAt: number }[];
+  /** Own trained models (research effect own_model): only this company may run them. */
+  ownModels: Record<string, { name: string; quality: number; trainedAt: number }>;
   blueprints: Blueprint[];
   buildOrders: BuildOrder[];
   /** Staff counts per role (CONCEPT 5.9). */

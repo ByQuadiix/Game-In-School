@@ -412,7 +412,7 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
     };
 
     // 5b. Usage data and research (CONCEPT 4.3 step 7).
-    c.dataPoints += served * eco.research.data_points_per_mtok;
+    c.dataPoints += served * eco.research.data_points_per_mtok * modMul(c, 'data_points');
     researchTick(state, c, cat, trainingCe.get(c.id)!);
 
     // 6. Statistics.

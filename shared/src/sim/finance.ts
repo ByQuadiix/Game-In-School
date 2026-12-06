@@ -42,7 +42,16 @@ export function yearlyProfit(c: Company): number {
 /** Company value (CONCEPT 5.8): money - debt + hardware + profit_years x yearly profit (not below 0 for profit). */
 export function firmValue(c: Company, cat: Catalog): number {
   const fv = cat.config.economy.firm_value;
-  return c.money - debt(c) + hardwareValue(c, cat) + fv.profit_years * Math.max(0, yearlyProfit(c));
+  const models = cat.config.models.own
+    .filter((m) => c.ownModels?.[m.id])
+    .reduce((a, m) => a + m.firm_value, 0);
+  return (
+    c.money -
+    debt(c) +
+    hardwareValue(c, cat) +
+    models +
+    fv.profit_years * Math.max(0, yearlyProfit(c))
+  );
 }
 
 /** Interest rate per year: better reputation, cheaper money. */

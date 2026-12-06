@@ -366,12 +366,14 @@ export function applyAction(
       }
       const m = cat.model(action.modelId);
       if (!m) return fail('unknown_model');
-      if (!modelAvailable(m, company, state.tick))
-        return fail('not_available', { phase: m.available_from_phase });
+      if (!modelAvailable(m, company, state.tick, cat))
+        return cat.isOwnModel(m.id)
+          ? fail('unknown_model')
+          : fail('not_available', { phase: m.available_from_phase });
       if (action.service) {
         if (!serviceAvailable(cat, company, action.service))
           return fail('service_locked', { service: action.service });
-        if (modelQualityFor(cat, m, action.service) <= 0)
+        if (modelQualityFor(cat, m, action.service, company) <= 0)
           return fail('model_wrong_service', { service: action.service });
       }
       const stats = serverStats(found.server, cat);
@@ -418,9 +420,14 @@ export function applyAction(
             already: 'research_already',
             locked: 'research_locked',
             not_enough_data: 'not_enough_data',
+            phase: 'not_available',
           } as const
         )[r],
-        node ? { need: node.data_points, have: Math.floor(company.dataPoints) } : undefined,
+        r === 'phase'
+          ? { phase: node!.from_phase }
+          : node
+            ? { need: node.data_points, have: Math.floor(company.dataPoints) }
+            : undefined,
       );
     }
 

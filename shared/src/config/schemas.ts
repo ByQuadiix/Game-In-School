@@ -159,6 +159,22 @@ export const ModelsConfig = z
           .strict(),
       )
       .min(1),
+    own: z
+      .array(
+        z
+          .object({
+            id,
+            name: z.string(),
+            kind: z.enum(MODEL_KINDS),
+            quality_min: z.number().min(0).max(100),
+            quality_max: z.number().min(0).max(100),
+            vram_gb: pos,
+            ce_per_unit: pos,
+            firm_value: nonneg.default(0),
+          })
+          .strict(),
+      )
+      .default([]),
   })
   .strict();
 
@@ -218,6 +234,7 @@ export const MODIFIER_TARGETS = [
   'fp_rate', // research points per hour (mul)
   'site_ce', // compute in one site (mul)
   'site_heat_c', // extra room temperature in one site (add)
+  'data_points', // training data per served unit (mul)
 ] as const;
 export type ModifierTarget = (typeof MODIFIER_TARGETS)[number];
 
@@ -237,6 +254,7 @@ export type Effect =
   | { type: 'chance'; p: number; then: Effect[]; else?: Effect[] | undefined }
   | { type: 'retrigger'; after_hours: number }
   | { type: 'build_delay'; hours: number }
+  | { type: 'own_model'; model: string }
   | { type: 'replace_part'; hours: number; price_mul: number };
 
 export const Effect: z.ZodType<Effect> = z.lazy(() =>
@@ -265,6 +283,7 @@ export const Effect: z.ZodType<Effect> = z.lazy(() =>
       .strict(),
     z.object({ type: z.literal('retrigger'), after_hours: pos }).strict(),
     z.object({ type: z.literal('build_delay'), hours: pos }).strict(),
+    z.object({ type: z.literal('own_model'), model: id }).strict(),
     z.object({ type: z.literal('replace_part'), hours: pos, price_mul: nonneg }).strict(),
   ]),
 );
@@ -336,6 +355,7 @@ export const ResearchConfig = z
           cost_fp: pos,
           duration_days: nonneg,
           training_ce_hours: nonneg.default(0),
+          from_phase: z.number().int().min(1).default(1),
           data_points: nonneg.default(0),
           requires: z.array(z.string()).default([]),
           effects: z.array(Effect),
@@ -525,6 +545,22 @@ export function crossCheck(c: GameConfig): string[] {
     'customers.yaml',
     c.customers.segments.map((x) => x.id),
   );
+  dupes('models.yaml', [
+    ...c.models.open_weight.map((x) => x.id),
+    ...c.models.own.map((x) => x.id),
+  ]);
+  const ownIds = new Set(c.models.own.map((x) => x.id));
+  const ownRefs = (effects: Effect[], where: string) => {
+    for (const e of effects) {
+      if (e.type === 'own_model' && !ownIds.has(e.model))
+        problems.push(`${where}: unbekanntes eigenes Modell „${e.model}“`);
+      if (e.type === 'chance') {
+        ownRefs(e.then, where);
+        if (e.else) ownRefs(e.else, where);
+      }
+    }
+  };
+  for (const n of c.research.nodes) ownRefs(n.effects, `research.yaml: ${n.id}`);
   dupes(
     'customers.yaml services',
     c.customers.services.map((x) => x.id),

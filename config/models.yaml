@@ -71,3 +71,25 @@ open_weight:
     market_quality_shift: 4
     available_from_phase: 2
     description: Großes Sprachmodell. Braucht einen Server mit viel Grafikspeicher.
+
+# Own models (CONCEPT 5.6): trained via research (effect own_model), only the company that
+# trained them may run them. Quality is drawn between quality_min and quality_max when the
+# training finishes. {company} in the name becomes the company name. firm_value adds to the
+# company value.
+own:
+  - id: own_7b
+    name: '{company} 7B'
+    kind: text
+    quality_min: 45
+    quality_max: 55
+    vram_gb: 9
+    ce_per_unit: 16
+    firm_value: 60000
+  - id: own_image
+    name: '{company} Bild'
+    kind: image
+    quality_min: 48
+    quality_max: 58
+    vram_gb: 8
+    ce_per_unit: 55
+    firm_value: 40000

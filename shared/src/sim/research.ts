@@ -7,12 +7,13 @@ import { HOURS_PER_DAY, type Company, type WorldState } from './types.ts';
 
 type Node = GameConfig['research']['nodes'][number];
 
-export type ResearchState = 'done' | 'active' | 'queued' | 'available' | 'locked';
+export type ResearchState = 'done' | 'active' | 'queued' | 'available' | 'locked' | 'phase';
 
 export function researchState(c: Company, node: Node): ResearchState {
   if (c.research.completed.includes(node.id)) return 'done';
   if (c.research.active?.nodeId === node.id) return 'active';
   if (c.research.queue.includes(node.id)) return 'queued';
+  if (c.phase < node.from_phase) return 'phase';
   return node.requires.every((r) => c.research.completed.includes(r)) ? 'available' : 'locked';
 }
 
@@ -98,12 +99,13 @@ export function queueResearch(
   c: Company,
   cat: Catalog,
   nodeId: string,
-): 'ok' | 'unknown' | 'done' | 'already' | 'locked' | 'not_enough_data' {
+): 'ok' | 'unknown' | 'done' | 'already' | 'locked' | 'not_enough_data' | 'phase' {
   const node = cat.config.research.nodes.find((n) => n.id === nodeId);
   if (!node) return 'unknown';
   const st = researchState(c, node);
   if (st === 'done') return 'done';
   if (st === 'active' || st === 'queued') return 'already';
+  if (st === 'phase') return 'phase';
   // Requirements must be done or come earlier in the queue.
   const planned = new Set([
     ...c.research.completed,

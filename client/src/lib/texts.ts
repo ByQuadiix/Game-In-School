@@ -147,6 +147,8 @@ export function logText(code: string, p: Params, names: LogNames): string {
       return `Bauauftrag „${p?.name}“ wartet: Am Standort ist kein Platz im Rack.`;
     case 'build_done':
       return `Bauauftrag „${p?.name}“ abgeschlossen: ${num(p?.count)} Server gebaut.`;
+    case 'own_model_ready':
+      return `Training fertig: ${p?.name} erreicht Qualität ${num(p?.quality)}. Wähle es im Reiter „Server“.`;
     case 'model_released':
       return `Neues Open-Weight-Modell: ${names.model(String(p?.modelId))}. Kunden erwarten jetzt mehr Qualität${Number(p?.phase) > 1 ? ` (nutzbar ab Phase ${p?.phase})` : ''}.`;
     case 'loan_taken':

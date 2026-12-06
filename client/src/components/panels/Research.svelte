@@ -22,6 +22,7 @@
     queued: 'in der Warteschlange',
     available: 'verfügbar',
     locked: 'gesperrt',
+    phase: 'später',
   } as const;
 
   const branches = $derived([...new Set(nodes.map((n) => n.branch))]);
@@ -30,12 +31,30 @@
   const job = $derived(c.research.active);
   const jobNode = $derived(job ? nodes.find((n) => n.id === job.nodeId) : undefined);
 
+  // Grid rows: one block per branch; nodes of the same tier in a branch stack below each other.
+  const slots = $derived.by(() => {
+    const row = new Map<string, number>();
+    const branchRow = new Map<string, number>();
+    let r = 0;
+    for (const b of branches) {
+      branchRow.set(b, r);
+      const perTier = new Map<number, number>();
+      for (const n of nodes.filter((x) => x.branch === b)) {
+        const k = perTier.get(n.tier) ?? 0;
+        row.set(n.id, r + k);
+        perTier.set(n.tier, k + 1);
+      }
+      r += Math.max(1, ...perTier.values());
+    }
+    return { row, branchRow, rows: r };
+  });
+
   // Positions for the connector lines (grid cells: 200 x 120 units).
   const CELL_W = 200;
   const CELL_H = 120;
   const pos = (id: string) => {
     const n = nodes.find((x) => x.id === id)!;
-    return { x: (n.tier - 1) * CELL_W, y: branches.indexOf(n.branch) * CELL_H };
+    return { x: (n.tier - 1) * CELL_W, y: (slots.row.get(n.id) ?? 0) * CELL_H };
   };
   const links = $derived(
     nodes.flatMap((n) => n.requires.map((r) => ({ from: pos(r), to: pos(n.id) }))),
@@ -56,8 +75,9 @@
   <div class="box">
     <h3>Forschung</h3>
     <p class="muted">
-      Du forschst als Gründer selbst: {fmt(rate, 2)} Forschungspunkte pro Stunde. Ein Knoten nach dem
-      anderen; weitere kommen in die Warteschlange.
+      {#if c.staff.researcher}Du und {c.staff.researcher} Forscher schafft{:else}Du forschst als
+        Gründer selbst:{/if}
+      {fmt(rate, 2)} Forschungspunkte pro Stunde. Ein Knoten nach dem anderen; weitere kommen in die Warteschlange.
     </p>
     {#if job && jobNode}
       {@const hoursDone = view.tick - job.startedAt}
@@ -115,72 +135,82 @@
     </p>
   </div>
 
-  <div class="tree" style:--cols={maxTier} style:--rows={branches.length}>
-    <svg
-      class="links"
-      viewBox="0 0 {maxTier * CELL_W} {branches.length * CELL_H}"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-    >
-      {#each links as l, i (i)}
-        <line
-          x1={l.from.x + CELL_W * 0.9}
-          y1={l.from.y + CELL_H / 2}
-          x2={l.to.x + CELL_W * 0.1}
-          y2={l.to.y + CELL_H / 2}
-        />
-      {/each}
-    </svg>
-    {#each branches as b, row (b)}
-      <span class="branch" style:grid-row={row + 1}>{BRANCH[b]}</span>
-    {/each}
-    {#each nodes as n (n.id)}
-      {@const st = researchState(c, n)}
-      {@const plannedAfter =
-        st === 'locked' ? n.requires.filter((r) => !c.research.completed.includes(r)) : []}
-      {@const canPlan =
-        st === 'available' ||
-        (st === 'locked' &&
-          plannedAfter.every(
-            (r) => c.research.queue.includes(r) || c.research.active?.nodeId === r,
-          ))}
-      <article
-        class="node {st}"
-        style:grid-row={branches.indexOf(n.branch) + 1}
-        style:grid-column={n.tier}
+  <div class="tree-scroll">
+    <div class="tree" style:--cols={maxTier} style:--rows={slots.rows}>
+      <svg
+        class="links"
+        viewBox="0 0 {maxTier * CELL_W} {slots.rows * CELL_H}"
+        preserveAspectRatio="none"
+        aria-hidden="true"
       >
-        <header><strong>{n.id}</strong> {n.name}</header>
-        <p class="desc">{n.description}</p>
-        <p class="cost">
-          {fmt(n.cost_fp)} FP, mind. {fmt(n.duration_days)} Tage{#if n.kind === 'training'}, {fmt(
-              n.training_ce_hours,
-            )} CE-h, {fmt(n.data_points)} Daten{/if}
-        </p>
-        {#if n.requires.length && st === 'locked'}<p class="cost">
-            braucht {n.requires.join(', ')}
-          </p>{/if}
-        <footer>
-          <span class="state">
-            {st === 'locked' && canPlan ? `nach ${plannedAfter.join(', ')}` : STATE_TEXT[st]}
-          </span>
-          {#if canPlan}
-            <button
-              class="btn small primary"
-              onclick={() => game.act({ type: 'startResearch', nodeId: n.id })}
-            >
-              {job ? 'Einreihen' : 'Erforschen'}
-            </button>
-          {:else if st === 'queued'}
-            <button
-              class="btn small"
-              onclick={() => game.act({ type: 'cancelResearch', nodeId: n.id })}
-            >
-              Entfernen
-            </button>
-          {/if}
-        </footer>
-      </article>
-    {/each}
+        {#each links as l, i (i)}
+          <line
+            x1={l.from.x + CELL_W * 0.9}
+            y1={l.from.y + CELL_H / 2}
+            x2={l.to.x + CELL_W * 0.1}
+            y2={l.to.y + CELL_H / 2}
+          />
+        {/each}
+      </svg>
+      {#each branches as b, row (b)}
+        <span class="branch" style:grid-row={(slots.branchRow.get(b) ?? row) + 1}>{BRANCH[b]}</span>
+      {/each}
+      {#each nodes as n (n.id)}
+        {@const st = researchState(c, n)}
+        {@const plannedAfter =
+          st === 'locked' ? n.requires.filter((r) => !c.research.completed.includes(r)) : []}
+        {@const canPlan =
+          st === 'available' ||
+          (st === 'locked' &&
+            plannedAfter.every(
+              (r) => c.research.queue.includes(r) || c.research.active?.nodeId === r,
+            ))}
+        <article
+          class="node {st}"
+          style:grid-row={(slots.row.get(n.id) ?? 0) + 1}
+          style:grid-column={n.tier}
+        >
+          <header><strong>{n.id}</strong> {n.name}</header>
+          <p class="desc">{n.description}</p>
+          <p class="cost">
+            {fmt(n.cost_fp)} FP, mind. {fmt(n.duration_days)} Tage{#if n.kind === 'training'}, {fmt(
+                n.training_ce_hours,
+              )} CE-h, {fmt(n.data_points)} Daten{/if}
+          </p>
+          {#each n.effects.filter((e) => e.type === 'own_model') as e, i (i)}
+            {@const own = e.type === 'own_model' ? c.ownModels?.[e.model] : undefined}
+            {#if own}<p class="result">Ergebnis: {own.name}, Qualität {own.quality}</p>{/if}
+          {/each}
+          {#if n.requires.length && st === 'locked'}<p class="cost">
+              braucht {n.requires.join(', ')}
+            </p>{/if}
+          <footer>
+            <span class="state">
+              {st === 'locked' && canPlan
+                ? `nach ${plannedAfter.join(', ')}`
+                : st === 'phase'
+                  ? `ab Phase ${n.from_phase}`
+                  : STATE_TEXT[st]}
+            </span>
+            {#if canPlan}
+              <button
+                class="btn small primary"
+                onclick={() => game.act({ type: 'startResearch', nodeId: n.id })}
+              >
+                {job ? 'Einreihen' : 'Erforschen'}
+              </button>
+            {:else if st === 'queued'}
+              <button
+                class="btn small"
+                onclick={() => game.act({ type: 'cancelResearch', nodeId: n.id })}
+              >
+                Entfernen
+              </button>
+            {/if}
+          </footer>
+        </article>
+      {/each}
+    </div>
   </div>
 </section>
 
@@ -220,6 +250,11 @@
   .small {
     font-size: var(--fs-small);
     margin-top: var(--s2);
+  }
+  .tree-scroll {
+    overflow-x: auto;
+    margin: 0 calc(-1 * var(--s2));
+    padding: 0 var(--s2) var(--s2);
   }
   .tree {
     position: relative;
@@ -271,8 +306,15 @@
     border-color: var(--led);
     box-shadow: inset 0 0 0 1px var(--led);
   }
-  .node.locked {
+  /* Fade the content, not the card: the connector lines stay hidden behind it. */
+  .node.locked > * {
     opacity: 0.7;
+  }
+  .node.phase > * {
+    opacity: 0.5;
+  }
+  .result {
+    font-weight: 600;
   }
   .desc,
   .cost {

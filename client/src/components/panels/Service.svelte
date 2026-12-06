@@ -2,6 +2,7 @@
   import {
     marketKey,
     modAdd,
+    modelName,
     modMul,
     serverService,
     serviceAvailable,
@@ -39,7 +40,7 @@
     const names = new Map<string, number>();
     for (const s of servers)
       if (s.on && s.modelId && serverService(s, cat) === svc) {
-        const n = cat.model(s.modelId)?.name ?? s.modelId;
+        const n = modelName(cat, c, s.modelId);
         names.set(n, (names.get(n) ?? 0) + 1);
       }
     return [...names].map(([n, k]) => `${k}× ${n}`).join(', ');

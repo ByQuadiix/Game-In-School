@@ -148,6 +148,7 @@
         'bailout',
         'loan_taken',
         'model_released',
+        'own_model_ready',
         'build_done',
       ].includes(last.code)
     ) {

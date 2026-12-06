@@ -96,6 +96,22 @@ export function applyEffects(effects: Effect[], ctx: EffectContext): void {
           });
         }
         break;
+      case 'own_model': {
+        // Training finished: quality between min and max, a bit of luck (CONCEPT 5.6).
+        const def = ctx.cat.config.models.own.find((m) => m.id === e.model);
+        if (!def) break;
+        const quality = Math.round(
+          def.quality_min + rngNext(state.rng) * (def.quality_max - def.quality_min),
+        );
+        const name = def.name.replace('{company}', c.name);
+        c.ownModels[def.id] = { name, quality, trainedAt: state.tick };
+        c.log.push({
+          tick: state.tick,
+          code: 'own_model_ready',
+          params: { name, quality },
+        });
+        break;
+      }
       case 'build_delay': {
         // Technicians need longer: the order pauses (more technicians do not help here).
         const o = c.buildOrders.find((x) => x.id === ctx.orderId);

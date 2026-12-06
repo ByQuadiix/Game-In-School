@@ -101,6 +101,11 @@ export function migrateState(raw: unknown): WorldState {
     s.market.demand = demand;
     v = 10;
   }
+  if (v === 10) {
+    // v11: own models.
+    for (const c of Object.values(s.companies)) c.ownModels ??= {};
+    v = 11;
+  }
   s.schemaVersion = v;
   return s;
 }

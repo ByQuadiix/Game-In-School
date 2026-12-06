@@ -19,17 +19,25 @@ export function serviceDef(cat: Catalog, id: string): ServiceDef | undefined {
  * Quality of a model for a service: full for the service it is made for, minus
  * other_service_penalty for others it can do (text models write code), 0 if it cannot.
  */
-export function modelQualityFor(cat: Catalog, m: Model, service: string): number {
+export function modelQualityFor(cat: Catalog, m: Model, service: string, c?: Company): number {
   const def = serviceDef(cat, service);
   if (!def || !def.model_kinds.includes(m.kind)) return 0;
+  // Own models: the quality the training reached.
+  const q = c?.ownModels?.[m.id]?.quality ?? m.quality;
   return def.model_kinds[0] === m.kind
-    ? m.quality
-    : Math.max(0, m.quality - cat.config.models.other_service_penalty);
+    ? q
+    : Math.max(0, q - cat.config.models.other_service_penalty);
 }
 
-/** Whether a company may run the model now (release day and phase). */
-export function modelAvailable(m: Model, c: Company, tick: number): boolean {
+/** Whether a company may run the model now (release day and phase; own: trained). */
+export function modelAvailable(m: Model, c: Company, tick: number, cat?: Catalog): boolean {
+  if (cat?.isOwnModel(m.id) || c.ownModels?.[m.id]) return !!c.ownModels?.[m.id];
   return tick >= m.available_from_day * HOURS_PER_DAY && c.phase >= m.available_from_phase;
+}
+
+/** Display name; own models carry the company's name. */
+export function modelName(cat: Catalog, c: Company | null, id: string): string {
+  return c?.ownModels?.[id]?.name ?? cat.model(id)?.name ?? id;
 }
 
 /** Whether a company may offer the service (phase). */
@@ -63,7 +71,7 @@ export function serviceQualities(c: Company, cat: Catalog, tick: number): Record
         const m = cat.model(s.modelId);
         const svc = serverService(s, cat);
         if (!m || !svc) continue;
-        q[svc] = Math.max(q[svc] ?? 0, modelQualityFor(cat, m, svc));
+        q[svc] = Math.max(q[svc] ?? 0, modelQualityFor(cat, m, svc, c));
       }
   const bonus = modAdd(c, 'quality');
   for (const k of Object.keys(q)) if (q[k]! > 0) q[k] = Math.max(0, Math.min(100, q[k]! + bonus));
@@ -78,14 +86,14 @@ export function defaultModel(
   vramGb: number,
   vramMul: number,
 ): Model | undefined {
-  return cat.config.models.open_weight
+  return cat.models
     .filter(
       (x) =>
-        modelAvailable(x, c, tick) &&
-        modelQualityFor(cat, x, 'chat') > 0 &&
+        modelAvailable(x, c, tick, cat) &&
+        modelQualityFor(cat, x, 'chat', c) > 0 &&
         vramGb >= x.vram_gb * vramMul,
     )
-    .sort((a, b) => modelQualityFor(cat, b, 'chat') - modelQualityFor(cat, a, 'chat'))[0];
+    .sort((a, b) => modelQualityFor(cat, b, 'chat', c) - modelQualityFor(cat, a, 'chat', c))[0];
 }
 
 /** Model/service pairs a server can run now (for the model choice in the UI). */
@@ -97,10 +105,10 @@ export function modelChoices(
   vramMul: number,
 ): { model: Model; service: ServiceId; quality: number; fits: boolean }[] {
   const out: { model: Model; service: ServiceId; quality: number; fits: boolean }[] = [];
-  for (const m of cat.config.models.open_weight) {
-    if (!modelAvailable(m, c, tick)) continue;
+  for (const m of cat.models) {
+    if (!modelAvailable(m, c, tick, cat)) continue;
     for (const svc of cat.config.customers.services) {
-      const q = modelQualityFor(cat, m, svc.id);
+      const q = modelQualityFor(cat, m, svc.id, c);
       if (q <= 0 || !serviceAvailable(cat, c, svc.id)) continue;
       out.push({ model: m, service: svc.id, quality: q, fits: vramGb >= m.vram_gb * vramMul });
     }

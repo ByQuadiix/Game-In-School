@@ -74,6 +74,17 @@ try {
     ),
   );
   await p.shot(`${OUT}/m4-6-services.png`);
+
+  step('Forschung Phase 2');
+  await p.tab('Forschung');
+  await sleep(300);
+  console.log(
+    'Knoten:',
+    await p.eval(
+      `[...document.querySelectorAll('.node')].map((n) => n.querySelector('header').innerText + ' [' + n.querySelector('.state').innerText + ']').join(', ')`,
+    ),
+  );
+  await p.shot(`${OUT}/m4-7-research.png`);
   const errs = p.logs.filter((l) => /EXCEPTION|error|warn/i.test(l) && !/401/.test(l));
   console.log('\nKonsole:', errs.length ? errs : 'keine Fehler');
 } finally {

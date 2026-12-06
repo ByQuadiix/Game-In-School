@@ -138,3 +138,81 @@ describe('services', () => {
     run(m, 2); // runs with the new market
   });
 });
+
+describe('phase-2 research and own models', () => {
+  it('locks phase-2 nodes in phase 1', async () => {
+    const { researchState } = await import('./research.ts');
+    const { s, cid, c } = world(1);
+    c.research.completed.push('M1');
+    const m2 = base.research.nodes.find((n) => n.id === 'M2')!;
+    expect(researchState(c, m2)).toBe('phase');
+    expect(act(s, cid, { type: 'startResearch', nodeId: 'M2' })).toMatchObject({
+      code: 'not_available',
+      params: { phase: 2 },
+    });
+    c.phase = 2;
+    expect(act(s, cid, { type: 'startResearch', nodeId: 'M2' })).toEqual({ ok: true });
+  });
+
+  it('M3 trains an own 7B model: exclusive, quality 45-55, adds to the company value', async () => {
+    const { firmValue } = await import('./finance.ts');
+    const { s, cid, c } = world(2);
+    const other = createWorld(base, {
+      seed: 3,
+      difficulty: 'normal',
+      companies: [{ name: 'Andere', controller: { kind: 'human', accountId: 2 } }],
+    });
+    const oc = Object.values(other.companies)[0]!;
+    oc.phase = 2;
+    const srv = server(s, cid);
+    expect(act(s, cid, { type: 'assignModel', serverId: srv.id, modelId: 'own_7b' })).toMatchObject(
+      { code: 'unknown_model' },
+    );
+    c.research.completed.push('M1', 'M2');
+    c.dataPoints = 60_000;
+    expect(act(s, cid, { type: 'startResearch', nodeId: 'M3' })).toEqual({ ok: true });
+    expect(c.dataPoints).toBe(10_000);
+    // Finish the job directly (FP, duration and compute are tested for M1 in m3.test.ts).
+    c.research.active!.fp = 600;
+    c.research.active!.ceHours = 20_000;
+    c.research.active!.startedAt = s.tick - 8 * HOURS_PER_DAY;
+    const before = firmValue(c, cat);
+    run(s, 1);
+    const own = c.ownModels.own_7b!;
+    expect(own.name).toBe('Spieler 7B');
+    expect(own.quality).toBeGreaterThanOrEqual(45);
+    expect(own.quality).toBeLessThanOrEqual(55);
+    expect(c.log.some((l) => l.code === 'own_model_ready')).toBe(true);
+    expect(firmValue(c, cat) - before).toBeGreaterThan(60_000 - 500);
+    expect(act(s, cid, { type: 'assignModel', serverId: srv.id, modelId: 'own_7b' })).toEqual({
+      ok: true,
+    });
+    act(s, cid, { type: 'setServerPower', serverId: srv.id, on: true });
+    run(s, 2);
+    expect(serviceQualities(c, cat, s.tick).chat).toBe(own.quality); // M1 only marked done here
+    // Nobody else may run it.
+    const { modelAvailable } = await import('./services.ts');
+    expect(modelAvailable(cat.model('own_7b')!, oc, 0, cat)).toBe(false);
+  });
+
+  it('M2 data pipeline: 50 % more training data per served unit', () => {
+    const { s, cid, c } = world(2);
+    const srv = server(s, cid);
+    act(s, cid, { type: 'setServerPower', serverId: srv.id, on: true });
+    run(s, 24);
+    const d0 = c.dataPoints;
+    run(s, 24);
+    const without = c.dataPoints - d0;
+    c.modifiers.push({
+      source: 'research:M2',
+      target: 'data_points',
+      op: 'mul',
+      value: 1.5,
+      until: null,
+      siteId: null,
+    });
+    const d1 = c.dataPoints;
+    run(s, 24);
+    expect((c.dataPoints - d1) / without).toBeGreaterThan(1.3);
+  });
+});

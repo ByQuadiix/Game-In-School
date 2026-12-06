@@ -144,6 +144,7 @@ export function createWorld(config: GameConfig, opts: NewWorld): WorldState {
       modifiers: [],
       research: { completed: [], active: null, queue: [] },
       transit: [],
+      ownModels: {},
       blueprints: [],
       buildOrders: [],
       staff: {},

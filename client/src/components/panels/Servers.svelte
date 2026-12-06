@@ -2,6 +2,7 @@
   import {
     defaultModel,
     modelChoices,
+    modelName,
     modMul,
     serverCapacity,
     serverService,
@@ -239,7 +240,7 @@
       </header>
       <p class="muted">
         {cat.component(s.chassis.componentId).name}, {fmt(d.st.ce, 1)} CE, {fmt(d.st.vramGb)} GB Grafikspeicher,
-        max. {fmt(d.maxW)} W{#if s.modelId}, {cat.model(s.modelId)?.name}: {fmt(d.cap, 2)}
+        max. {fmt(d.maxW)} W{#if s.modelId}, {modelName(cat, company, s.modelId)}: {fmt(d.cap, 2)}
           {d.unit}/h{/if}
       </p>
       {#if d.st.problems.length}
@@ -266,8 +267,9 @@
             {#if !s.modelId}<option value="">automatisch beim Einschalten</option>{/if}
             {#each d.choices as ch (ch.model.id + ch.service)}
               <option value="{ch.model.id}|{ch.service}" disabled={!ch.fits}>
-                {ch.model.name} für {cat.config.customers.services.find((x) => x.id === ch.service)
-                  ?.name}, Qualität {ch.quality}{ch.fits
+                {modelName(cat, company, ch.model.id)} für {cat.config.customers.services.find(
+                  (x) => x.id === ch.service,
+                )?.name}, Qualität {ch.quality}{ch.fits
                   ? ''
                   : ` (braucht ${fmt(ch.model.vram_gb * modMul(company, 'vram_need'))} GB)`}
               </option>
