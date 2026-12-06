@@ -20,11 +20,12 @@ Arbeitsweise, Umgebung, Fallstricke und Konventionen.
 - **Status (2026-12-04):** Konzept fertig (`CONCEPT.md`). **M0 abgeschlossen**: PC-Diagnose gebaut
   (`tools/diagnose/`) und an einem Schul-PC ausgeführt. Ergebnis ist das verbindliche
   **Mindestsystem: [`docs/MINDESTSYSTEM.md`](docs/MINDESTSYSTEM.md)** (Intel UHD 630, überall 60 FPS).
-  **2026-12-05:** Dev-Laptop eingerichtet und geprüft (Abschnitt 4.2). **M1 (Fundament) fertig** auf
-  Branch `m1-fundament` (noch nicht auf `main`): Monorepo, Server mit Auth/Admin/WebSocket, CLI,
-  Backups, Spiel-Client mit leerer 3D-Garage, Admin-Panel, Docker. Läuft im Homelab hinter Zoraxy
-  (vom User am 2026-12-06 bestätigt). Details und Offenes: Abschnitt 6.
-  **Nächster Schritt: M2** (Simulationskern), vorher Plan mit dem User abstimmen.
+  **2026-12-05:** Dev-Laptop eingerichtet und geprüft (Abschnitt 4.2). **M1 (Fundament) fertig**,
+  läuft im Homelab hinter Zoraxy (bestätigt 2026-12-06), per Fast-Forward auf `main`.
+  **2026-12-06: M2 (Simulationskern) fertig** auf Branch `m2-simulation` (noch nicht auf `main`):
+  deterministische Simulation, Welten in Worker-Threads, Slots, Autosave, Snapshots, schlichte
+  spielbare Oberfläche, Headless-Runner. Details, Annahmen und Offenes: Abschnitt 6.
+  **Nächster Schritt: M3** (MVP Phase 1: 3D-Garage, Forschung, Events, Bot), vorher Plan abstimmen.
 
 ---
 
@@ -234,11 +235,49 @@ WebSocket inkl. Ersetzen/Sperren/Heartbeat, Admin-API, Backup, Konfig-Lader). Br
 
 **Noch offen:**
 - Build an einem Schul-PC öffnen (Login + Szene + WebSocket durch das Schulnetz).
-- Snapshots (anlegen/wiederherstellen/exportieren) und „Konfig neu laden“: in M2 (vereinbart).
+- Snapshots und „Konfig neu laden“: in M2 erledigt.
 
-### M2–M3: Simulationskern und MVP (Phase 1 spielbar)
+### M2: Simulationskern (FERTIG 2026-12-06, Branch `m2-simulation`)
+User-Auftrag: „mache mit M2 weiter“ (ohne separate Planrunde; Annahmen unten, bitte bestätigen lassen).
+
+**Umgesetzt:**
+- Konfig: `economy`, `difficulty`, `hardware`, `models`, `customers`, `sites`, `regions` (YAML +
+  Zod, Querprüfungen). `research`, `events`, `bots` folgen in M3, wenn sie gebraucht werden.
+- `shared/src/sim/`: sfc32-RNG im Zustand, `createWorld`, `applyAction` (Kaufen, Server
+  zusammenbauen, Teile ein-/ausbauen, Strom, Modell, Preis) mit Fehlercodes, `tick` (Markt:
+  Nachschub + Preis-Zufallsweg; Lieferungen; Kapazität mit Temperatur-Drosselung; 2 Segmente mit
+  Attraktivitätsmodell und 5 %/Tag Trägheit; Strom/Wärme pro Raum inkl. PUE; Miete; Zuverlässigkeit;
+  Ruf; Tagesstatistik), `playerView`, `migrateState`, Dummy-Spieler.
+- Server: `worlds/` mit WorldRunner (Tempo, Aktionen auch in der Pause, Deltas ≤ 4/s), Worker pro
+  Welt, WorldManager (Start beim Betreten, Stopp + Speichern wenn niemand da ist), Autosave 60 s /
+  bei Pause / beim Stopp / beim Herunterfahren, Ring 5, Slots-API, Admin-Snapshots/Restore/Export,
+  Konfig neu laden.
+- Client: Spielstände, Kopfzeile mit Zeit/Geld/Tempo, Panels Server/Einkauf/Dienst/Finanzen/
+  Ereignisse. Texte in `client/src/lib/texts.ts`.
+- `npm run sim -- --days 180 --price 0.9` (Headless, ~170.000 Ticks/s, CSV mit `--out`).
+- Geprüft: 61 Vitest-Tests, Browser-Durchspiel (`tools/e2e/play.mjs`) lokal und im Docker-Container,
+  Speichern beim Container-Stopp.
+
+**[Annahmen] (vom User noch nicht bestätigt):**
+- Welten starten **pausiert**, wenn man sie betritt.
+- In M2 noch **keine Bots**; der Rest des Marktes ist eine feste „Referenz-Konkurrenz“ pro Segment
+  (`customers.yaml` → `reference`).
+- Ein Server, der den Netzanschluss überlasten würde, lässt sich **nicht einschalten** (statt
+  Sicherung fliegt raus; das Event #1 kommt in M3).
+- Ein Preis für die Chatbot-API (gilt für beide Segmente).
+- Spielerseitige UI schon in M2 (schlicht), damit Simulation testbar ist; in M3 wird sie schön und 3D.
+- Alle Balancing-Zahlen sind Startwerte. Nachfrage gegenüber Konzept-Skizze reduziert
+  (Hobby 12, Startup 8 Mio. Token/h), damit der Preis ein echtes Optimum hat (~0,90–1,00 €).
+
+**Balancing-Erkenntnisse (Headless):** Ein Server mit 2 gebrauchten GPUs amortisiert sich in
+~2 Spielmonaten (Ziel 2–3 ✓). Die Garage (3 kW inkl. PUE 1,3) fasst nur **2 Server** und ist nach
+~1–2 Spielwochen voll; Geld ist danach kein Engpass. Bei 1× sind das nur ~6 min Echtzeit, Konzept
+will 1–2 h für Phase 1. → In M3 mit Elektriker-Event, Forschung und Kosten nachjustieren.
+
+### M3: MVP, Phase 1 spielbar (nächster Meilenstein)
 1 Open-Weight-Modell (Kiwi-8B), 5 Forschungsknoten (M1, E1, E2, R1, R4), 3 Events (Sicherung, Lüfter,
-Influencer), 1 Bot (BilligByte), Schwierigkeit wählbar, Slots, Autosave.
+Influencer), 1 Bot (BilligByte), Schwierigkeit wirkt, 3D-Garage mit Servern im Rack, Neues-Spiel-Dialog,
+Dashboard, Tutorial-Hinweise.
 
 **Vor jedem Meilenstein:** kurz den Plan mit dem User abstimmen, wenn etwas vom Konzept abweicht.
 
@@ -343,6 +382,15 @@ Influencer), 1 Bot (BilligByte), Schwierigkeit wählbar, Slots, Autosave.
 - esbuild-Plugins unter Windows: absolute Pfade (`C:\...`) sehen wie „bare imports“ aus, in
   `onResolve` mit `isAbsolute()` ausschließen.
 - readline: Im `line`-Handler erst `resolve()`, dann `rl.close()` (das `close`-Event feuert synchron).
+- **Worker-Threads:** Buffer von `zstdCompressSync` (und andere kleine Node-Buffer) liegen oft in einem
+  gemeinsamen Pool und lassen sich nicht per `transferList` übertragen (`DataCloneError`). Vorher
+  in ein eigenes `Uint8Array` kopieren. `worker.terminate()` endet mit Exit-Code 1, das ist kein Absturz.
+- Worker im Dev-Modus: `.ts`-Datei mit `execArgv: ['--import', 'tsx']`; im Bundle liegt
+  `dist/worker.js` neben `dist/main.js` (esbuild-Entry-Namen in `server/build.mjs`).
+- Lieferungen kommen im Tick `kaufTick + lead_time` an; Tests müssen also `lead_time + 1` Ticks laufen.
+- Netzanschluss-Prüfung und Stromrechnung rechnen beide mit PUE (Gesamtlast des Raums).
+- Der Runner schickt beim Pausieren sofort die letzte Sicht, sonst zeigt der Client einen Tick zu wenig.
+- Simulation mutiert den Zustand in place (schneller), bleibt aber deterministisch; Tests klonen bei Bedarf.
 
 ### Ergebnisse der Schul-PC-Diagnose (M0)
 **Mindestsystem festgelegt → [`docs/MINDESTSYSTEM.md`](docs/MINDESTSYSTEM.md)** (verbindlich).

@@ -4,8 +4,9 @@ Browserbasiertes Semi-3D-Tycoon-Spiel: eine KI-Firma aufbauen, Rechenzentren bet
 gegen Bot-Firmen antreten. Konzept: [`CONCEPT.md`](CONCEPT.md). Hinweise für Entwickler und Agents:
 [`CLAUDE.md`](CLAUDE.md).
 
-**Stand:** Meilenstein M1 (Fundament): Login, Admin-Panel, WebSocket, leere 3D-Garage. Noch kein
-Spielinhalt.
+**Stand:** Meilenstein M2 (Simulationskern): Spielstände, Server in der Garage bauen, Kunden
+bedienen, Geld verdienen; Tempo und Pause; Autosave. Oberfläche noch schlicht, 3D-Garage noch leer
+(kommt mit M3).
 
 ---
 
@@ -97,6 +98,13 @@ von selbst wieder; ihre Sitzung bleibt erhalten.
   docker compose start
   ```
 
+### Spielstände (Admin-Panel → Welten)
+
+Jede Welt speichert automatisch alle 60 s, beim Pausieren und wenn der Spieler geht (die letzten 5
+Autosaves bleiben). Im Admin-Panel kannst du pro Welt einen Snapshot mit Notiz anlegen, einen älteren
+Stand wiederherstellen (der Spieler landet dann kurz in der Spielstand-Auswahl) und Stände als JSON
+exportieren.
+
 ### Balancing anpassen
 
 Die Standardwerte liegen im Image (`config/*.yaml` im Repo). Eine Datei mit gleichem Namen in
@@ -107,6 +115,11 @@ slots_per_account: 4
 ```
 
 Ungültige Werte (Tippfehler, falscher Typ) verhindern den Start mit einer genauen Meldung im Log.
+Im laufenden Betrieb: Admin-Panel → System → „Konfiguration neu laden“. Ungültige Dateien werden
+dann abgelehnt und die bisherige Konfiguration bleibt aktiv. Neue Werte gelten für Welten, die danach
+starten.
+
+Zum Ausprobieren von Werten ohne Spiel gibt es den Headless-Simulator (siehe Entwicklung).
 
 ---
 
@@ -121,6 +134,7 @@ npm test             # Vitest (Server, shared)
 npm run typecheck    # TypeScript + svelte-check
 npm run build        # client/dist, admin/dist, server/dist
 npm run cli -w server -- admin create root   # CLI ohne Docker (Daten in ./data)
+npm run sim -- --days 180 --price 0.9        # Headless-Balancing, optional --out tage.csv --config ./config-overrides
 ```
 
 `npm run dev` startet den Server mit `tsx watch` und beide Oberflächen mit Vite (inklusive Proxy für

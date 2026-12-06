@@ -7,6 +7,7 @@ oder `docker compose up -d` mit `PUBLIC_URL=http://localhost:8080`, `ADMIN_PUBLI
 | Skript | Prüft |
 |---|---|
 | `e2e.mjs [Screenshot-Ordner]` | Admin legt Account an → Spieler meldet sich an, ändert Passwort, 3D-Szene, Drehen/Zoom → Admin sperrt → Spieler wird getrennt; Protokoll. Env: `ADMIN_USER`, `ADMIN_PASS` |
+| `play.mjs [Screenshot-Ordner]` | M2-Durchspiel: Passwort festlegen, neues Spiel, Teile kaufen, Zeit vorspulen, Server bauen, Umsatz, zurück und weiterspielen, Admin-Welten. Env: `PLAYER_USER`, `PLAYER_TEMP` (vorläufiges Passwort eines frischen Accounts), `ADMIN_PASS` |
 | `perf.mjs` | FPS bei CPU-Drosselung ×4, 1920×1080, Pixel-Ratio 1, Kamera dreht dauernd. Env: `PLAYER_USER`, `PLAYER_PASS` |
 
 Hinweis: Auf dem Dev-Laptop nutzt Chrome die AMD-iGPU, nicht die RTX 3060 (Windows-Hybridgrafik).
