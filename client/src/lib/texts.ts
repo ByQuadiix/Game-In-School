@@ -92,6 +92,8 @@ export function logText(code: string, p: Params, names: LogNames): string {
       return `${names.event(String(p?.eventId))}: ${names.option(String(p?.eventId), String(p?.optionId))}${p?.auto ? ' (automatisch)' : ''}`;
     case 'research_done':
       return `Forschung abgeschlossen: ${names.research(String(p?.nodeId))}`;
+    case 'milestone_garage_full':
+      return 'Meilenstein: Die Garage ist ausgereizt. Mehr geht hier nicht – bald könnt ihr umziehen (kommt mit dem nächsten Update).';
     case 'upgrade_done':
       return `Ausbau fertig: ${names.upgrade(String(p?.upgradeId))}`;
     case 'company_founded':

@@ -48,11 +48,14 @@ const state: WorldState = createWorld(config, {
 const cid = Object.keys(state.companies)[0]!;
 const c = state.companies[cid]!;
 const opts = { ...DEFAULT_DUMMY, price: Number(args.price), reserve: Number(args.reserve) };
+let fullDay: number | null = null;
 
 const t0 = performance.now();
 for (let h = 0; h < days * 24; h++) {
   dummyPlayerStep(state, cid, config, opts);
   tick(state, config);
+  if (fullDay === null && c.log.some((l) => l.code === 'milestone_garage_full'))
+    fullDay = Math.floor(state.tick / 24);
 }
 const ms = performance.now() - t0;
 
@@ -101,6 +104,22 @@ console.log(
 );
 console.log(
   `Erster Tag mit mehr Geld als vor dem ersten Kauf: ${firstPositive < 0 ? 'nie' : `Tag ${c.history[firstPositive]!.day}`}`,
+);
+// Firmenwert (CONCEPT 5.8): money + hardware residual value + 3x annual profit.
+// [Annahme] residual value = 50 % of what was spent on hardware and upgrades.
+const last30 = c.history.slice(-30);
+const yearlyProfit =
+  (last30.reduce((a, d) => a + d.revenue - d.powerCost - d.rent, 0) / Math.max(1, last30.length)) *
+  365;
+const invested = c.history.reduce((a, d) => a + d.purchases + d.otherCosts, 0);
+const firmValue = c.money + invested * 0.5 + 3 * yearlyProfit;
+console.log(`Firmenwert: ${firmValue.toFixed(0)} € (Gewinn/Jahr ${yearlyProfit.toFixed(0)} €)`);
+const rk = c.sites[0]!;
+console.log(
+  `Garage: Ausbau ${rk.upgrades.join(', ') || '–'}, Forschung ${c.research.completed.join(', ') || '–'}`,
+);
+console.log(
+  `Garage ausgereizt: ${fullDay === null ? 'nicht erreicht' : `Tag ${fullDay} (${((fullDay * 24 * config.economy.tick_ms_at_1x) / 3_600_000).toFixed(2)} h Echtzeit bei 1×)`}`,
 );
 for (const b of Object.values(state.companies).filter((x) => x.controller.kind === 'bot')) {
   const bs = b.sites[0]!.racks.flatMap((r) => r.servers);

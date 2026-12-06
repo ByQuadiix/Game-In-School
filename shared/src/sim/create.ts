@@ -128,6 +128,7 @@ export function createWorld(config: GameConfig, opts: NewWorld): WorldState {
       log: [{ tick: 0, code: 'company_founded', params: { name: nc.name } }],
       modifiers: [],
       research: { completed: [], active: null, queue: [] },
+      milestones: [],
       dataPoints: 0,
       trainingReserve: 0,
       events: { active: null, cooldowns: {}, lastStartedAt: -Infinity, scheduled: [] },

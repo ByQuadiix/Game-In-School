@@ -6,7 +6,7 @@ import { emptyDay, newId } from './create.ts';
 import { eventsTick } from './events.ts';
 import { expireModifiers, modAdd, modMul } from './modifiers.ts';
 import { activeTraining, researchTick } from './research.ts';
-import { siteSpec } from './site.ts';
+import { siteMaxedOut, siteSpec } from './site.ts';
 import { rngNext } from './rng.ts';
 import { serverCapacity, serverStats, wallPowerW } from './server.ts';
 import {
@@ -357,6 +357,10 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
       c.today.reputation = c.reputation;
       c.today.capacityMtokPerHour = capacity.get(c.id)!;
       c.today.shares = { ...c.shares };
+      if (!c.milestones.includes('garage_full') && c.sites.some((st) => siteMaxedOut(st, cat))) {
+        c.milestones.push('garage_full');
+        addLog(c, { tick: state.tick, code: 'milestone_garage_full' });
+      }
       c.today.marketShares = marketShares;
       c.history.push(c.today);
       if (c.history.length > MAX_HISTORY_DAYS)

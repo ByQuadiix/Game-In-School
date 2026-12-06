@@ -2,7 +2,7 @@ import type { ModifierTarget } from '../config/schemas.ts';
 import type { RngState } from './rng.ts';
 
 /** Bump when the stored WorldState shape changes; add a migration in migrate.ts. */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export type Speed = 0 | 1 | 2 | 4;
 export const SPEEDS: readonly Speed[] = [0, 1, 2, 4];
@@ -176,6 +176,8 @@ export interface Company {
   log: LogEntry[];
   modifiers: Modifier[];
   research: { completed: string[]; active: ResearchJob | null; queue: string[] };
+  /** Reached milestones, e.g. "garage_full" (phase 1 done, CONCEPT 5.10). */
+  milestones: string[];
   /** Usage data for training (CONCEPT 5.3). */
   dataPoints: number;
   /** Share of compute reserved for a running training (0..1, CONCEPT 6.1). */

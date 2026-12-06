@@ -286,31 +286,46 @@ describe('bot BilligByte', () => {
     expect(bot.sites[0]!.fuseBlown).toBe(false);
   });
 
-  it('undercuts the player price only after the reaction delay', () => {
-    const { s, cid, botId } = botWorld('normal'); // delay 120 h, decision every 24 h
-    const bot = s.companies[botId]!;
-    const player = s.companies[cid]!;
-    player.money = 100_000;
-    for (const p of SET)
-      applyAction(s, cid, { type: 'buyComponent', componentId: p, quantity: 1 }, base);
-    run(s, 49);
-    const rack = player.sites[0]!.racks[0]!;
-    const ch = player.inventory.find((i) => i.componentId === 'chassis_2u')!;
-    applyAction(s, cid, { type: 'assembleServer', chassisItemId: ch.id, rackId: rack.id }, base);
-    for (const item of [...player.inventory])
+  it('reacts to a player price cut only after the reaction delay', () => {
+    // Two identical worlds; only in B the player cuts the price. Thanks to the
+    // seeded RNG the bot behaves identically until it can see the difference.
+    const play = (cut: boolean) => {
+      const { s, cid, botId } = botWorld('normal'); // delay 120 h, decision every 24 h
+      const player = s.companies[cid]!;
+      player.money = 100_000;
+      for (const p of SET)
+        applyAction(s, cid, { type: 'buyComponent', componentId: p, quantity: 1 }, base);
+      run(s, 49);
+      const rack = player.sites[0]!.racks[0]!;
+      const ch = player.inventory.find((i) => i.componentId === 'chassis_2u')!;
+      applyAction(s, cid, { type: 'assembleServer', chassisItemId: ch.id, rackId: rack.id }, base);
+      for (const item of [...player.inventory]) {
+        applyAction(
+          s,
+          cid,
+          { type: 'installPart', serverId: rack.servers[0]!.id, itemId: item.id },
+          base,
+        );
+      }
       applyAction(
         s,
         cid,
-        { type: 'installPart', serverId: rack.servers[0]!.id, itemId: item.id },
+        { type: 'setServerPower', serverId: rack.servers[0]!.id, on: true },
         base,
       );
-    applyAction(s, cid, { type: 'setServerPower', serverId: rack.servers[0]!.id, on: true }, base);
-    run(s, 24 * 3);
-    applyAction(s, cid, { type: 'setPrice', price: 0.5 }, base);
-    run(s, 48);
-    expect(bot.service.price).toBeGreaterThan(0.5); // has not seen it yet
-    run(s, 24 * 5);
-    expect(bot.service.price).toBeLessThanOrEqual(0.5 * 1.15); // undercut 0.9 x noise, or cost floor
+      run(s, 24 * 3);
+      if (cut) applyAction(s, cid, { type: 'setPrice', price: 0.25 }, base);
+      const prices: number[] = [];
+      for (let d = 0; d < 8; d++) {
+        run(s, 24);
+        prices.push(s.companies[botId]!.service.price);
+      }
+      return prices;
+    };
+    const a = play(false);
+    const b = play(true);
+    expect(b.slice(0, 4)).toEqual(a.slice(0, 4)); // not seen yet (< 5 days)
+    expect(b.at(-1)!).toBeLessThan(a.at(-1)!); // seen: undercuts (down to its cost floor)
   });
 
   it('is part of the market: shares are split between player, bot and the rest', () => {

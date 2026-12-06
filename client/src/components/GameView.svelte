@@ -112,7 +112,7 @@
       lastLogKey &&
       key !== lastLogKey &&
       last &&
-      ['research_done', 'upgrade_done'].includes(last.code)
+      ['research_done', 'upgrade_done', 'milestone_garage_full'].includes(last.code)
     ) {
       info = logText(last.code, last.params, logNames(game.joined!.catalog));
     }

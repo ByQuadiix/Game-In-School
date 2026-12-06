@@ -45,6 +45,11 @@ export function migrateState(raw: unknown): WorldState {
       c.priceLog ??= [{ tick: s.tick, price: c.service.price }];
     v = 4;
   }
+  if (v === 4) {
+    // v5: milestones.
+    for (const c of Object.values(s.companies)) c.milestones ??= [];
+    v = 5;
+  }
   s.schemaVersion = v;
   return s;
 }
