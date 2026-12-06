@@ -22,7 +22,7 @@ Arbeitsweise, Umgebung, Fallstricke und Konventionen.
   **Mindestsystem: [`docs/MINDESTSYSTEM.md`](docs/MINDESTSYSTEM.md)** (Intel UHD 630, überall 60 FPS).
   **2026-12-05:** Dev-Laptop eingerichtet und geprüft (Abschnitt 4.2). **M1 (Fundament) fertig**,
   läuft im Homelab hinter Zoraxy (bestätigt 2026-12-06), per Fast-Forward auf `main`.
-  **2026-12-06: M2 (Simulationskern) fertig** auf Branch `m2-simulation` (noch nicht auf `main`):
+  **2026-12-06: M2 (Simulationskern) fertig** und per Fast-Forward auf `main`:
   deterministische Simulation, Welten in Worker-Threads, Slots, Autosave, Snapshots, schlichte
   spielbare Oberfläche, Headless-Runner. Details, Annahmen und Offenes: Abschnitt 6.
   **Nächster Schritt: M3** (MVP Phase 1: 3D-Garage, Forschung, Events, Bot), vorher Plan abstimmen.
@@ -237,7 +237,7 @@ WebSocket inkl. Ersetzen/Sperren/Heartbeat, Admin-API, Backup, Konfig-Lader). Br
 - Build an einem Schul-PC öffnen (Login + Szene + WebSocket durch das Schulnetz).
 - Snapshots und „Konfig neu laden“: in M2 erledigt.
 
-### M2: Simulationskern (FERTIG 2026-12-06, Branch `m2-simulation`)
+### M2: Simulationskern (FERTIG 2026-12-06, auf `main`)
 User-Auftrag: „mache mit M2 weiter“. Annahmen am 2026-12-06 vom User bestätigt (siehe unten).
 
 **Umgesetzt:**
