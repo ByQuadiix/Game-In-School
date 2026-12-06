@@ -1,7 +1,13 @@
 import { z } from 'zod';
+import { Action, type ActionResult } from '../sim/actions.ts';
+import type { PlayerView } from '../sim/view.ts';
+import type { GameConfig } from '../config/schemas.ts';
+import type { PatchOp } from './patch.ts';
+
+export * from './patch.ts';
 
 /** Bump when client and server can no longer talk to each other. */
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 /** Hard limit for a single WebSocket message (CONCEPT 4.6). */
 export const MAX_MESSAGE_BYTES = 16 * 1024;
 /** Server pings every 25 s so proxy idle timeouts never fire (CONCEPT 4.4). */
@@ -30,9 +36,17 @@ export const FINAL_CLOSE_CODES: readonly number[] = [
 
 // ---- client -> server ----
 
+export const Speed = z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(4)]);
+
 export const ClientMessage = z.discriminatedUnion('t', [
   z.object({ t: z.literal('hello'), protocol: z.number().int() }).strict(),
   z.object({ t: z.literal('ping'), n: z.number().int().nonnegative() }).strict(),
+  /** Enter the world in one of the account's slots. */
+  z.object({ t: z.literal('join'), slot: z.number().int().min(1).max(10) }).strict(),
+  z.object({ t: z.literal('leave') }).strict(),
+  /** Player intention; answered with actionResult carrying the same id. */
+  z.object({ t: z.literal('action'), id: z.number().int().nonnegative(), action: Action }).strict(),
+  z.object({ t: z.literal('speed'), speed: Speed }).strict(),
 ]);
 export type ClientMessage = z.infer<typeof ClientMessage>;
 
@@ -54,6 +68,27 @@ export const ServerMessage = z.discriminatedUnion('t', [
   }),
   z.object({ t: z.literal('pong'), n: z.number().int(), serverTime: z.number() }),
   z.object({ t: z.literal('error'), code: z.string(), message: z.string() }),
+  // The large payloads below are produced by our own server; the client does not
+  // re-validate their inner structure.
+  z.object({
+    t: z.literal('joined'),
+    worldId: z.string(),
+    slot: z.number().int(),
+    companyId: z.string(),
+    speed: Speed,
+    configHash: z.string(),
+    config: z.custom<GameConfig>(),
+    view: z.custom<PlayerView>(),
+  }),
+  z.object({ t: z.literal('view'), patch: z.custom<PatchOp[]>() }),
+  z.object({ t: z.literal('speed'), speed: Speed }),
+  z.object({
+    t: z.literal('actionResult'),
+    id: z.number().int(),
+    result: z.custom<ActionResult>(),
+  }),
+  /** The player is no longer in a world (left, world stopped, restored by admin ...). */
+  z.object({ t: z.literal('left'), reason: z.string() }),
 ]);
 export type ServerMessage = z.infer<typeof ServerMessage>;
 

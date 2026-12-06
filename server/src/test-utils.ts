@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createContext, type AppContext } from './context.ts';
 import { loadEnv } from './env.ts';
+import { inProcessHost, type HostFactory } from './worlds/host.ts';
 
 export const GAME_ORIGIN = 'https://ai-game.test';
 export const ADMIN_ORIGIN = 'https://admin.ai-game.test';
@@ -14,7 +15,10 @@ export interface TestCtx extends AppContext {
   cleanup(): void;
 }
 
-export function makeTestContext(envOverrides: Record<string, string> = {}): TestCtx {
+export function makeTestContext(
+  envOverrides: Record<string, string> = {},
+  opts: { worldHost?: HostFactory; autosaveMs?: number } = {},
+): TestCtx {
   const dir = mkdtempSync(join(tmpdir(), 'kif-test-'));
   let now = Date.UTC(2026, 11, 5, 12, 0, 0);
   const env = loadEnv({
@@ -30,7 +34,11 @@ export function makeTestContext(envOverrides: Record<string, string> = {}): Test
     ARGON2_TIME_COST: '1',
     ...envOverrides,
   });
-  const ctx = createContext(env, { clock: () => now });
+  const ctx = createContext(env, {
+    clock: () => now,
+    worldHost: opts.worldHost ?? inProcessHost,
+    ...(opts.autosaveMs !== undefined && { autosaveMs: opts.autosaveMs }),
+  });
   return Object.assign(ctx, {
     advance: (ms: number) => {
       now += ms;

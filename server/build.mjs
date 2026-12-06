@@ -8,7 +8,13 @@ const here = import.meta.dirname;
 rmSync(join(here, 'dist'), { recursive: true, force: true });
 
 await build({
-  entryPoints: ['src/main.ts', 'src/cli.ts', 'src/healthcheck.ts'].map((f) => join(here, f)),
+  // Flat output: dist/worker.js must sit next to dist/main.js (see worlds/host.ts).
+  entryPoints: {
+    main: join(here, 'src/main.ts'),
+    cli: join(here, 'src/cli.ts'),
+    healthcheck: join(here, 'src/healthcheck.ts'),
+    worker: join(here, 'src/worlds/worker.ts'),
+  },
   outdir: join(here, 'dist'),
   bundle: true,
   platform: 'node',

@@ -7,12 +7,17 @@ import { createAudit, type Audit } from './audit.ts';
 import { openDb, type Db, type DbHandle } from './db/index.ts';
 import type { Env } from './env.ts';
 import { ConnectionHub } from './ws/hub.ts';
+import { workerHost, type HostFactory } from './worlds/host.ts';
+import { WorldManager } from './worlds/manager.ts';
+import { WorldStore } from './worlds/store.ts';
+import type { FastifyBaseLogger } from 'fastify';
 
 /** Everything the HTTP apps, the CLI and background jobs share. */
 export interface AppContext {
   env: Env;
   dbh: DbHandle;
   db: Db;
+  /** Current balancing config; replaced by "Konfig neu laden". New worlds use it. */
   config: LoadedConfig;
   hasher: PasswordHasher;
   accounts: AccountService;
@@ -21,9 +26,25 @@ export interface AppContext {
   adminSessions: SessionStore;
   audit: Audit;
   hub: ConnectionHub;
+  store: WorldStore;
+  worlds: WorldManager;
   clock: () => number;
   close(): void;
 }
+
+const noop = () => {};
+/** Placeholder until the Fastify logger exists (main.ts sets ctx.worlds.log). */
+export const silentLogger = {
+  level: 'silent',
+  info: noop,
+  warn: noop,
+  error: noop,
+  debug: noop,
+  trace: noop,
+  fatal: noop,
+  silent: noop,
+  child: () => silentLogger,
+} as unknown as FastifyBaseLogger;
 
 export function dbFile(env: Env): string {
   return join(env.DATA_DIR, 'game.db');
@@ -31,7 +52,12 @@ export function dbFile(env: Env): string {
 
 export function createContext(
   env: Env,
-  opts: { dbFile?: string; clock?: () => number } = {},
+  opts: {
+    dbFile?: string;
+    clock?: () => number;
+    worldHost?: HostFactory;
+    autosaveMs?: number;
+  } = {},
 ): AppContext {
   const clock = opts.clock ?? Date.now;
   // Config first: invalid YAML must stop the start before anything is touched.
@@ -39,7 +65,8 @@ export function createContext(
   const dbh = openDb(opts.dbFile ?? dbFile(env));
   const hasher = createPasswordHasher(env.ARGON2_MEMORY_KIB, env.ARGON2_TIME_COST);
   const hub = new ConnectionHub();
-  return {
+  const store = new WorldStore(dbh.db, clock);
+  const ctx: AppContext = {
     env,
     dbh,
     db: dbh.db,
@@ -51,10 +78,20 @@ export function createContext(
     adminSessions: new SessionStore(dbh.sqlite, 'admin_sessions', 'admin_id', ADMIN_SESSION, clock),
     audit: createAudit(dbh.db, clock),
     hub,
+    store,
+    worlds: null as unknown as WorldManager,
     clock,
     close: () => {
       hub.closeAll();
       dbh.close();
     },
   };
+  ctx.worlds = new WorldManager({
+    store,
+    host: opts.worldHost ?? workerHost,
+    getConfig: () => ctx.config,
+    log: silentLogger,
+    ...(opts.autosaveMs !== undefined && { autosaveMs: opts.autosaveMs }),
+  });
+  return ctx;
 }

@@ -6,3 +6,5 @@ export * from './server.ts';
 export * from './tick.ts';
 export * from './types.ts';
 export * from './dummy-player.ts';
+export * from './migrate.ts';
+export * from './view.ts';

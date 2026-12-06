@@ -30,6 +30,7 @@ async function main(): Promise<void> {
   const game = await buildGameApp(ctx);
   const admin = await buildAdminApp(ctx, { logger: game.log });
   const log = game.log;
+  ctx.worlds.log = log.child({ part: 'worlds' });
 
   log.info(
     { configHash: ctx.config.hash, overrides: ctx.config.overrides, dataDir: env.DATA_DIR },
@@ -67,6 +68,8 @@ async function main(): Promise<void> {
     backups.stop();
     const force = setTimeout(() => process.exit(1), 10_000);
     force.unref();
+    // Final save of every running world before the database closes.
+    await ctx.worlds.stopAll().catch((err) => log.error({ err }, 'stopping worlds failed'));
     await Promise.allSettled([game.close(), admin.close()]);
     ctx.close();
     process.exit(0);

@@ -5,11 +5,15 @@ import {
   LoginRequest,
   normalizeUsername,
   ResetPasswordRequest,
+  RestoreRequest,
   SetLockedRequest,
+  SnapshotRequest,
+  type AdminSaveRow,
   type AdminAccountRow,
   type AdminWorldRow,
   type AuditRow,
 } from '@ki-firma/shared';
+import { ConfigError, loadConfig } from '@ki-firma/shared/config';
 import { count, desc, eq, lt } from 'drizzle-orm';
 import type { FastifyBaseLogger, FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -195,7 +199,13 @@ export async function buildAdminApp(
   app.delete('/api/accounts/:id', async (req, reply) => {
     const { admin } = requireAdmin(req);
     const { id } = parseBody(IdParam, req.params);
+    ctx.accounts.require(id);
     ctx.hub.disconnectAccount(id, CloseCode.sessionInvalid);
+    // Private worlds of the account go with it.
+    for (const worldId of ctx.store.privateWorldsOf(id)) {
+      await ctx.worlds.stop(worldId, 'deleted');
+      ctx.store.delete(worldId);
+    }
     const acc = ctx.accounts.delete(id);
     ctx.audit({
       actor: actor(admin),
@@ -220,6 +230,7 @@ export async function buildAdminApp(
         ownerUsername: accounts.username,
         gameTick: worlds.gameTick,
         updatedAt: worlds.updatedAt,
+        configHash: worlds.configHash,
       })
       .from(worlds)
       .leftJoin(accounts, eq(worlds.ownerAccountId, accounts.id))
@@ -233,7 +244,134 @@ export async function buildAdminApp(
         .all()
         .map((r) => [r.worldId, r.n]),
     );
-    return rows.map((r) => ({ ...r, saves: saves.get(r.id) ?? 0, updatedAt: iso(r.updatedAt)! }));
+    return rows.map(({ configHash, ...r }) => ({
+      ...r,
+      saves: saves.get(r.id) ?? 0,
+      updatedAt: iso(r.updatedAt)!,
+      active: ctx.worlds.isActive(r.id),
+      configOutdated: configHash !== ctx.config.hash,
+    }));
+  });
+
+  const WorldParam = z.object({ id: z.string().regex(/^[0-9a-f]{16}$/) });
+  const SaveParam = WorldParam.extend({ saveId: z.coerce.number().int().positive() });
+  const requireWorld = (id: string) => {
+    if (!ctx.store.exists(id)) throw new AppError(404, 'not_found', 'Welt nicht gefunden.');
+  };
+
+  app.get('/api/worlds/:id/saves', async (req): Promise<AdminSaveRow[]> => {
+    requireAdmin(req);
+    const { id } = parseBody(WorldParam, req.params);
+    requireWorld(id);
+    return ctx.store.listSaves(id).map((r) => ({ ...r, createdAt: iso(r.createdAt)! }));
+  });
+
+  // Manual snapshot: from the running world, otherwise a copy of the newest save.
+  app.post('/api/worlds/:id/snapshot', async (req) => {
+    const { admin } = requireAdmin(req);
+    const { id } = parseBody(WorldParam, req.params);
+    requireWorld(id);
+    const { note } = parseBody(SnapshotRequest, req.body ?? {});
+    const text = note || `Snapshot von ${admin.username}`;
+    const running = ctx.worlds.save(id, 'admin', text);
+    const saveId = running
+      ? await running
+      : ctx.store.restore(id, ctx.store.listSaves(id)[0]!.id, text);
+    ctx.audit({
+      actor: actor(admin),
+      action: 'world_snapshot',
+      target: id,
+      ip: clientIp(req),
+      detail: text,
+    });
+    return { saveId };
+  });
+
+  // Restore: the world stops (players are sent back to the slot list), the chosen
+  // save becomes the newest one and is loaded on the next join.
+  app.post('/api/worlds/:id/restore', async (req) => {
+    const { admin } = requireAdmin(req);
+    const { id } = parseBody(WorldParam, req.params);
+    requireWorld(id);
+    const { saveId } = parseBody(RestoreRequest, req.body);
+    await ctx.worlds.stop(id, 'restored');
+    const newId = ctx.store.restore(
+      id,
+      saveId,
+      `Wiederhergestellt aus #${saveId} von ${admin.username}`,
+    );
+    if (newId === null) throw new AppError(404, 'not_found', 'Spielstand nicht gefunden.');
+    ctx.audit({
+      actor: actor(admin),
+      action: 'world_restored',
+      target: id,
+      ip: clientIp(req),
+      detail: { saveId },
+    });
+    return { saveId: newId };
+  });
+
+  app.get('/api/worlds/:id/saves/:saveId/export', async (req, reply) => {
+    const { admin } = requireAdmin(req);
+    const { id, saveId } = parseBody(SaveParam, req.params);
+    const save = ctx.store.readSave(id, saveId);
+    if (!save) throw new AppError(404, 'not_found', 'Spielstand nicht gefunden.');
+    ctx.audit({
+      actor: actor(admin),
+      action: 'world_exported',
+      target: id,
+      ip: clientIp(req),
+      detail: { saveId },
+    });
+    return reply
+      .header('Content-Disposition', `attachment; filename="welt-${id}-${saveId}.json"`)
+      .type('application/json')
+      .send(JSON.stringify(save.state, null, 1));
+  });
+
+  app.delete('/api/worlds/:id', async (req, reply) => {
+    const { admin } = requireAdmin(req);
+    const { id } = parseBody(WorldParam, req.params);
+    requireWorld(id);
+    await ctx.worlds.stop(id, 'deleted');
+    ctx.store.delete(id);
+    ctx.audit({ actor: actor(admin), action: 'world_deleted', target: id, ip: clientIp(req) });
+    return reply.status(204).send();
+  });
+
+  // ---- balancing config ----
+
+  // Reload YAMLs without restart (CONCEPT 4.5). Invalid files are rejected and
+  // the old config stays active. Running worlds keep their config until stopped.
+  app.post('/api/config/reload', async (req) => {
+    const { admin } = requireAdmin(req);
+    try {
+      const next = loadConfig(ctx.env.CONFIG_DEFAULTS_DIR, ctx.env.CONFIG_DIR || undefined);
+      const changed = next.hash !== ctx.config.hash;
+      ctx.config = next;
+      ctx.audit({
+        actor: actor(admin),
+        action: 'config_reloaded',
+        ip: clientIp(req),
+        detail: { hash: next.hash, changed },
+      });
+      return {
+        hash: next.hash,
+        changed,
+        overrides: next.overrides,
+        activeWorlds: ctx.worlds.activeCount(),
+      };
+    } catch (err) {
+      if (err instanceof ConfigError) {
+        throw new AppError(
+          400,
+          'invalid_config',
+          'Die Konfiguration ist ungültig. Die bisherige bleibt aktiv.',
+          err.problems,
+        );
+      }
+      throw err;
+    }
   });
 
   // ---- audit log ----
@@ -268,6 +406,7 @@ export async function buildAdminApp(
       configHash: ctx.config.hash,
       configOverrides: ctx.config.overrides,
       onlinePlayers: ctx.hub.size,
+      activeWorlds: ctx.worlds.activeCount(),
       nodeVersion: process.version,
       uptimeSeconds: Math.round(process.uptime()),
     };

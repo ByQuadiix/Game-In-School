@@ -1,4 +1,4 @@
-import { CloseCode } from '@ki-firma/shared';
+import { CloseCode, PROTOCOL_VERSION } from '@ki-firma/shared';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
@@ -237,7 +237,7 @@ describe('game WebSocket', () => {
     await until(() => c.messages.length > 0);
     expect(c.messages[0]).toMatchObject({
       t: 'welcome',
-      protocol: 1,
+      protocol: PROTOCOL_VERSION,
       account: { username: 'anna' },
     });
     c.ws.send(JSON.stringify({ t: 'ping', n: 7 }));

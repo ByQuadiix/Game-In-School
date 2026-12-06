@@ -65,7 +65,57 @@ export interface AdminWorldRow {
   gameTick: number;
   saves: number;
   updatedAt: string;
+  /** Currently running (someone is playing). */
+  active: boolean;
+  /** Created with a different balancing config than the current one. */
+  configOutdated: boolean;
 }
+
+export interface AdminSaveRow {
+  id: number;
+  kind: 'autosave' | 'manual' | 'admin';
+  gameTick: number;
+  schemaVersion: number;
+  createdAt: string;
+  note: string | null;
+}
+
+export const SnapshotRequest = z.object({ note: z.string().trim().max(200).optional() }).strict();
+export const RestoreRequest = z.object({ saveId: z.number().int().positive() }).strict();
+
+// ---- slots (player) ----
+
+export interface SlotsResponse {
+  slotsPerAccount: number;
+  difficulties: { id: string; name: string }[];
+  defaultDifficulty: string;
+  slots: {
+    slot: number;
+    world: null | {
+      id: string;
+      companyName: string;
+      difficulty: string;
+      mode: string;
+      gameTick: number;
+      updatedAt: string;
+    };
+  }[];
+}
+
+export const COMPANY_NAME_MIN = 2;
+export const COMPANY_NAME_MAX = 30;
+
+export const NewGameRequest = z
+  .object({
+    companyName: z.string().trim().min(COMPANY_NAME_MIN).max(COMPANY_NAME_MAX),
+    difficulty: z.string().min(1).max(30),
+    /** Required when the slot is taken: the current company name, typed by the player. */
+    replaceConfirm: z.string().max(60).optional(),
+  })
+  .strict();
+export type NewGameRequest = z.infer<typeof NewGameRequest>;
+
+export const DeleteGameRequest = z.object({ confirm: z.string().max(60) }).strict();
 
 export interface AuditRow {
   id: number;

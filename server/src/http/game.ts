@@ -2,6 +2,9 @@ import fastifyWebsocket from '@fastify/websocket';
 import {
   ChangePasswordRequest,
   CloseCode,
+  DeleteGameRequest,
+  NewGameRequest,
+  type SlotsResponse,
   HEARTBEAT_INTERVAL_MS,
   LoginRequest,
   MAX_MESSAGE_BYTES,
@@ -12,6 +15,7 @@ import {
   type ServerMessage,
 } from '@ki-firma/shared';
 import type { FastifyBaseLogger, FastifyInstance, FastifyRequest } from 'fastify';
+import { z } from 'zod';
 import type { WebSocket } from 'ws';
 import { toMe, type Account } from '../auth/accounts.ts';
 import type { SessionRow } from '../auth/sessions.ts';
@@ -129,6 +133,95 @@ export async function buildGameApp(
     return toMe(ctx.accounts.require(account.id));
   });
 
+  // ---- save slots (CONCEPT 5.12) ----
+
+  const SlotParam = z.object({ slot: z.coerce.number().int().min(1).max(10) });
+
+  function slotsResponse(accountId: number): SlotsResponse {
+    const cfg = ctx.config.config;
+    return {
+      slotsPerAccount: cfg.economy.slots_per_account,
+      difficulties: Object.entries(cfg.difficulty.levels).map(([id, l]) => ({ id, name: l.name })),
+      defaultDifficulty: cfg.difficulty.default_level,
+      slots: ctx.store.slotsOf(accountId, cfg.economy.slots_per_account),
+    };
+  }
+
+  function requireSlot(slot: number): void {
+    if (slot > ctx.config.config.economy.slots_per_account) {
+      throw new AppError(400, 'invalid_slot', 'Diesen Slot gibt es nicht.');
+    }
+  }
+
+  app.get('/api/slots', async (req) => slotsResponse(requireAccount(req).account.id));
+
+  app.post('/api/slots/:slot', async (req) => {
+    const { account } = requireAccount(req);
+    const { slot } = parseBody(SlotParam, req.params);
+    requireSlot(slot);
+    const body = parseBody(NewGameRequest, req.body);
+    const cfg = ctx.config.config;
+    if (!(body.difficulty in cfg.difficulty.levels)) {
+      throw new AppError(400, 'invalid_difficulty', 'Unbekannte Schwierigkeit.');
+    }
+    const existing = ctx.store.slotsOf(account.id, cfg.economy.slots_per_account)[slot - 1]?.world;
+    if (existing) {
+      // Overwriting needs the old company name typed in (CONCEPT 5.12).
+      if (body.replaceConfirm !== existing.companyName) {
+        throw new AppError(
+          409,
+          'slot_occupied',
+          `Slot ${slot} ist belegt. Zum Überschreiben „${existing.companyName}“ eintippen.`,
+        );
+      }
+      await ctx.worlds.stop(existing.id, 'replaced');
+      ctx.store.delete(existing.id);
+    }
+    const worldId = ctx.store.create(
+      cfg,
+      ctx.config.hash,
+      account.id,
+      slot,
+      body.companyName,
+      body.difficulty,
+    );
+    ctx.audit({
+      actor: { type: 'account', id: account.id, name: account.username },
+      action: existing ? 'world_replaced' : 'world_created',
+      target: `${body.companyName} (Slot ${slot})`,
+      ip: clientIp(req),
+      detail: { worldId, difficulty: body.difficulty },
+    });
+    return slotsResponse(account.id);
+  });
+
+  app.delete('/api/slots/:slot', async (req) => {
+    const { account } = requireAccount(req);
+    const { slot } = parseBody(SlotParam, req.params);
+    requireSlot(slot);
+    const body = parseBody(DeleteGameRequest, req.body);
+    const existing = ctx.store.slotsOf(account.id, ctx.config.config.economy.slots_per_account)[
+      slot - 1
+    ]?.world;
+    if (!existing) throw new AppError(404, 'slot_empty', 'In diesem Slot gibt es kein Spiel.');
+    if (body.confirm !== existing.companyName) {
+      throw new AppError(
+        400,
+        'confirm_mismatch',
+        `Zum Löschen „${existing.companyName}“ genau so eintippen.`,
+      );
+    }
+    await ctx.worlds.stop(existing.id, 'deleted');
+    ctx.store.delete(existing.id);
+    ctx.audit({
+      actor: { type: 'account', id: account.id, name: account.username },
+      action: 'world_deleted',
+      target: `${existing.companyName} (Slot ${slot})`,
+      ip: clientIp(req),
+    });
+    return slotsResponse(account.id);
+  });
+
   // ---- WebSocket ----
 
   await app.register(fastifyWebsocket, { options: { maxPayload: MAX_MESSAGE_BYTES } });
@@ -197,12 +290,31 @@ export async function buildGameApp(
           return;
         case 'ping':
           return send(socket, { t: 'pong', n: msg.n, serverTime: Date.now() });
+        case 'join':
+          ctx.worlds.join(conn, msg.slot).catch((err: unknown) => {
+            const e = err instanceof AppError ? err : null;
+            if (!e) req.log.error({ err }, 'join failed');
+            send(socket, {
+              t: 'error',
+              code: e?.code ?? 'join_failed',
+              message: e?.message ?? 'Das Spiel konnte nicht geladen werden.',
+            });
+          });
+          return;
+        case 'leave':
+          void ctx.worlds.leave(conn);
+          return;
+        case 'action':
+          return ctx.worlds.action(conn, msg.id, msg.action);
+        case 'speed':
+          return ctx.worlds.speed(conn, msg.speed);
       }
     });
 
     socket.on('close', () => {
       live.delete(socket);
       ctx.hub.remove(conn);
+      ctx.worlds.connectionClosed(conn);
       req.log.info({ accountId: account.id }, 'ws disconnected');
     });
 
