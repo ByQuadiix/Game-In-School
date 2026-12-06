@@ -111,11 +111,16 @@ export function wallPowerW(stats: ServerStats, utilization: number, idleRatio: n
   return (stats.loadW * (idleRatio + (1 - idleRatio) * u)) / (stats.psuEfficiency || 1);
 }
 
-/** Whether the server's VRAM can hold the model. */
-export function fitsModel(stats: ServerStats, cat: Catalog, modelId: string | null): boolean {
+/** Whether the server's VRAM can hold the model (vramMul: e.g. 0.6 after quantization). */
+export function fitsModel(
+  stats: ServerStats,
+  cat: Catalog,
+  modelId: string | null,
+  vramMul = 1,
+): boolean {
   if (!modelId) return false;
   const m = cat.model(modelId);
-  return !!m && stats.vramGb >= m.vram_gb;
+  return !!m && stats.vramGb >= m.vram_gb * vramMul;
 }
 
 /** Throughput in million tokens per hour (0 when off or no model). */
@@ -124,9 +129,10 @@ export function serverCapacity(
   stats: ServerStats,
   cat: Catalog,
   ceMul: number,
+  vramMul = 1,
 ): number {
   if (!server.on || !server.modelId) return 0;
   const m = cat.model(server.modelId);
-  if (!m || stats.vramGb < m.vram_gb) return 0;
+  if (!m || stats.vramGb < m.vram_gb * vramMul) return 0;
   return (stats.ce * ceMul) / m.ce_per_mtok;
 }

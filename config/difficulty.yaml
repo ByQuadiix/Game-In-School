@@ -1,5 +1,4 @@
-# Difficulty levels (CONCEPT 8.4). In M2 only player_start_money is used;
-# bot and event values follow in M3.
+# Difficulty levels (CONCEPT 8.4). event_min_gap_days: at most one new event per this many days.
 levels:
   leicht:
     name: Leicht
@@ -17,6 +16,7 @@ levels:
     pause_on_event: true
     bailout: true
     leaderboard_mul: 0.5
+    event_min_gap_days: 4
   normal:
     name: Normal
     player_start_money: 20000
@@ -33,6 +33,7 @@ levels:
     pause_on_event: false
     bailout: false
     leaderboard_mul: 1.0
+    event_min_gap_days: 2
   schwer:
     name: Schwer
     player_start_money: 15000
@@ -49,6 +50,7 @@ levels:
     pause_on_event: false
     bailout: false
     leaderboard_mul: 1.5
+    event_min_gap_days: 2
   brutal:
     name: Brutal
     player_start_money: 12000
@@ -65,4 +67,5 @@ levels:
     pause_on_event: false
     bailout: false
     leaderboard_mul: 2.5
+    event_min_gap_days: 1
 default_level: normal

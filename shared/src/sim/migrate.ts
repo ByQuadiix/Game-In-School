@@ -19,6 +19,26 @@ export function migrateState(raw: unknown): WorldState {
       for (const site of c.sites) site.fuseBlown ??= false;
     v = 2;
   }
+  if (v === 2) {
+    // v3: research, events, modifiers, upgrades (M3).
+    for (const c of Object.values(s.companies)) {
+      c.modifiers ??= [];
+      c.research ??= { completed: [], active: null, queue: [] };
+      c.dataPoints ??= 0;
+      c.trainingReserve ??= 0;
+      c.lastHour.trainingCe ??= 0;
+      c.events ??= { active: null, cooldowns: {}, lastStartedAt: -Infinity, scheduled: [] };
+      c.today.otherCosts ??= 0;
+      for (const d of c.history) d.otherCosts ??= 0;
+      for (const site of c.sites) {
+        site.upgrades ??= [];
+        site.pendingUpgrades ??= [];
+        site.extraPowerKw ??= 0;
+        for (const rack of site.racks) for (const srv of rack.servers) srv.downUntil ??= 0;
+      }
+    }
+    v = 3;
+  }
   s.schemaVersion = v;
   return s;
 }

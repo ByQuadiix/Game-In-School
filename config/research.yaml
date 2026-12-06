@@ -1,0 +1,62 @@
+# Research tree (CONCEPT 6). M3 subset: M1, E1, E2, R1, R4.
+# kind: research (FP + minimum duration) or training (also needs CE hours and data points).
+# Effects use the same effect types as events (permanent modifiers here).
+# [Annahme] Costs and effects are starting values for balancing.
+nodes:
+  - id: M1
+    branch: models
+    name: Fine-Tuning
+    description: Kiwi-8B mit eigenen Daten nachtrainieren. Bessere Antworten für eure Kunden.
+    tier: 1
+    kind: training
+    cost_fp: 50
+    duration_days: 2
+    training_ce_hours: 500
+    data_points: 1000
+    requires: []
+    effects:
+      - { type: modifier, target: quality, op: add, value: 6 }
+  - id: E1
+    branch: efficiency
+    name: Batching
+    description: Mehrere Anfragen gleichzeitig rechnen. +15 % Anfragen pro Rechenleistung.
+    tier: 1
+    kind: research
+    cost_fp: 40
+    duration_days: 2
+    requires: []
+    effects:
+      - { type: modifier, target: ce, op: mul, value: 1.15 }
+  - id: E2
+    branch: efficiency
+    name: Quantisierung 8-bit
+    description: Modelle mit 8 statt 16 Bit rechnen. 40 % weniger Grafikspeicher, 20 % schneller, Qualität −2.
+    tier: 2
+    kind: research
+    cost_fp: 80
+    duration_days: 3
+    requires: [E1]
+    effects:
+      - { type: modifier, target: vram_need, op: mul, value: 0.6 }
+      - { type: modifier, target: ce, op: mul, value: 1.2 }
+      - { type: modifier, target: quality, op: add, value: -2 }
+  - id: R1
+    branch: datacenter
+    name: USV
+    description: Schaltet die USV für die Garage frei. Sie überbrückt Stromausfälle und rausfliegende Sicherungen.
+    tier: 1
+    kind: research
+    cost_fp: 40
+    duration_days: 1
+    requires: []
+    effects: []
+  - id: R4
+    branch: datacenter
+    name: Monitoring
+    description: Sensoren und Dashboards. Defekte Lüfter werden rechtzeitig angekündigt.
+    tier: 1
+    kind: research
+    cost_fp: 60
+    duration_days: 2
+    requires: []
+    effects: []

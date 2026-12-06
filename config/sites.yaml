@@ -13,6 +13,40 @@ sites:
     fuse_replacement_cost: 45
     racks:
       - { tile: [1, 1], height_units: 12 }
+    # Garage upgrades (M3). "set" replaces a value of the site, add_rack adds a rack.
+    # [Annahme] Costs are starting values for balancing.
+    upgrades:
+      - id: power_5kw
+        name: Stärkerer Hausanschluss (5 kW)
+        description: Der Elektriker legt eine dickere Leitung. Mehr Server können gleichzeitig laufen.
+        cost: 1500
+        install_hours: 24
+        set: { power_capacity_kw: 5 }
+      - id: power_8kw
+        name: Starkstromanschluss (8 kW)
+        description: Eigener Starkstromkreis für die Garage.
+        cost: 4000
+        install_hours: 48
+        requires_upgrade: power_5kw
+        set: { power_capacity_kw: 8 }
+      - id: ac
+        name: Klimagerät (5 kW Kühlung)
+        description: Ersetzt den Ventilator. Kühlt viel besser, braucht aber selbst Strom (PUE 1,45).
+        cost: 2500
+        install_hours: 24
+        set: { cooling_capacity_kw: 5, pue: 1.45 }
+      - id: rack_2
+        name: Zweites Rack (12 HE)
+        description: Platz für weitere Server.
+        cost: 800
+        install_hours: 12
+        add_rack: { tile: [3, 1], height_units: 12 }
+      - id: ups
+        name: USV
+        description: Batterie-Puffer. Überbrückt kurze Stromausfälle und rausfliegende Sicherungen.
+        cost: 1800
+        install_hours: 24
+        requires_research: R1
     thermal:
       ambient_c: 22
       heat_c_per_kw: 1.5 # room warms up by this per kW of load, even when cooled

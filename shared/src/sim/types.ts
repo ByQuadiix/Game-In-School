@@ -1,7 +1,8 @@
+import type { ModifierTarget } from '../config/schemas.ts';
 import type { RngState } from './rng.ts';
 
 /** Bump when the stored WorldState shape changes; add a migration in migrate.ts. */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export type Speed = 0 | 1 | 2 | 4;
 export const SPEEDS: readonly Speed[] = [0, 1, 2, 4];
@@ -48,7 +49,7 @@ export interface Delivery {
   arrivesAt: number;
 }
 
-export type ServerStatus = 'off' | 'running' | 'throttled' | 'overheated';
+export type ServerStatus = 'off' | 'running' | 'throttled' | 'overheated' | 'down';
 
 export interface Server {
   id: string;
@@ -58,6 +59,8 @@ export interface Server {
   on: boolean;
   status: ServerStatus;
   modelId: string | null;
+  /** Broken (e.g. fan failure) until this tick; no compute meanwhile. 0 = fine. */
+  downUntil: number;
 }
 
 export interface Rack {
@@ -76,6 +79,11 @@ export interface Site {
   loadKw: number;
   /** The fuse blew (load above the grid connection); servers stay off until it is replaced. */
   fuseBlown: boolean;
+  /** Built upgrades (sites.yaml), in build order. */
+  upgrades: string[];
+  pendingUpgrades: { id: string; readyAt: number }[];
+  /** Extra grid capacity, e.g. from the electrician in an event. */
+  extraPowerKw: number;
   racks: Rack[];
 }
 
@@ -85,6 +93,8 @@ export interface DayStats {
   powerCost: number;
   rent: number;
   purchases: number;
+  /** Upgrades, fuses, event costs. */
+  otherCosts: number;
   servedMtok: number;
   wonMtok: number;
   demandMtok: number;
@@ -99,6 +109,37 @@ export interface LogEntry {
   tick: number;
   code: string;
   params?: Record<string, string | number>;
+}
+
+/** A temporary or permanent change from research or events (CONCEPT 7.1). */
+export interface Modifier {
+  source: string;
+  target: ModifierTarget;
+  op: 'mul' | 'add';
+  value: number;
+  /** Tick at which it ends; null = permanent. */
+  until: number | null;
+  /** Only for site_* targets. */
+  siteId: string | null;
+}
+
+export interface ActiveEvent {
+  instanceId: string;
+  eventId: string;
+  siteId: string | null;
+  serverId: string | null;
+  startedAt: number;
+  /** When the default option is taken automatically. */
+  deadline: number;
+  /** Names for the text placeholders. */
+  params: { site?: string; server?: string };
+}
+
+export interface ResearchJob {
+  nodeId: string;
+  fp: number;
+  ceHours: number;
+  startedAt: number;
 }
 
 export interface Company {
@@ -123,10 +164,24 @@ export interface Company {
     revenue: number;
     cost: number;
     utilization: number;
+    /** CE hours that went into training this hour. */
+    trainingCe: number;
   };
   today: DayStats;
   history: DayStats[];
   log: LogEntry[];
+  modifiers: Modifier[];
+  research: { completed: string[]; active: ResearchJob | null; queue: string[] };
+  /** Usage data for training (CONCEPT 5.3). */
+  dataPoints: number;
+  /** Share of compute reserved for a running training (0..1, CONCEPT 6.1). */
+  trainingReserve: number;
+  events: {
+    active: ActiveEvent | null;
+    cooldowns: Record<string, number>;
+    lastStartedAt: number;
+    scheduled: { eventId: string; at: number; siteId: string | null; serverId: string | null }[];
+  };
 }
 
 export const MAX_HISTORY_DAYS = 365;

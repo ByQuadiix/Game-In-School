@@ -2,7 +2,11 @@ import { z } from 'zod';
 import type { GameConfig } from '../config/schemas.ts';
 import { catalog, type Catalog } from './catalog.ts';
 import { newId } from './create.ts';
+import { resolveEvent } from './events.ts';
+import { modMul } from './modifiers.ts';
+import { cancelResearch, queueResearch } from './research.ts';
 import { fitsModel, serverStats, wallPowerW } from './server.ts';
+import { siteSpec } from './site.ts';
 import type { Company, Item, Server, Site, WorldState } from './types.ts';
 
 // Player (and later bot) intentions. The server validates them here; the client
@@ -26,6 +30,11 @@ export const Action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('assignModel'), serverId: id, modelId: id.nullable() }).strict(),
   z.object({ type: z.literal('setPrice'), price: z.number().min(0.01).max(100) }).strict(),
   z.object({ type: z.literal('replaceFuse'), siteId: id }).strict(),
+  z.object({ type: z.literal('startResearch'), nodeId: id }).strict(),
+  z.object({ type: z.literal('cancelResearch'), nodeId: id }).strict(),
+  z.object({ type: z.literal('setTrainingReserve'), ratio: z.number().min(0).max(1) }).strict(),
+  z.object({ type: z.literal('chooseEventOption'), instanceId: id, optionId: id }).strict(),
+  z.object({ type: z.literal('buyUpgrade'), siteId: id, upgradeId: id }).strict(),
 ]);
 export type Action = z.infer<typeof Action>;
 
@@ -53,7 +62,17 @@ export type ActionError =
   | 'unknown_site'
   | 'site_too_hot'
   | 'unknown_model'
-  | 'model_too_big';
+  | 'model_too_big'
+  | 'unknown_research'
+  | 'research_done'
+  | 'research_already'
+  | 'research_locked'
+  | 'not_enough_data'
+  | 'no_event'
+  | 'option_locked'
+  | 'unknown_upgrade'
+  | 'upgrade_owned'
+  | 'upgrade_locked';
 
 const fail = (code: ActionError, params?: Record<string, string | number>): ActionResult =>
   params ? { ok: false, code, params } : { ok: false, code };
@@ -86,7 +105,7 @@ export function siteMaxPowerW(site: Site, cat: Catalog, extra?: Server): number 
       if (s.on || s === extra) w += wallPowerW(serverStats(s, cat), 1, idle);
     }
   }
-  return w * cat.site(site.type).pue;
+  return w * siteSpec(site, cat).pue;
 }
 
 /**
@@ -149,6 +168,7 @@ export function applyAction(
         on: false,
         status: 'off',
         modelId: null,
+        downUntil: 0,
       });
       return OK;
     }
@@ -194,7 +214,12 @@ export function applyAction(
       company.inventory.push(found.server.parts.splice(i, 1)[0]!);
       if (
         found.server.modelId &&
-        !fitsModel(serverStats(found.server, cat), cat, found.server.modelId)
+        !fitsModel(
+          serverStats(found.server, cat),
+          cat,
+          found.server.modelId,
+          modMul(company, 'vram_need'),
+        )
       ) {
         found.server.modelId = null;
       }
@@ -233,11 +258,12 @@ export function applyAction(
       if (site.fuseBlown)
         return fail('fuse_blown', { cost: cat.site(site.type).fuse_replacement_cost });
       // No power check here on purpose: an overloaded connection blows the fuse
-      // during the next hour (tick), see blowFuseIfOverloaded().
+      // during the next hour (see tick).
       // Convenience: run the first model that fits, if none is chosen yet.
+      const vramMul = modMul(company, 'vram_need');
       if (!server.modelId) {
         const m = config.models.open_weight.find(
-          (x) => x.available_from_tick <= state.tick && stats.vramGb >= x.vram_gb,
+          (x) => x.available_from_tick <= state.tick && stats.vramGb >= x.vram_gb * vramMul,
         );
         server.modelId = m?.id ?? null;
       }
@@ -256,8 +282,8 @@ export function applyAction(
       const m = cat.model(action.modelId);
       if (!m || m.available_from_tick > state.tick) return fail('unknown_model');
       const stats = serverStats(found.server, cat);
-      if (stats.vramGb < m.vram_gb)
-        return fail('model_too_big', { need: m.vram_gb, have: stats.vramGb });
+      const need = m.vram_gb * modMul(company, 'vram_need');
+      if (stats.vramGb < need) return fail('model_too_big', { need, have: stats.vramGb });
       found.server.modelId = m.id;
       return OK;
     }
@@ -273,9 +299,63 @@ export function applyAction(
       const cost = cat.site(site.type).fuse_replacement_cost;
       if (company.money < cost) return fail('not_enough_money', { cost });
       company.money -= cost;
-      company.today.purchases += cost;
+      company.today.otherCosts += cost;
       site.fuseBlown = false;
       company.log.push({ tick: state.tick, code: 'fuse_replaced', params: { cost } });
+      return OK;
+    }
+
+    case 'startResearch': {
+      const r = queueResearch(state, company, cat, action.nodeId);
+      if (r === 'ok') return OK;
+      const node = config.research.nodes.find((n) => n.id === action.nodeId);
+      return fail(
+        (
+          {
+            unknown: 'unknown_research',
+            done: 'research_done',
+            already: 'research_already',
+            locked: 'research_locked',
+            not_enough_data: 'not_enough_data',
+          } as const
+        )[r],
+        node ? { need: node.data_points, have: Math.floor(company.dataPoints) } : undefined,
+      );
+    }
+
+    case 'cancelResearch':
+      return cancelResearch(company, action.nodeId) ? OK : fail('unknown_research');
+
+    case 'setTrainingReserve':
+      company.trainingReserve = Math.round(action.ratio * 100) / 100;
+      return OK;
+
+    case 'chooseEventOption': {
+      if (company.events.active?.instanceId !== action.instanceId) return fail('no_event');
+      const r = resolveEvent(state, company, cat, action.optionId);
+      if (r === 'ok') return OK;
+      if (r === 'not_enough_money') return fail('not_enough_money');
+      if (r === 'locked' || r === 'unknown_option') return fail('option_locked');
+      return fail('no_event');
+    }
+
+    case 'buyUpgrade': {
+      const site = company.sites.find((s) => s.id === action.siteId);
+      if (!site) return fail('unknown_site');
+      const up = cat.site(site.type).upgrades.find((u) => u.id === action.upgradeId);
+      if (!up) return fail('unknown_upgrade');
+      if (site.upgrades.includes(up.id) || site.pendingUpgrades.some((p) => p.id === up.id)) {
+        return fail('upgrade_owned');
+      }
+      if (up.requires_upgrade && !site.upgrades.includes(up.requires_upgrade))
+        return fail('upgrade_locked');
+      if (up.requires_research && !company.research.completed.includes(up.requires_research)) {
+        return fail('upgrade_locked');
+      }
+      if (company.money < up.cost) return fail('not_enough_money', { cost: up.cost });
+      company.money -= up.cost;
+      company.today.otherCosts += up.cost;
+      site.pendingUpgrades.push({ id: up.id, readyAt: state.tick + up.install_hours });
       return OK;
     }
   }

@@ -1,0 +1,123 @@
+# Quick events (CONCEPT 7). Conditions use a small safe expression language:
+# numbers, + - * /, comparisons (< <= > >= == !=), && || !, parentheses and
+# these variables:
+#   company.money, company.reputation, company.servers_running, company.servers_total,
+#   company.utilization, time.day, time.hour, research.<ID> (1 = done),
+#   site.load_ratio (full load / connection), site.temperature, site.servers_running,
+#   site.upgrade.<id> (1 = built), server.running, server.age_days
+# Effects: money, reputation, modifier, downtime, server_down, site_power, chance, retrigger.
+# Texts: {site} and {server} are replaced with names.
+# [Annahme] Probabilities and costs are starting values for balancing.
+
+# No events in the first days of a new game.
+grace_days: 3
+
+events:
+  - id: breaker_trip
+    title: Sicherung fliegt raus!
+    text: >-
+      In der {site} ist die Sicherung rausgeflogen. Die Leitung ist am Limit: bei Volllast fast so viel
+      Strom, wie der Anschluss hergibt. Alle Server stehen still.
+    scope: site
+    trigger:
+      condition: site.load_ratio > 0.85 && site.servers_running > 0
+      chance_per_day: 0.03
+      cooldown_days: 10
+    prevented_by:
+      - { upgrade: ups, chance_mul: 0.2 }
+    timer_hours: 4
+    default_option: [ups, reset]
+    options:
+      - id: ups
+        label: Die USV überbrückt
+        description: Die USV hält die Server am Laufen, du drückst die Sicherung in Ruhe wieder rein.
+        requires: site.upgrade.ups == 1
+        requires_text: Mit einer USV wären die Server weitergelaufen.
+        effects: []
+      - id: reset
+        label: Sicherung wieder reindrücken
+        description: Kostenlos. Eine Stunde Ausfall, und es kann wieder passieren.
+        effects:
+          - { type: downtime, hours: 1 }
+          - { type: chance, p: 0.3, then: [{ type: retrigger, after_hours: 6 }] }
+      - id: throttle
+        label: Last einen Tag um 20 % drosseln
+        description: Weniger Rechenleistung, dafür hält die Sicherung.
+        effects:
+          - { type: downtime, hours: 1 }
+          - { type: modifier, target: site_ce, op: mul, value: 0.8, duration_hours: 24 }
+      - id: electrician
+        label: Elektriker rufen
+        description: Zwei Stunden Ausfall, danach liefert der Anschluss 1 kW mehr.
+        cost: 300
+        effects:
+          - { type: downtime, hours: 2 }
+          - { type: site_power, add_kw: 1 }
+
+  - id: fan_failure
+    title: Lüfter defekt
+    text: >-
+      Bei {server} rattert ein Lüfter und wird langsamer. Der Server wird heiß.
+    scope: server
+    trigger:
+      condition: server.running == 1
+      chance_per_day: 0.02
+      cooldown_days: 5
+    timer_hours: 6
+    default_option: [planned, keep_running]
+    options:
+      - id: planned
+        label: Lüfter rechtzeitig tauschen
+        description: Das Monitoring hat den Defekt angekündigt. Tausch im laufenden Betrieb.
+        cost: 50
+        requires: research.R4 == 1
+        requires_text: Mit Monitoring (Forschung R4) wärst du vorgewarnt gewesen.
+        effects: []
+      - id: replace
+        label: Ersatzlüfter einbauen
+        description: Der Server ist zwei Stunden aus.
+        cost: 50
+        effects:
+          - { type: server_down, hours: 2 }
+      - id: keep_running
+        label: Weiterlaufen lassen
+        description: Kostet nichts, aber der Raum wird drei Tage lang wärmer und der Server kann ausfallen.
+        effects:
+          - { type: modifier, target: site_heat_c, op: add, value: 3, duration_hours: 72 }
+          - { type: chance, p: 0.25, then: [{ type: server_down, hours: 24 }] }
+      - id: shutdown
+        label: Server ausschalten bis zur Reparatur
+        description: Kostenlose Reparatur, aber der Server fehlt einen Tag.
+        effects:
+          - { type: server_down, hours: 24 }
+
+  - id: influencer
+    title: Ein Influencer empfiehlt euch!
+    text: >-
+      Ein bekannter Tech-Influencer lobt eure Chatbot-API in einem Video. Gleich kommen viele neue Kunden.
+    scope: company
+    trigger:
+      condition: company.reputation >= 40 && company.servers_running > 0
+      chance_per_day: 0.01
+      cooldown_days: 30
+    timer_hours: 12
+    default_option: [normal]
+    options:
+      - id: promo
+        label: Aktionspreis anbieten
+        description: Drei Tage 20 % Rabatt. Deutlich mehr Neukunden, aber weniger Umsatz pro Anfrage.
+        effects:
+          - { type: modifier, target: effective_price, op: mul, value: 0.8, duration_hours: 72 }
+          - { type: modifier, target: attractiveness, op: mul, value: 1.5, duration_hours: 72 }
+          - { type: modifier, target: share_shift, op: mul, value: 3, duration_hours: 72 }
+      - id: normal
+        label: Normal weitermachen
+        description: Mehr Neukunden zum normalen Preis.
+        effects:
+          - { type: modifier, target: attractiveness, op: mul, value: 1.2, duration_hours: 72 }
+          - { type: modifier, target: share_shift, op: mul, value: 2, duration_hours: 72 }
+      - id: waitlist
+        label: Warteliste einrichten
+        description: Keine Überlastung, und die Interessenten sind beeindruckt. Ruf +3.
+        effects:
+          - { type: reputation, amount: 3 }

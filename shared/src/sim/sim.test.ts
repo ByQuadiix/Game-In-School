@@ -9,7 +9,7 @@ import { migrateState } from './migrate.ts';
 import { rngNext, seedRng } from './rng.ts';
 import { serverStats } from './server.ts';
 import { tick } from './tick.ts';
-import type { WorldState } from './types.ts';
+import { SCHEMA_VERSION, type WorldState } from './types.ts';
 
 const config = loadConfig(resolve(import.meta.dirname, '../../../config')).config;
 
@@ -231,7 +231,8 @@ describe('building and running a server', () => {
     old.schemaVersion = 1;
     for (const c of Object.values(old.companies)) for (const site of c.sites) delete site.fuseBlown;
     const migrated = migrateState(old);
-    expect(migrated.schemaVersion).toBe(2);
+    expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(Object.values(migrated.companies)[0]!.research.completed).toEqual([]);
     expect(Object.values(migrated.companies)[0]!.sites[0]!.fuseBlown).toBe(false);
   });
 

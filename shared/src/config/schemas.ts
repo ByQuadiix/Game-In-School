@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { checkExpr } from '../sim/expr.ts';
 
 // One Zod schema per YAML file in config/. Schemas are strict so that typos in
 // keys are reported instead of silently ignored. This file is browser-safe
@@ -32,6 +33,7 @@ export const EconomyConfig = z
         price_reversion_per_day: share,
       })
       .strict(),
+    research: z.object({ founder_fp_per_hour: nonneg, data_points_per_mtok: nonneg }).strict(),
     reputation: z
       .object({ reliability_weight: share, quality_weight: share, adjust_per_day: share })
       .strict(),
@@ -56,6 +58,7 @@ const DifficultyLevel = z
     pause_on_event: z.boolean(),
     bailout: z.boolean(),
     leaderboard_mul: nonneg,
+    event_min_gap_days: nonneg,
   })
   .strict();
 
@@ -156,6 +159,169 @@ export const CustomersConfig = z
   })
   .strict();
 
+// ---- effects: shared by events and research (CONCEPT 7.3) ----
+
+/** What a modifier changes. Site targets apply to the event's site only. */
+export const MODIFIER_TARGETS = [
+  'ce', // compute of all servers (mul)
+  'vram_need', // VRAM a model needs (mul)
+  'quality', // model quality (add)
+  'attractiveness', // customer attractiveness (mul)
+  'share_shift', // how fast customers switch (mul)
+  'effective_price', // price customers pay (mul), e.g. promotion
+  'fp_rate', // research points per hour (mul)
+  'site_ce', // compute in one site (mul)
+  'site_heat_c', // extra room temperature in one site (add)
+] as const;
+export type ModifierTarget = (typeof MODIFIER_TARGETS)[number];
+
+export type Effect =
+  | { type: 'money'; amount: number }
+  | { type: 'reputation'; amount: number }
+  | {
+      type: 'modifier';
+      target: ModifierTarget;
+      op: 'mul' | 'add';
+      value: number;
+      duration_hours?: number | undefined;
+    }
+  | { type: 'downtime'; hours: number }
+  | { type: 'server_down'; hours: number }
+  | { type: 'site_power'; add_kw: number }
+  | { type: 'chance'; p: number; then: Effect[]; else?: Effect[] | undefined }
+  | { type: 'retrigger'; after_hours: number };
+
+export const Effect: z.ZodType<Effect> = z.lazy(() =>
+  z.discriminatedUnion('type', [
+    z.object({ type: z.literal('money'), amount: z.number() }).strict(),
+    z.object({ type: z.literal('reputation'), amount: z.number() }).strict(),
+    z
+      .object({
+        type: z.literal('modifier'),
+        target: z.enum(MODIFIER_TARGETS),
+        op: z.enum(['mul', 'add']),
+        value: z.number(),
+        duration_hours: z.number().positive().optional(),
+      })
+      .strict(),
+    z.object({ type: z.literal('downtime'), hours: pos }).strict(),
+    z.object({ type: z.literal('server_down'), hours: pos }).strict(),
+    z.object({ type: z.literal('site_power'), add_kw: pos }).strict(),
+    z
+      .object({
+        type: z.literal('chance'),
+        p: share,
+        then: z.array(Effect),
+        else: z.array(Effect).optional(),
+      })
+      .strict(),
+    z.object({ type: z.literal('retrigger'), after_hours: pos }).strict(),
+  ]),
+);
+
+const expr = z.string().superRefine((src, ctx) => {
+  for (const problem of checkExpr(src))
+    ctx.addIssue({ code: 'custom', message: `Formel „${src}“: ${problem}` });
+});
+
+export const EventsConfig = z
+  .object({
+    grace_days: nonneg,
+    events: z.array(
+      z
+        .object({
+          id,
+          title: z.string(),
+          text: z.string(),
+          scope: z.enum(['company', 'site', 'server']),
+          trigger: z
+            .object({ condition: expr, chance_per_day: share, cooldown_days: nonneg })
+            .strict(),
+          prevented_by: z
+            .array(
+              z
+                .object({
+                  research: z.string().optional(),
+                  upgrade: id.optional(),
+                  chance_mul: nonneg,
+                })
+                .strict(),
+            )
+            .default([]),
+          timer_hours: pos,
+          /** First option whose requirement is met is taken when the timer runs out. */
+          default_option: z.array(id).min(1),
+          options: z
+            .array(
+              z
+                .object({
+                  id,
+                  label: z.string(),
+                  description: z.string().default(''),
+                  cost: nonneg.default(0),
+                  requires: expr.optional(),
+                  requires_text: z.string().optional(),
+                  effects: z.array(Effect),
+                })
+                .strict(),
+            )
+            .min(1),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+
+export const ResearchConfig = z
+  .object({
+    nodes: z.array(
+      z
+        .object({
+          id: z.string().regex(/^[A-Z][0-9]+$/, 'z. B. E1'),
+          branch: z.enum(['models', 'efficiency', 'datacenter', 'hardware', 'business']),
+          name: z.string(),
+          description: z.string(),
+          tier: z.number().int().min(1),
+          kind: z.enum(['research', 'training']),
+          cost_fp: pos,
+          duration_days: nonneg,
+          training_ce_hours: nonneg.default(0),
+          data_points: nonneg.default(0),
+          requires: z.array(z.string()).default([]),
+          effects: z.array(Effect),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+
+const SiteUpgrade = z
+  .object({
+    id,
+    name: z.string(),
+    description: z.string(),
+    cost: nonneg,
+    install_hours: z.number().int().nonnegative(),
+    requires_upgrade: id.optional(),
+    requires_research: z.string().optional(),
+    set: z
+      .object({
+        power_capacity_kw: pos.optional(),
+        cooling_capacity_kw: pos.optional(),
+        pue: z.number().min(1).optional(),
+      })
+      .strict()
+      .optional(),
+    add_rack: z
+      .object({
+        tile: z.tuple([z.number().int().nonnegative(), z.number().int().nonnegative()]),
+        height_units: z.number().int().positive(),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
+
 export const SitesConfig = z
   .object({
     sites: z
@@ -170,6 +336,7 @@ export const SitesConfig = z
             cooling_capacity_kw: pos,
             pue: z.number().min(1),
             fuse_replacement_cost: nonneg,
+            upgrades: z.array(SiteUpgrade).default([]),
             racks: z
               .array(
                 z
@@ -213,6 +380,8 @@ export const CONFIG_FILES = {
   customers: { file: 'customers.yaml', schema: CustomersConfig },
   sites: { file: 'sites.yaml', schema: SitesConfig },
   regions: { file: 'regions.yaml', schema: RegionsConfig },
+  events: { file: 'events.yaml', schema: EventsConfig },
+  research: { file: 'research.yaml', schema: ResearchConfig },
 } as const;
 
 export type ConfigName = keyof typeof CONFIG_FILES;
@@ -256,6 +425,69 @@ export function crossCheck(c: GameConfig): string[] {
   }
   if (!(c.difficulty.default_level in c.difficulty.levels)) {
     problems.push(`difficulty.yaml: default_level „${c.difficulty.default_level}“ fehlt in levels`);
+  }
+  dupes(
+    'events.yaml',
+    c.events.events.map((x) => x.id),
+  );
+  dupes(
+    'research.yaml',
+    c.research.nodes.map((x) => x.id),
+  );
+  const nodes = new Set(c.research.nodes.map((n) => n.id));
+  for (const n of c.research.nodes) {
+    for (const r of n.requires)
+      if (!nodes.has(r)) problems.push(`research.yaml: ${n.id} braucht unbekannten Knoten „${r}“`);
+  }
+  // No cycles in the research tree.
+  const visiting = new Set<string>();
+  const done = new Set<string>();
+  const byId = new Map(c.research.nodes.map((n) => [n.id, n]));
+  const visit = (nodeId: string): boolean => {
+    if (done.has(nodeId)) return true;
+    if (visiting.has(nodeId)) return false;
+    visiting.add(nodeId);
+    const ok = (byId.get(nodeId)?.requires ?? []).every(visit);
+    visiting.delete(nodeId);
+    done.add(nodeId);
+    return ok;
+  };
+  for (const n of c.research.nodes)
+    if (!visit(n.id)) problems.push(`research.yaml: Kreis in den Voraussetzungen bei ${n.id}`);
+  const allUpgrades = new Set(c.sites.sites.flatMap((s) => s.upgrades.map((u) => u.id)));
+  for (const site of c.sites.sites) {
+    const ids = site.upgrades.map((u) => u.id);
+    dupes(`sites.yaml ${site.id}.upgrades`, ids);
+    for (const u of site.upgrades) {
+      if (u.requires_upgrade && !ids.includes(u.requires_upgrade)) {
+        problems.push(
+          `sites.yaml: ${site.id}.${u.id} braucht unbekannten Ausbau „${u.requires_upgrade}“`,
+        );
+      }
+      if (u.requires_research && !nodes.has(u.requires_research)) {
+        problems.push(
+          `sites.yaml: ${site.id}.${u.id} braucht unbekannte Forschung „${u.requires_research}“`,
+        );
+      }
+    }
+  }
+  for (const ev of c.events.events) {
+    const opts = new Set(ev.options.map((o) => o.id));
+    for (const d of ev.default_option)
+      if (!opts.has(d)) problems.push(`events.yaml: ${ev.id}: default_option „${d}“ gibt es nicht`);
+    // The last default must always be possible.
+    const last = ev.options.find((o) => o.id === ev.default_option.at(-1));
+    if (last && (last.requires || last.cost > 0)) {
+      problems.push(
+        `events.yaml: ${ev.id}: die letzte default_option darf weder Kosten noch Voraussetzungen haben`,
+      );
+    }
+    for (const pb of ev.prevented_by) {
+      if (pb.research && !nodes.has(pb.research))
+        problems.push(`events.yaml: ${ev.id}: unbekannte Forschung „${pb.research}“`);
+      if (pb.upgrade && !allUpgrades.has(pb.upgrade))
+        problems.push(`events.yaml: ${ev.id}: unbekannter Ausbau „${pb.upgrade}“`);
+    }
   }
   if (c.economy.market.price_min_mul > c.economy.market.price_max_mul) {
     problems.push('economy.yaml: market.price_min_mul ist größer als price_max_mul');

@@ -28,6 +28,7 @@ export function emptyDay(day: number, money: number, reputation: number): DaySta
     powerCost: 0,
     rent: 0,
     purchases: 0,
+    otherCosts: 0,
     servedMtok: 0,
     wonMtok: 0,
     demandMtok: 0,
@@ -87,6 +88,9 @@ export function createWorld(config: GameConfig, opts: NewWorld): WorldState {
           temperatureC: siteDef.thermal.ambient_c,
           loadKw: 0,
           fuseBlown: false,
+          upgrades: [],
+          pendingUpgrades: [],
+          extraPowerKw: 0,
           racks: siteDef.racks.map((r) => ({
             id: newId(state, 'rack'),
             tile: [r.tile[0], r.tile[1]],
@@ -101,10 +105,23 @@ export function createWorld(config: GameConfig, opts: NewWorld): WorldState {
       service: { price: cat.segments[0]?.reference.price ?? 1 },
       shares: Object.fromEntries(cat.segments.map((s) => [s.id, 0])),
       reliability: 1,
-      lastHour: { capacityMtok: 0, wonMtok: 0, servedMtok: 0, revenue: 0, cost: 0, utilization: 0 },
+      lastHour: {
+        capacityMtok: 0,
+        wonMtok: 0,
+        servedMtok: 0,
+        revenue: 0,
+        cost: 0,
+        utilization: 0,
+        trainingCe: 0,
+      },
       today: emptyDay(0, money, start.reputation),
       history: [],
       log: [{ tick: 0, code: 'company_founded', params: { name: nc.name } }],
+      modifiers: [],
+      research: { completed: [], active: null, queue: [] },
+      dataPoints: 0,
+      trainingReserve: 0,
+      events: { active: null, cooldowns: {}, lastStartedAt: -Infinity, scheduled: [] },
     };
     state.companies[id] = company;
   }

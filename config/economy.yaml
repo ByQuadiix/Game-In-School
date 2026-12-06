@@ -31,6 +31,12 @@ market:
   price_max_mul: 1.25
   price_reversion_per_day: 0.1 # pull back towards the base price
 
+# Research in phase 1: only the founder researches (CONCEPT 5.9). [Annahme]
+research:
+  founder_fp_per_hour: 0.5
+  # Data points gained per million served tokens (opt-in usage data, CONCEPT 5.3).
+  data_points_per_mtok: 40
+
 reputation:
   # Target reputation = reliability_weight * reliability * 100 + quality_weight * quality
   reliability_weight: 0.6

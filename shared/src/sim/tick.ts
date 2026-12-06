@@ -1,7 +1,11 @@
 import type { GameConfig } from '../config/schemas.ts';
 import { siteMaxPowerW } from './actions.ts';
 import { catalog, type Catalog } from './catalog.ts';
-import { emptyDay } from './create.ts';
+import { emptyDay, newId } from './create.ts';
+import { eventsTick } from './events.ts';
+import { expireModifiers, modAdd, modMul } from './modifiers.ts';
+import { activeTraining, researchTick } from './research.ts';
+import { siteSpec } from './site.ts';
 import { rngNext } from './rng.ts';
 import { serverCapacity, serverStats, wallPowerW } from './server.ts';
 import {
@@ -30,17 +34,45 @@ export function segmentDemand(cat: Catalog, segmentIndex: number, tick: number):
   return seg.base_demand_mtok_per_hour * growth * cycle;
 }
 
-/** Best model quality the company currently serves (0 if none). */
-function serviceQuality(company: Company, cat: Catalog): number {
+/** Best model quality the company currently serves (0 if none), incl. research. */
+export function serviceQuality(company: Company, cat: Catalog, tick: number): number {
   let q = 0;
   for (const site of company.sites) {
     for (const rack of site.racks) {
       for (const s of rack.servers) {
-        if (s.on && s.modelId) q = Math.max(q, cat.model(s.modelId)?.quality ?? 0);
+        if (s.on && s.downUntil <= tick && s.modelId)
+          q = Math.max(q, cat.model(s.modelId)?.quality ?? 0);
       }
     }
   }
-  return q;
+  return q > 0 ? Math.max(0, Math.min(100, q + modAdd(company, 'quality'))) : 0;
+}
+
+/** Price customers actually pay (e.g. promotion after an event). */
+export const effectivePrice = (c: Company) => c.service.price * modMul(c, 'effective_price');
+
+/** Finished construction work (sites.yaml upgrades). */
+function finishUpgrades(state: WorldState, c: Company, cat: Catalog): void {
+  for (const site of c.sites) {
+    if (!site.pendingUpgrades.length) continue;
+    const ready = site.pendingUpgrades.filter((p) => p.readyAt <= state.tick);
+    if (!ready.length) continue;
+    site.pendingUpgrades = site.pendingUpgrades.filter((p) => p.readyAt > state.tick);
+    for (const p of ready) {
+      const up = cat.site(site.type).upgrades.find((u) => u.id === p.id);
+      if (!up) continue;
+      site.upgrades.push(up.id);
+      if (up.add_rack) {
+        site.racks.push({
+          id: newId(state, 'rack'),
+          tile: [up.add_rack.tile[0], up.add_rack.tile[1]],
+          heightUnits: up.add_rack.height_units,
+          servers: [],
+        });
+      }
+      addLog(c, { tick: state.tick, code: 'upgrade_done', params: { upgradeId: up.id } });
+    }
+  }
 }
 
 /** Daily: restock the hardware market and let prices drift (random walk). */
@@ -80,7 +112,7 @@ function deliver(state: WorldState, company: Company): void {
 /** Something the player should notice now (CONCEPT 5.13: events slow the game down). */
 export interface TickAlert {
   companyId: string;
-  code: 'fuse_blown' | 'site_overheated';
+  code: 'fuse_blown' | 'site_overheated' | 'event';
 }
 
 export interface TickResult {
@@ -101,33 +133,52 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
 
   // 1. Market: daily restock and prices, deliveries.
   if (hour === 0 && state.tick > 0) marketDaily(state, cat);
-  for (const c of companies) deliver(state, c);
+  for (const c of companies) {
+    deliver(state, c);
+    expireModifiers(c, state.tick);
+    finishUpgrades(state, c, cat);
+  }
 
-  // 2. Capacity per company (temperature throttling from the current room temperature).
+  // 2. Capacity per company: temperature throttling, research and event modifiers,
+  //    broken servers, and the share reserved for training (CONCEPT 6.1).
   const capacity = new Map<string, number>();
+  const trainingCe = new Map<string, number>();
   for (const c of companies) {
     let cap = 0;
+    let ceSum = 0;
+    const vramMul = modMul(c, 'vram_need');
     for (const site of c.sites) {
       const thermal = cat.site(site.type).thermal;
       const hot = site.temperatureC >= thermal.throttle_c;
+      const ceMul =
+        (hot ? thermal.throttle_ce_mul : 1) * modMul(c, 'ce') * modMul(c, 'site_ce', site.id);
       for (const rack of site.racks) {
         for (const s of rack.servers) {
           if (!s.on) continue;
+          if (s.downUntil > state.tick) {
+            s.status = 'down';
+            continue;
+          }
           const nextStatus = hot ? 'throttled' : 'running';
           if (nextStatus !== s.status && hot) {
             addLog(c, { tick: state.tick, code: 'server_throttled', params: { server: s.name } });
           }
           s.status = nextStatus;
-          cap += serverCapacity(s, serverStats(s, cat), cat, hot ? thermal.throttle_ce_mul : 1);
+          const stats = serverStats(s, cat);
+          const serverCap = serverCapacity(s, stats, cat, ceMul, vramMul);
+          cap += serverCap;
+          if (serverCap > 0) ceSum += stats.ce * ceMul;
         }
       }
     }
-    capacity.set(c.id, cap);
+    const reserve = activeTraining(c, cat) ? c.trainingReserve : 0;
+    trainingCe.set(c.id, ceSum * reserve);
+    capacity.set(c.id, cap * (1 - reserve));
   }
 
   // 3. Customers: demand, target shares (attractiveness), inertia, won demand.
   const won = new Map<string, number>(companies.map((c) => [c.id, 0]));
-  const quality = new Map(companies.map((c) => [c.id, serviceQuality(c, cat)]));
+  const quality = new Map(companies.map((c) => [c.id, serviceQuality(c, cat, state.tick)]));
   let totalDemand = 0;
   cat.segments.forEach((seg, si) => {
     const demand = segmentDemand(cat, si, state.tick);
@@ -139,14 +190,15 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
       if ((capacity.get(c.id) ?? 0) <= 0 || q < seg.min_quality) return 0;
       return (
         (q / seg.reference.quality) ** ex.quality *
-        (c.service.price / seg.reference.price) ** -ex.price *
+        (effectivePrice(c) / seg.reference.price) ** -ex.price *
         Math.max(0.01, c.reliability) ** ex.reliability *
-        (Math.max(1, c.reputation) / 50) ** ex.reputation
+        (Math.max(1, c.reputation) / 50) ** ex.reputation *
+        modMul(c, 'attractiveness')
       );
     });
     const sum = seg.reference.weight + attr.reduce((a, b) => a + b, 0);
-    const maxStep = seg.max_shift_per_day / HOURS_PER_DAY;
     companies.forEach((c, i) => {
+      const maxStep = (seg.max_shift_per_day / HOURS_PER_DAY) * modMul(c, 'share_shift');
       const target = attr[i]! / sum;
       const current = c.shares[seg.id] ?? 0;
       const next = current + Math.max(-maxStep, Math.min(maxStep, target - current));
@@ -162,7 +214,7 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
     const w = won.get(c.id)!;
     const served = Math.min(w, cap);
     const utilization = cap > 0 ? served / cap : 0;
-    const revenue = served * c.service.price;
+    const revenue = served * effectivePrice(c);
 
     let powerCost = 0;
     let rent = 0;
@@ -171,15 +223,17 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
       let itW = 0;
       for (const rack of site.racks) {
         for (const s of rack.servers)
-          if (s.on) itW += wallPowerW(serverStats(s, cat), utilization, idle);
+          if (s.on && s.downUntil <= state.tick)
+            itW += wallPowerW(serverStats(s, cat), utilization, idle);
       }
+      const spec = siteSpec(site, cat);
       const itKw = itW / 1000;
-      site.loadKw = itKw * def.pue;
+      site.loadKw = itKw * spec.pue;
 
       // The servers ran for this hour; if their full-load draw exceeds the grid
       // connection, the fuse blows now and everything in the room goes dark.
       const maxKw = siteMaxPowerW(site, cat) / 1000;
-      if (maxKw > def.power_capacity_kw) {
+      if (maxKw > spec.powerKw) {
         for (const rack of site.racks) {
           for (const s of rack.servers) {
             s.on = false;
@@ -192,7 +246,7 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
           code: 'fuse_blown',
           params: {
             loadKw: +maxKw.toFixed(2),
-            capacityKw: def.power_capacity_kw,
+            capacityKw: spec.powerKw,
             cost: def.fuse_replacement_cost,
           },
         });
@@ -206,7 +260,8 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
       const target =
         t.ambient_c +
         itKw * t.heat_c_per_kw +
-        Math.max(0, itKw - def.cooling_capacity_kw) * t.overload_c_per_kw;
+        Math.max(0, itKw - spec.coolingKw) * t.overload_c_per_kw +
+        modAdd(c, 'site_heat_c', site.id);
       site.temperatureC += (target - site.temperatureC) * t.approach_per_hour;
       if (site.temperatureC >= t.shutdown_c) {
         let any = false;
@@ -242,7 +297,19 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
       c.reputation += (target - c.reputation) * (r.adjust_per_day / HOURS_PER_DAY);
     }
 
-    c.lastHour = { capacityMtok: cap, wonMtok: w, servedMtok: served, revenue, cost, utilization };
+    c.lastHour = {
+      capacityMtok: cap,
+      wonMtok: w,
+      servedMtok: served,
+      revenue,
+      cost,
+      utilization,
+      trainingCe: trainingCe.get(c.id)!,
+    };
+
+    // 5b. Usage data and research (CONCEPT 4.3 step 7).
+    c.dataPoints += served * eco.research.data_points_per_mtok;
+    researchTick(state, c, cat, trainingCe.get(c.id)!);
 
     // 6. Statistics.
     const d = c.today;
@@ -259,6 +326,12 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
           s.chassis.ageTicks++;
           for (const p of s.parts) p.ageTicks++;
         }
+  }
+
+  // 6. Events (CONCEPT 4.3 step 8).
+  for (const companyId of eventsTick(state, cat)) {
+    if (state.companies[companyId]?.controller.kind === 'human')
+      alerts.push({ companyId, code: 'event' });
   }
 
   // End of day: close the statistics.
