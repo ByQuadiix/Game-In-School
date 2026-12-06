@@ -2,6 +2,15 @@ import type { GameConfig, ServiceId } from '../config/schemas.ts';
 import { siteMaxPowerW } from './actions.ts';
 import { assembleOrders } from './builds.ts';
 import { catalog, type Catalog } from './catalog.ts';
+import {
+  contractFees,
+  contractsDaily,
+  contractsEndOfDay,
+  contractVolume,
+  deliverTrainingCe,
+  recordContractHour,
+  trainingJobRate,
+} from './contracts.ts';
 import { botStep, botsDue } from './bots.ts';
 import { emptyDay, newId } from './create.ts';
 import { eventsTick } from './events.ts';
@@ -189,6 +198,7 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
   if (hour === 0 && state.tick > 0) {
     marketDaily(state, cat);
     releaseModels(state, cat);
+    for (const c of companies) if (c.status === 'active') contractsDaily(state, c, cat);
   }
   for (const c of companies) {
     deliver(state, c);
@@ -202,6 +212,7 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
   //    modifiers, broken servers, and the share reserved for training (CONCEPT 6.1).
   const capacity = new Map<string, Record<string, number>>();
   const trainingCe = new Map<string, number>();
+  const jobPay = new Map<string, number>();
   for (const c of companies) {
     const cap: Record<string, number> = {};
     let ceSum = 0;
@@ -235,8 +246,16 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
     }
     const reserve = activeTraining(c, cat) ? c.trainingReserve : 0;
     trainingCe.set(c.id, ceSum * reserve);
-    for (const k of Object.keys(cap)) cap[k]! *= 1 - reserve;
+    // Training jobs for business customers take their compute next (contracts.yaml).
+    const avail = ceSum * (1 - reserve);
+    const jobsWant = c.contracts.active
+      .filter((x) => x.kind === 'training')
+      .reduce((a, x) => a + trainingJobRate(state, x), 0);
+    const jobCe = Math.min(jobsWant, avail);
+    const left = avail > 0 ? (avail - jobCe) / avail : 0;
+    for (const k of Object.keys(cap)) cap[k]! *= (1 - reserve) * left;
     capacity.set(c.id, cap);
+    jobPay.set(c.id, jobCe > 0 ? deliverTrainingCe(state, c, jobCe) : 0);
   }
 
   // 3. Customers per segment and service: demand, target shares (attractiveness),
@@ -295,24 +314,34 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
     let w = 0;
     let served = 0;
     let revenue = 0;
+    let contractServed = 0;
+    const qBy = quality.get(c.id)!;
     for (const svc of new Set([...Object.keys(capBy), ...Object.keys(wonBy)])) {
       const cp = capBy[svc] ?? 0;
       const wn = wonBy[svc] ?? 0;
-      const sv = Math.min(cp, wn);
+      // Contracts come first (SLA), the market gets the rest.
+      const need = contractVolume(c, svc, qBy[svc] ?? 0);
+      const cs = Math.min(cp, need);
+      recordContractHour(c, svc, qBy[svc] ?? 0, need > 0 ? cs / need : 1);
+      const sv = Math.min(cp - cs, wn);
       const rev = sv * effectivePrice(c, cat, svc);
       byService[svc] = {
         capacity: cp,
         won: wn,
         served: sv,
         revenue: rev,
-        utilization: cp > 0 ? sv / cp : 0,
+        utilization: cp > 0 ? (sv + cs) / cp : 0,
       };
       cap += cp;
       w += wn;
       served += sv;
+      contractServed += cs;
       revenue += rev;
     }
-    const utilization = cap > 0 ? served / cap : 0;
+    const contractIncome = contractFees(c) + jobPay.get(c.id)!;
+    revenue += contractIncome;
+    c.today.contractRevenue = (c.today.contractRevenue ?? 0) + contractIncome;
+    const utilization = cap > 0 ? (served + contractServed) / cap : 0;
     const utilOf = (s: Server) => byService[serverService(s, cat) ?? '']?.utilization ?? 0;
 
     let powerCost = 0;
@@ -476,6 +505,7 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
       const startMoney =
         (level?.player_start_money ?? 0) *
         (c.controller.kind === 'bot' ? (level?.bot_start_money_mul ?? 1) : 1);
+      if (c.contracts.active.length) contractsEndOfDay(state, c, cat);
       for (const fa of financeEndOfDay(state, c, cat, startMoney)) {
         if (c.controller.kind === 'human') alerts.push(fa);
       }

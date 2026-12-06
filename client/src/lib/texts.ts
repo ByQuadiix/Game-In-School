@@ -59,6 +59,8 @@ export const ACTION_ERROR: Record<ActionError, (p: Params) => string> = {
   unknown_order: () => 'Diesen Bauauftrag gibt es nicht mehr.',
   unknown_model: () => 'Dieses Modell ist nicht verfügbar.',
   service_locked: () => 'Diesen Dienst kannst du noch nicht anbieten.',
+  unknown_contract: () => 'Dieses Angebot gibt es nicht mehr.',
+  too_many_contracts: (p) => `Mehr als ${num(p?.max)} Verträge gleichzeitig gehen nicht.`,
   model_wrong_service: () => 'Dieses Modell kann diesen Dienst nicht.',
   model_too_big: (p) =>
     `Zu wenig Grafikspeicher: ${num(p?.need)} GB nötig, ${num(p?.have)} GB vorhanden.`,
@@ -147,6 +149,20 @@ export function logText(code: string, p: Params, names: LogNames): string {
       return `Bauauftrag „${p?.name}“ wartet: Am Standort ist kein Platz im Rack.`;
     case 'build_done':
       return `Bauauftrag „${p?.name}“ abgeschlossen: ${num(p?.count)} Server gebaut.`;
+    case 'contract_offer':
+      return `Neues Vertragsangebot von ${p?.customer} (Reiter Verträge).`;
+    case 'contract_accepted':
+      return `Vertrag mit ${p?.customer} abgeschlossen.`;
+    case 'contract_breach':
+      return `Vertrag mit ${p?.customer}: Zusage verfehlt (${num(p?.served, 1)} % bedient). Strafe ${num(p?.penalty)} €.`;
+    case 'contract_ended':
+      return `Vertrag mit ${p?.customer} ist ausgelaufen${Number(p?.breaches) ? '' : ', alles erfüllt'}.`;
+    case 'contract_done':
+      return `Training für ${p?.customer} fertig: ${num(p?.amount)} € bezahlt.`;
+    case 'contract_failed':
+      return `Training für ${p?.customer} nicht rechtzeitig fertig. Strafe ${num(p?.penalty)} €.`;
+    case 'contract_cancelled':
+      return `Vertrag mit ${p?.customer} gekündigt (${num(p?.fee)} €).`;
     case 'own_model_ready':
       return `Training fertig: ${p?.name} erreicht Qualität ${num(p?.quality)}. Wähle es im Reiter „Server“.`;
     case 'model_released':

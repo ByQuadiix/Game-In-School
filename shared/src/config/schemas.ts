@@ -482,6 +482,54 @@ export const StaffConfig = z
   })
   .strict();
 
+const range = z.tuple([nonneg, nonneg]);
+
+export const ContractsConfig = z
+  .object({
+    offer_every_days: pos,
+    sales_bonus: nonneg,
+    offer_valid_days: pos,
+    max_offers: z.number().int().min(1),
+    max_active: z.number().int().min(1),
+    cancel_fee_days: nonneg,
+    reputation_per_breach: z.number(),
+    reputation_on_completion: z.number(),
+    customers: z.array(z.string()).min(1),
+    templates: z.array(
+      z.discriminatedUnion('kind', [
+        z
+          .object({
+            id,
+            kind: z.literal('service'),
+            service: serviceId,
+            name: z.string(),
+            requires_research: z.string().optional(),
+            volume: range,
+            days: range,
+            reference_segment: id,
+            price_mul: pos,
+            sla: share,
+            min_quality: z.number().min(0).max(100),
+            penalty_fee_days: nonneg,
+          })
+          .strict(),
+        z
+          .object({
+            id,
+            kind: z.literal('training'),
+            name: z.string(),
+            requires_research: z.string().optional(),
+            ce_hours: range,
+            days: range,
+            pay_per_ce_hour: pos,
+            penalty_share: share,
+          })
+          .strict(),
+      ]),
+    ),
+  })
+  .strict();
+
 export const BotsConfig = z
   .object({
     count: z.number().int().min(0).max(5),
@@ -518,6 +566,7 @@ export const CONFIG_FILES = {
   research: { file: 'research.yaml', schema: ResearchConfig },
   bots: { file: 'bots.yaml', schema: BotsConfig },
   staff: { file: 'staff.yaml', schema: StaffConfig },
+  contracts: { file: 'contracts.yaml', schema: ContractsConfig },
 } as const;
 
 export type ConfigName = keyof typeof CONFIG_FILES;
@@ -561,6 +610,21 @@ export function crossCheck(c: GameConfig): string[] {
     }
   };
   for (const n of c.research.nodes) ownRefs(n.effects, `research.yaml: ${n.id}`);
+  dupes(
+    'contracts.yaml',
+    c.contracts.templates.map((t) => t.id),
+  );
+  for (const t of c.contracts.templates) {
+    if (t.requires_research && !c.research.nodes.some((n) => n.id === t.requires_research))
+      problems.push(`contracts.yaml: ${t.id}: unbekannte Forschung „${t.requires_research}“`);
+    if (t.kind === 'service') {
+      const seg = c.customers.segments.find((s) => s.id === t.reference_segment);
+      if (!seg)
+        problems.push(`contracts.yaml: ${t.id}: unbekannte Kundengruppe „${t.reference_segment}“`);
+      else if (!(t.service in seg.reference.price))
+        problems.push(`contracts.yaml: ${t.id}: ${seg.id} hat keinen Preis für „${t.service}“`);
+    }
+  }
   dupes(
     'customers.yaml services',
     c.customers.services.map((x) => x.id),

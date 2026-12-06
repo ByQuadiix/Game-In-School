@@ -146,6 +146,7 @@ export function createWorld(config: GameConfig, opts: NewWorld): WorldState {
       transit: [],
       ownModels: {},
       blueprints: [],
+      contracts: { offers: [], active: [] },
       buildOrders: [],
       staff: {},
       phase: 1,

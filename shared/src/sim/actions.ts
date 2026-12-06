@@ -11,7 +11,14 @@ import { fitsModel, serverStats, wallPowerW } from './server.ts';
 import { defaultModel, modelAvailable, modelQualityFor, serviceAvailable } from './services.ts';
 import { colocationTile, rackFreeHe, siteSpec } from './site.ts';
 import { staffCount } from './staff.ts';
-import type { Company, Item, Server, Site, WorldState } from './types.ts';
+import {
+  HOURS_PER_DAY,
+  type Company,
+  type Item,
+  type Server,
+  type Site,
+  type WorldState,
+} from './types.ts';
 
 // Player (and later bot) intentions. The server validates them here; the client
 // only sends them (CONCEPT 4.2). Bots use the same actions (CONCEPT 8.1).
@@ -88,6 +95,9 @@ export const Action = z.discriminatedUnion('type', [
     })
     .strict(),
   z.object({ type: z.literal('cancelBuildOrder'), orderId: id }).strict(),
+  z.object({ type: z.literal('acceptContract'), offerId: id }).strict(),
+  z.object({ type: z.literal('declineContract'), offerId: id }).strict(),
+  z.object({ type: z.literal('cancelContract'), contractId: id }).strict(),
 ]);
 export type Action = z.infer<typeof Action>;
 
@@ -143,6 +153,8 @@ export type ActionError =
   | 'no_technician'
   | 'unknown_order'
   | 'service_locked'
+  | 'unknown_contract'
+  | 'too_many_contracts'
   | 'model_wrong_service';
 
 const fail = (code: ActionError, params?: Record<string, string | number>): ActionResult =>
@@ -702,6 +714,55 @@ export function applyAction(
       const o = company.buildOrders.find((x) => x.id === action.orderId);
       if (!o) return fail('unknown_order');
       cancelOrder(company, o);
+      return OK;
+    }
+
+    case 'acceptContract': {
+      const offer = company.contracts.offers.find((o) => o.id === action.offerId);
+      if (!offer || offer.expiresAt <= state.tick) return fail('unknown_contract');
+      const max = config.contracts.max_active;
+      if (company.contracts.active.length >= max) return fail('too_many_contracts', { max });
+      company.contracts.offers = company.contracts.offers.filter((o) => o !== offer);
+      company.contracts.active.push({
+        ...offer,
+        startedAt: state.tick,
+        endsAt: state.tick + offer.days * HOURS_PER_DAY,
+        dayNeed: 0,
+        dayServed: 0,
+        breaches: 0,
+        ceDone: 0,
+      });
+      company.log.push({
+        tick: state.tick,
+        code: 'contract_accepted',
+        params: { customer: offer.customer },
+      });
+      return OK;
+    }
+
+    case 'declineContract': {
+      const n = company.contracts.offers.length;
+      company.contracts.offers = company.contracts.offers.filter((o) => o.id !== action.offerId);
+      return company.contracts.offers.length < n ? OK : fail('unknown_contract');
+    }
+
+    case 'cancelContract': {
+      const ct = company.contracts.active.find((x) => x.id === action.contractId);
+      if (!ct) return fail('unknown_contract');
+      // Service: some days of the fee; training: the penalty.
+      const fee =
+        ct.kind === 'service'
+          ? Math.round((ct.feePerHour ?? 0) * HOURS_PER_DAY * config.contracts.cancel_fee_days)
+          : (ct.penalty ?? 0);
+      company.money -= fee;
+      company.today.otherCosts += fee;
+      company.today.penalties = (company.today.penalties ?? 0) + fee;
+      company.contracts.active = company.contracts.active.filter((x) => x !== ct);
+      company.log.push({
+        tick: state.tick,
+        code: 'contract_cancelled',
+        params: { customer: ct.customer, fee },
+      });
       return OK;
     }
   }

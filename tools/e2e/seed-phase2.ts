@@ -1,7 +1,8 @@
 // Test helper: creates a world in phase 2 for an existing account (save slot 1):
 // research B0 done, 150k EUR, one running server in the garage. Run while the
 // server is stopped, with the same DATA_DIR:
-//   DATA_DIR=... npx tsx tools/e2e/seed-phase2.ts <username>
+//   DATA_DIR=... npx tsx tools/e2e/seed-phase2.ts <username> [contracts]
+// With "contracts": B1 and M1 are done and two contract offers wait (chat SLA, training).
 import { applyAction, tick, type Action } from '@ki-firma/shared/sim';
 import { zstdCompressSync } from 'node:zlib';
 import { createContext } from '../../server/src/context.ts';
@@ -44,6 +45,39 @@ try {
   act({ type: 'setServerPower', serverId: srv.id, on: true });
   c.phase = 2;
   c.research.completed.push('B0');
+  if (process.argv[3] === 'contracts') {
+    c.research.completed.push('B1', 'M1');
+    const until = state.tick + 72;
+    c.contracts.offers.push(
+      {
+        id: 'ct_seed1',
+        templateId: 'chat_sla',
+        kind: 'service',
+        customer: 'Kanzlei Berger & Partner',
+        name: 'Chatbot für den Kundendienst',
+        service: 'chat',
+        volume: 1,
+        feePerHour: 2.4,
+        sla: 0.99,
+        minQuality: 40,
+        penalty: 115,
+        days: 30,
+        expiresAt: until,
+      },
+      {
+        id: 'ct_seed2',
+        templateId: 'training_job',
+        kind: 'training',
+        customer: 'Logistik Hansen',
+        name: 'Modell mit Firmendaten trainieren',
+        ceHours: 2000,
+        pay: 240,
+        penalty: 72,
+        days: 10,
+        expiresAt: until,
+      },
+    );
+  }
   ctx.store.writeSave(
     worldId,
     'admin',

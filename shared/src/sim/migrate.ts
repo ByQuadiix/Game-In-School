@@ -106,6 +106,11 @@ export function migrateState(raw: unknown): WorldState {
     for (const c of Object.values(s.companies)) c.ownModels ??= {};
     v = 11;
   }
+  if (v === 11) {
+    // v12: contracts.
+    for (const c of Object.values(s.companies)) c.contracts ??= { offers: [], active: [] };
+    v = 12;
+  }
   s.schemaVersion = v;
   return s;
 }

@@ -1,0 +1,79 @@
+# Contracts with large customers (CONCEPT 5.7/5.8, M4). Offers come now and then; an accepted
+# service contract reserves capacity of one service for a fixed fee per hour. Each day the
+# share of the reserved volume you actually served must reach the SLA, otherwise a penalty
+# is due and reputation drops. Training jobs: the customer pays when the compute (CE hours)
+# is done before the deadline.
+# Values in [min, max] are drawn per offer. [Annahme] All values are starting values.
+
+# Mean days between two offers (sales staff make them more frequent).
+offer_every_days: 5
+# Each sales person: offers this much more often.
+sales_bonus: 0.3
+offer_valid_days: 3
+max_offers: 3
+max_active: 6
+# Ending a contract early costs this many days of its fee.
+cancel_fee_days: 10
+reputation_per_breach: -2
+reputation_on_completion: 2
+
+# Fictional customers.
+customers:
+  - Stadtwerke Lindenau
+  - Kanzlei Berger & Partner
+  - Möbelhaus Krone
+  - Reisebüro Fernweh
+  - Versicherung Nordstern
+  - Agentur Pixelwerk
+  - Spielestudio Rabenflug
+  - Logistik Hansen
+  - Klinikverbund Süd
+  - Verlag Seitenwind
+
+templates:
+  - id: chat_sla
+    kind: service
+    service: chat
+    name: Chatbot für den Kundendienst
+    requires_research: B1
+    volume: [1.5, 5]
+    days: [30, 90]
+    # Fee per hour = volume x reference price of the segment x price_mul.
+    reference_segment: kmu
+    price_mul: 1.5
+    sla: 0.99
+    min_quality: 45
+    penalty_fee_days: 2
+  - id: code_sla
+    kind: service
+    service: code
+    name: Code-Assistent für die Entwicklung
+    requires_research: B1
+    volume: [1, 3]
+    days: [30, 60]
+    reference_segment: kmu
+    price_mul: 1.5
+    sla: 0.99
+    min_quality: 42
+    penalty_fee_days: 2
+  - id: image_sla
+    kind: service
+    service: image
+    name: Bilder für Kampagnen
+    requires_research: B1
+    volume: [0.5, 2]
+    days: [20, 60]
+    reference_segment: creative
+    price_mul: 1.4
+    sla: 0.98
+    min_quality: 45
+    penalty_fee_days: 2
+  - id: training_job
+    kind: training
+    name: Modell mit Firmendaten trainieren
+    requires_research: M1
+    ce_hours: [2000, 8000]
+    days: [8, 16]
+    pay_per_ce_hour: 0.12
+    # Share of the payment due as a penalty when the deadline passes.
+    penalty_share: 0.3

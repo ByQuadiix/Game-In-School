@@ -19,3 +19,4 @@ export * from './finance.ts';
 export * from './staff.ts';
 export * from './builds.ts';
 export * from './services.ts';
+export * from './contracts.ts';

@@ -2,7 +2,7 @@ import type { ModifierTarget, ServiceId } from '../config/schemas.ts';
 import type { RngState } from './rng.ts';
 
 /** Bump when the stored WorldState shape changes; add a migration in migrate.ts. */
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
 
 export type Speed = 0 | 1 | 2 | 4;
 export const SPEEDS: readonly Speed[] = [0, 1, 2, 4];
@@ -125,6 +125,38 @@ export interface Site {
   racks: Rack[];
 }
 
+/** A contract offer from a large customer (M4). */
+export interface ContractOffer {
+  id: string;
+  templateId: string;
+  kind: 'service' | 'training';
+  customer: string;
+  name: string;
+  /** Service contracts: reserved units per hour, fee per hour, SLA. */
+  service?: ServiceId;
+  volume?: number;
+  feePerHour?: number;
+  sla?: number;
+  minQuality?: number;
+  penalty?: number;
+  /** Training jobs: compute to deliver and payment. */
+  ceHours?: number;
+  pay?: number;
+  days: number;
+  expiresAt: number;
+}
+
+export interface Contract extends ContractOffer {
+  startedAt: number;
+  endsAt: number;
+  /** Service: today's reserved and served units. */
+  dayNeed: number;
+  dayServed: number;
+  breaches: number;
+  /** Training: CE hours delivered. */
+  ceDone: number;
+}
+
 export interface DayStats {
   day: number;
   revenue: number;
@@ -137,6 +169,9 @@ export interface DayStats {
   interest?: number;
   /** Staff salaries (from M4). */
   salaries?: number;
+  /** Contract fees and payments (in revenue too) and penalties (M4). */
+  contractRevenue?: number;
+  penalties?: number;
   servedMtok: number;
   wonMtok: number;
   demandMtok: number;
@@ -234,6 +269,7 @@ export interface Company {
   /** Own trained models (research effect own_model): only this company may run them. */
   ownModels: Record<string, { name: string; quality: number; trainedAt: number }>;
   blueprints: Blueprint[];
+  contracts: { offers: ContractOffer[]; active: Contract[] };
   buildOrders: BuildOrder[];
   /** Staff counts per role (CONCEPT 5.9). */
   staff: Record<string, number>;

@@ -7,6 +7,7 @@
   import Onboarding from './Onboarding.svelte';
   import Research from './panels/Research.svelte';
   import Staff from './panels/Staff.svelte';
+  import Contracts from './panels/Contracts.svelte';
   import Sites from './panels/Sites.svelte';
   import type { GameConnection } from '../net/connection.svelte.ts';
   import type { IsoScene, Pick, SceneStats } from '../render/iso-scene.ts';
@@ -32,7 +33,16 @@
   let canZoomIn = $state(false);
   let canZoomOut = $state(false);
 
-  type Tab = 'sites' | 'servers' | 'shop' | 'service' | 'staff' | 'research' | 'overview' | 'log';
+  type Tab =
+    | 'sites'
+    | 'servers'
+    | 'shop'
+    | 'service'
+    | 'contracts'
+    | 'staff'
+    | 'research'
+    | 'overview'
+    | 'log';
   // Two levels (decision M4): Betrieb (operations) and Firma (company).
   const GROUPS: { id: string; label: string; tabs: { id: Tab; label: string }[] }[] = [
     {
@@ -49,6 +59,7 @@
       label: 'Firma',
       tabs: [
         { id: 'service', label: 'Dienst' },
+        { id: 'contracts', label: 'Verträge' },
         { id: 'staff', label: 'Personal' },
         { id: 'research', label: 'Forschung' },
         { id: 'overview', label: 'Übersicht' },
@@ -149,6 +160,10 @@
         'loan_taken',
         'model_released',
         'own_model_ready',
+        'contract_offer',
+        'contract_breach',
+        'contract_done',
+        'contract_failed',
         'build_done',
       ].includes(last.code)
     ) {
@@ -511,6 +526,7 @@ Pixelratio {scene?.renderer.getPixelRatio().toFixed(2)}</pre>
           />
         {:else if tab === 'shop'}<Shop {game} />
         {:else if tab === 'service'}<Service {game} />
+        {:else if tab === 'contracts'}<Contracts {game} />
         {:else if tab === 'research'}<Research {game} />
         {:else if tab === 'staff'}<Staff {game} />
         {:else if tab === 'overview'}<Overview {game} />
