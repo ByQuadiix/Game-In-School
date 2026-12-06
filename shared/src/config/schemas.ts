@@ -372,6 +372,30 @@ export const RegionsConfig = z
   })
   .strict();
 
+export const BotsConfig = z
+  .object({
+    count: z.number().int().min(0).max(5),
+    personalities: z
+      .array(
+        z
+          .object({
+            id,
+            name: z.string(),
+            description: z.string(),
+            undercut: pos,
+            base_price_mul: pos,
+            expand_at_utilization: share,
+            cash_reserve: nonneg,
+            gpu: id,
+            gpu_fallback: id,
+            research: z.array(z.string()),
+          })
+          .strict(),
+      )
+      .min(1),
+  })
+  .strict();
+
 export const CONFIG_FILES = {
   economy: { file: 'economy.yaml', schema: EconomyConfig },
   difficulty: { file: 'difficulty.yaml', schema: DifficultyConfig },
@@ -382,6 +406,7 @@ export const CONFIG_FILES = {
   regions: { file: 'regions.yaml', schema: RegionsConfig },
   events: { file: 'events.yaml', schema: EventsConfig },
   research: { file: 'research.yaml', schema: ResearchConfig },
+  bots: { file: 'bots.yaml', schema: BotsConfig },
 } as const;
 
 export type ConfigName = keyof typeof CONFIG_FILES;
@@ -488,6 +513,19 @@ export function crossCheck(c: GameConfig): string[] {
       if (pb.upgrade && !allUpgrades.has(pb.upgrade))
         problems.push(`events.yaml: ${ev.id}: unbekannter Ausbau „${pb.upgrade}“`);
     }
+  }
+  dupes(
+    'bots.yaml',
+    c.bots.personalities.map((x) => x.id),
+  );
+  const comps = new Map(c.hardware.components.map((x) => [x.id, x]));
+  for (const b of c.bots.personalities) {
+    for (const g of [b.gpu, b.gpu_fallback]) {
+      if (comps.get(g)?.type !== 'gpu')
+        problems.push(`bots.yaml: ${b.id}: „${g}“ ist keine Grafikkarte aus hardware.yaml`);
+    }
+    for (const r of b.research)
+      if (!nodes.has(r)) problems.push(`bots.yaml: ${b.id}: unbekannte Forschung „${r}“`);
   }
   if (c.economy.market.price_min_mul > c.economy.market.price_max_mul) {
     problems.push('economy.yaml: market.price_min_mul ist größer als price_max_mul');

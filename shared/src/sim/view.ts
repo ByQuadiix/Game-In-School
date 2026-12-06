@@ -9,7 +9,15 @@ export interface PlayerView {
   settings: WorldSettings;
   market: Market;
   company: Company;
-  competitors: { id: string; name: string; shares: Record<string, number> }[];
+  /** Public facts only: price, market share, reputation (CONCEPT 4.2: no bot finances). */
+  competitors: {
+    id: string;
+    name: string;
+    bot: string | null;
+    price: number;
+    reputation: number;
+    shares: Record<string, number>;
+  }[];
 }
 
 export function playerView(state: WorldState, companyId: string): PlayerView {
@@ -22,6 +30,13 @@ export function playerView(state: WorldState, companyId: string): PlayerView {
     company,
     competitors: Object.values(state.companies)
       .filter((c) => c.id !== companyId)
-      .map((c) => ({ id: c.id, name: c.name, shares: c.shares })),
+      .map((c) => ({
+        id: c.id,
+        name: c.name,
+        bot: c.controller.kind === 'bot' ? c.controller.personality : null,
+        price: c.service.price,
+        reputation: Math.round(c.reputation),
+        shares: c.shares,
+      })),
   });
 }

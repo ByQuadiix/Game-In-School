@@ -1,6 +1,7 @@
 import type { GameConfig } from '../config/schemas.ts';
 import { siteMaxPowerW } from './actions.ts';
 import { catalog, type Catalog } from './catalog.ts';
+import { botStep, botsDue } from './bots.ts';
 import { emptyDay, newId } from './create.ts';
 import { eventsTick } from './events.ts';
 import { expireModifiers, modAdd, modMul } from './modifiers.ts';
@@ -333,6 +334,11 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
     if (state.companies[companyId]?.controller.kind === 'human')
       alerts.push({ companyId, code: 'event' });
   }
+
+  // 7. Bots decide (CONCEPT 4.3 step 9), every bot_decision_interval_hours.
+  companies.forEach((c, i) => {
+    if (c.controller.kind === 'bot' && botsDue(state, c, config, i)) botStep(state, c, cat);
+  });
 
   // End of day: close the statistics.
   if (hour === HOURS_PER_DAY - 1) {

@@ -58,7 +58,7 @@ export function createWorld(config: GameConfig, opts: NewWorld): WorldState {
       difficulty: opts.difficulty,
       seed: opts.seed,
       mode: opts.mode ?? 'private',
-      botCount: 0,
+      botCount: opts.companies.filter((c) => c.controller.kind === 'bot').length,
     },
     market: {
       hardware: Object.fromEntries(
@@ -73,7 +73,15 @@ export function createWorld(config: GameConfig, opts: NewWorld): WorldState {
   const siteDef = cat.site(start.site);
   for (const nc of opts.companies) {
     const id = newId(state, 'c');
-    const money = level.player_start_money;
+    const bot =
+      nc.controller.kind === 'bot'
+        ? config.bots.personalities.find(
+            (p) => p.id === (nc.controller as { personality: string }).personality,
+          )
+        : undefined;
+    const money = level.player_start_money * (bot ? level.bot_start_money_mul : 1);
+    const startPrice =
+      Math.round((cat.segments[0]?.reference.price ?? 1) * (bot?.base_price_mul ?? 1) * 100) / 100;
     const company: Company = {
       id,
       name: nc.name,
@@ -101,8 +109,9 @@ export function createWorld(config: GameConfig, opts: NewWorld): WorldState {
       ],
       inventory: [],
       deliveries: [],
-      // Start at the reference price of the first segment.
-      service: { price: cat.segments[0]?.reference.price ?? 1 },
+      // Start at the reference price of the first segment (bots: their own start price).
+      service: { price: startPrice },
+      priceLog: [{ tick: 0, price: startPrice }],
       shares: Object.fromEntries(cat.segments.map((s) => [s.id, 0])),
       reliability: 1,
       lastHour: {

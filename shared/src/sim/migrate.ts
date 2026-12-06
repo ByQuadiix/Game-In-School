@@ -39,6 +39,12 @@ export function migrateState(raw: unknown): WorldState {
     }
     v = 3;
   }
+  if (v === 3) {
+    // v4: public price history for bots.
+    for (const c of Object.values(s.companies))
+      c.priceLog ??= [{ tick: s.tick, price: c.service.price }];
+    v = 4;
+  }
   s.schemaVersion = v;
   return s;
 }

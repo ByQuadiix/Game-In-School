@@ -288,9 +288,15 @@ export function applyAction(
       return OK;
     }
 
-    case 'setPrice':
-      company.service.price = Math.round(action.price * 1000) / 1000;
+    case 'setPrice': {
+      const price = Math.round(action.price * 1000) / 1000;
+      if (price !== company.service.price) {
+        company.service.price = price;
+        company.priceLog.push({ tick: state.tick, price });
+        if (company.priceLog.length > 50) company.priceLog.splice(0, company.priceLog.length - 50);
+      }
       return OK;
+    }
 
     case 'replaceFuse': {
       const site = company.sites.find((s) => s.id === action.siteId);

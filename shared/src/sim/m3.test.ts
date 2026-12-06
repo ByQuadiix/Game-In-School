@@ -260,3 +260,75 @@ describe('determinism with events and research', () => {
     expect(play()).toBe(play());
   });
 });
+
+describe('bot BilligByte', () => {
+  function botWorld(difficulty = 'normal') {
+    const s = createWorld(base, {
+      seed: 5,
+      difficulty,
+      companies: [
+        { name: 'Spieler', controller: { kind: 'human', accountId: 1 } },
+        { name: 'BilligByte', controller: { kind: 'bot', personality: 'billigbyte' } },
+      ],
+    });
+    const [cid, botId] = Object.keys(s.companies) as [string, string];
+    return { s, cid, botId };
+  }
+
+  it('starts with the difficulty money factor and builds servers with the normal actions', () => {
+    const { s, botId } = botWorld('schwer');
+    const bot = s.companies[botId]!;
+    expect(bot.money).toBe(15000 * 1.3);
+    run(s, 24 * 10);
+    const servers = bot.sites[0]!.racks.flatMap((r) => r.servers);
+    expect(servers.length).toBeGreaterThan(0);
+    expect(servers.some((x) => x.on)).toBe(true);
+    expect(bot.sites[0]!.fuseBlown).toBe(false);
+  });
+
+  it('undercuts the player price only after the reaction delay', () => {
+    const { s, cid, botId } = botWorld('normal'); // delay 120 h, decision every 24 h
+    const bot = s.companies[botId]!;
+    const player = s.companies[cid]!;
+    player.money = 100_000;
+    for (const p of SET)
+      applyAction(s, cid, { type: 'buyComponent', componentId: p, quantity: 1 }, base);
+    run(s, 49);
+    const rack = player.sites[0]!.racks[0]!;
+    const ch = player.inventory.find((i) => i.componentId === 'chassis_2u')!;
+    applyAction(s, cid, { type: 'assembleServer', chassisItemId: ch.id, rackId: rack.id }, base);
+    for (const item of [...player.inventory])
+      applyAction(
+        s,
+        cid,
+        { type: 'installPart', serverId: rack.servers[0]!.id, itemId: item.id },
+        base,
+      );
+    applyAction(s, cid, { type: 'setServerPower', serverId: rack.servers[0]!.id, on: true }, base);
+    run(s, 24 * 3);
+    applyAction(s, cid, { type: 'setPrice', price: 0.5 }, base);
+    run(s, 48);
+    expect(bot.service.price).toBeGreaterThan(0.5); // has not seen it yet
+    run(s, 24 * 5);
+    expect(bot.service.price).toBeLessThanOrEqual(0.5 * 1.15); // undercut 0.9 x noise, or cost floor
+  });
+
+  it('is part of the market: shares are split between player, bot and the rest', () => {
+    const { s, botId } = botWorld();
+    run(s, 24 * 30);
+    expect(s.companies[botId]!.shares.hobby).toBeGreaterThan(0);
+  });
+
+  it('migrates v3 states (price log)', async () => {
+    const { migrateState } = await import('./migrate.ts');
+    const { s } = botWorld();
+    const old = structuredClone(s) as unknown as {
+      schemaVersion: number;
+      companies: Record<string, { priceLog?: unknown }>;
+    };
+    old.schemaVersion = 3;
+    for (const c of Object.values(old.companies)) delete c.priceLog;
+    const m = migrateState(old);
+    expect(Object.values(m.companies)[0]!.priceLog).toHaveLength(1);
+  });
+});

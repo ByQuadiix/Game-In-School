@@ -88,10 +88,22 @@ export class WorldStore {
   ): string {
     const id = randomBytes(8).toString('hex');
     const seed = randomInt(0, 2 ** 31);
+    // Bots (CONCEPT 8.2): drawn from the personalities, the count comes from bots.yaml.
+    const personalities = config.bots.personalities;
+    const bots = Array.from(
+      { length: config.bots.count },
+      (_, i) => personalities[(seed + i) % personalities.length]!,
+    );
     const state = createWorld(config, {
       seed,
       difficulty,
-      companies: [{ name: companyName, controller: { kind: 'human', accountId } }],
+      companies: [
+        { name: companyName, controller: { kind: 'human', accountId } },
+        ...bots.map((b) => ({
+          name: b.name,
+          controller: { kind: 'bot' as const, personality: b.id },
+        })),
+      ],
     });
     const companyId = Object.keys(state.companies)[0]!;
     const now = this.clock();
@@ -102,7 +114,7 @@ export class WorldStore {
           name: companyName,
           mode: 'private',
           difficulty,
-          botCount: 0,
+          botCount: bots.length,
           victoryConditions: '[]',
           configHash,
           seed,

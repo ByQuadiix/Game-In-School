@@ -95,6 +95,70 @@
     </table>
     <p class="muted">Kunden wechseln langsam: höchstens 5 Prozentpunkte pro Tag.</p>
   </div>
+  {#if view.competitors.length}
+    {@const level = cat.config.difficulty.levels[view.settings.difficulty]}
+    <div class="box">
+      <h3>Konkurrenz</h3>
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th>Firma</th><th>Preis</th><th>Ruf</th>{#each cat.segments as s (s.id)}<th>
+                {s.name.split(' ')[0]}
+              </th>{/each}
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="me">
+            <td>{c.name} (du)</td>
+            <td>{eur(c.service.price, 2)}</td>
+            <td>{fmt(c.reputation)}</td>
+            {#each cat.segments as s (s.id)}<td>{pct(c.shares[s.id] ?? 0)}</td>{/each}
+          </tr>
+          {#each view.competitors as o (o.id)}
+            <tr>
+              <td>{o.name}</td>
+              <td>{eur(o.price, 2)}</td>
+              <td>{o.reputation}</td>
+              {#each cat.segments as s (s.id)}<td>{pct(o.shares[s.id] ?? 0)}</td>{/each}
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+      <p class="muted">Den Rest teilen sich Anbieter außerhalb des Spiels.</p>
+      {#each view.competitors.filter((o) => o.bot) as o (o.id)}
+        {@const pers = cat.config.bots.personalities.find((x) => x.id === o.bot)}
+        {#if pers}<p class="muted"><strong>{pers.name}:</strong> {pers.description}</p>{/if}
+      {/each}
+      {#if level}
+        <details>
+          <summary>Wie die Bots auf „{level.name}“ spielen</summary>
+          <ul class="boni">
+            <li class:bonus={level.bot_start_money_mul > 1}>
+              Startgeld: {fmt(level.bot_start_money_mul * 100)} % von deinem{level.bot_start_money_mul >
+              1
+                ? ' (Bonus)'
+                : ''}
+            </li>
+            <li class:bonus={level.bot_research_mul > 1}>
+              Forschungstempo: {fmt(level.bot_research_mul * 100)} %{level.bot_research_mul > 1
+                ? ' (Bonus)'
+                : ''}
+            </li>
+            <li>Entscheidet alle {fmt(level.bot_decision_interval_hours)} Spielstunden</li>
+            <li class:bonus={level.bot_info_advantage}>
+              {level.bot_info_advantage
+                ? 'Sieht deine Preise sofort (Bonus)'
+                : `Bemerkt deine Preisänderungen nach ${fmt(level.bot_reaction_delay_hours / 24, 1)} Tagen`}
+            </li>
+            <li>Fehlentscheidungen: ±{fmt(level.bot_decision_noise * 100)} %</li>
+            <li>
+              Geht im Preiskampf bis {fmt(level.bot_price_floor_mul * 100)} % der eigenen Kosten
+            </li>
+          </ul>
+        </details>
+      {/if}
+    </div>
+  {/if}
 </section>
 
 <style>
@@ -109,6 +173,24 @@
     padding: 0 var(--s2);
     border: 1px solid var(--panel-edge);
     border-radius: var(--radius-control);
+  }
+  .me td {
+    font-weight: 600;
+  }
+  .boni {
+    margin: var(--s2) 0 0;
+    padding-left: var(--s5);
+    font-size: var(--fs-small);
+  }
+  .bonus {
+    color: #9a6110;
+    font-weight: 600;
+  }
+  summary {
+    cursor: pointer;
+    font-size: var(--fs-small);
+    font-weight: 600;
+    margin-top: var(--s2);
   }
   .facts {
     display: grid;

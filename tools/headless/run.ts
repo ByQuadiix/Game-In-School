@@ -24,6 +24,7 @@ const { values: args } = parseArgs({
     out: { type: 'string' },
     config: { type: 'string' },
     quiet: { type: 'boolean', default: false },
+    bots: { type: 'string', default: '0' },
   },
 });
 
@@ -36,7 +37,13 @@ const days = Number(args.days);
 const state: WorldState = createWorld(config, {
   seed: Number(args.seed),
   difficulty: args.difficulty!,
-  companies: [{ name: 'Dummy', controller: { kind: 'human', accountId: 0 } }],
+  companies: [
+    { name: 'Dummy', controller: { kind: 'human', accountId: 0 } },
+    ...Array.from({ length: Number(args.bots) }, (_, i) => {
+      const p = config.bots.personalities[i % config.bots.personalities.length]!;
+      return { name: p.name, controller: { kind: 'bot' as const, personality: p.id } };
+    }),
+  ],
 });
 const cid = Object.keys(state.companies)[0]!;
 const c = state.companies[cid]!;
@@ -95,6 +102,14 @@ console.log(
 console.log(
   `Erster Tag mit mehr Geld als vor dem ersten Kauf: ${firstPositive < 0 ? 'nie' : `Tag ${c.history[firstPositive]!.day}`}`,
 );
+for (const b of Object.values(state.companies).filter((x) => x.controller.kind === 'bot')) {
+  const bs = b.sites[0]!.racks.flatMap((r) => r.servers);
+  console.log(
+    `Bot ${b.name}: Geld ${b.money.toFixed(0)} €, Server ${bs.length} (${bs.filter((x) => x.on).length} an), Preis ${b.service.price.toFixed(2)} €, ` +
+      `Anteil Hobby ${((b.shares.hobby ?? 0) * 100).toFixed(1)} % / Startup ${((b.shares.startup ?? 0) * 100).toFixed(1)} %, Ruf ${b.reputation.toFixed(0)}, ` +
+      `Ausbau ${b.sites[0]!.upgrades.join(', ') || '–'}, Forschung ${b.research.completed.join(', ') || '–'}`,
+  );
+}
 if (!args.quiet) {
   console.log('\nTag  Geld    Umsatz/Tag  Kapazität  Hobby  Startup  Ruf');
   for (const d of c.history.filter((_, i) => i % 15 === 0 || i === c.history.length - 1)) {

@@ -2,7 +2,7 @@ import type { ModifierTarget } from '../config/schemas.ts';
 import type { RngState } from './rng.ts';
 
 /** Bump when the stored WorldState shape changes; add a migration in migrate.ts. */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export type Speed = 0 | 1 | 2 | 4;
 export const SPEEDS: readonly Speed[] = [0, 1, 2, 4];
@@ -152,6 +152,8 @@ export interface Company {
   inventory: Item[];
   deliveries: Delivery[];
   service: { price: number };
+  /** Price changes (public), so bots can react with a delay (CONCEPT 8.3). */
+  priceLog: { tick: number; price: number }[];
   /** Market share per segment (0..1). */
   shares: Record<string, number>;
   /** Moving average of served / won demand (0..1). */

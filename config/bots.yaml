@@ -1,0 +1,25 @@
+# Bot companies (CONCEPT 8). They use the same actions as players; bonuses come
+# only from difficulty.yaml and are shown in the game. Fictional names.
+# [Annahme] Values are starting values for balancing.
+
+# Bots per new world (M3: 1; choosable later).
+count: 1
+
+personalities:
+  - id: billigbyte
+    name: BilligByte
+    description: >-
+      Billiganbieter. Gebrauchte Hardware, kleine Preise, zielt auf Hobby-Entwickler und Startups.
+      Schwach bei Zuverlässigkeit und Ruf.
+    # Price = observed competitor price x undercut (never below cost x bot_price_floor_mul).
+    undercut: 0.9
+    # Without a visible competitor: reference price x this.
+    base_price_mul: 0.85
+    # Buy the next server when the own servers are at least this busy.
+    expand_at_utilization: 0.8
+    # Money kept back.
+    cash_reserve: 1500
+    # GPU for new servers, alternative if out of stock.
+    gpu: gpu_vx8_used
+    gpu_fallback: gpu_vx16
+    research: [E1, R1, E2]
