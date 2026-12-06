@@ -49,6 +49,7 @@ export function eventVars(
       if (name === 'site.load_ratio')
         return siteMaxPowerW(site, cat) / 1000 / siteSpec(site, cat).powerKw;
       if (name === 'site.temperature') return site.temperatureC;
+      if (name === 'site.own') return cat.site(site.type).kind === 'own' ? 1 : 0;
       if (name === 'site.servers_running')
         return site.racks.flatMap((r) => r.servers).filter(running).length;
       if (name.startsWith('site.upgrade.')) return site.upgrades.includes(name.slice(13)) ? 1 : 0;

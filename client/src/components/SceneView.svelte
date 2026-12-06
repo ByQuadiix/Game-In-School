@@ -14,6 +14,7 @@
     width = 8,
     depth = 6,
     quality = 'medium',
+    variant = 'garage',
     onpick,
     onready,
     onstats,
@@ -24,6 +25,7 @@
     width?: number;
     depth?: number;
     quality?: Quality;
+    variant?: 'garage' | 'colocation';
     onpick?: (pick: Pick) => void;
     onready?: (scene: IsoScene | null) => void;
     onstats?: (stats: SceneStats) => void;
@@ -41,6 +43,7 @@
       width,
       depth,
       quality,
+      variant,
       ...(onpick && { onPick: onpick }),
       interactive,
       shiftX,

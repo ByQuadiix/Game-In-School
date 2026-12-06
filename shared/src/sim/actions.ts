@@ -7,7 +7,7 @@ import { debt, loanHeadroom, loanRate } from './finance.ts';
 import { modMul } from './modifiers.ts';
 import { cancelResearch, queueResearch } from './research.ts';
 import { fitsModel, serverStats, wallPowerW } from './server.ts';
-import { siteSpec } from './site.ts';
+import { colocationTile, rackFreeHe, siteSpec } from './site.ts';
 import type { Company, Item, Server, Site, WorldState } from './types.ts';
 
 // Player (and later bot) intentions. The server validates them here; the client
@@ -49,6 +49,11 @@ export const Action = z.discriminatedUnion('type', [
       count: z.number().int().min(0).max(500),
     })
     .strict(),
+  z.object({ type: z.literal('openSite'), siteType: id }).strict(),
+  z.object({ type: z.literal('rentRack'), siteId: id }).strict(),
+  z.object({ type: z.literal('returnRack'), siteId: id, rackId: id }).strict(),
+  z.object({ type: z.literal('closeSite'), siteId: id }).strict(),
+  z.object({ type: z.literal('moveServer'), serverId: id, toRackId: id }).strict(),
 ]);
 export type Action = z.infer<typeof Action>;
 
@@ -90,7 +95,14 @@ export type ActionError =
   | 'bankrupt'
   | 'loan_limit'
   | 'no_debt'
-  | 'unknown_role';
+  | 'unknown_role'
+  | 'site_power_exceeded'
+  | 'site_open'
+  | 'not_colocation'
+  | 'max_racks'
+  | 'rack_not_empty'
+  | 'site_not_empty'
+  | 'last_site';
 
 const fail = (code: ActionError, params?: Record<string, string | number>): ActionResult =>
   params ? { ok: false, code, params } : { ok: false, code };
@@ -278,7 +290,18 @@ export function applyAction(
       }
       if (site.fuseBlown)
         return fail('fuse_blown', { cost: cat.site(site.type).fuse_replacement_cost });
-      // No power check here on purpose: an overloaded connection blows the fuse
+      // Colocation: the provider refuses beyond the rented power budget (no fuse).
+      if (cat.site(site.type).kind === 'colocation') {
+        const needW = siteMaxPowerW(site, cat, server);
+        const capKw = siteSpec(site, cat).powerKw;
+        if (needW / 1000 > capKw) {
+          return fail('site_power_exceeded', {
+            needKw: +(needW / 1000).toFixed(2),
+            capacityKw: capKw,
+          });
+        }
+      }
+      // Own sites: no power check on purpose: an overloaded connection blows the fuse
       // during the next hour (see tick).
       // Convenience: run the first model that fits, if none is chosen yet.
       const vramMul = modMul(company, 'vram_need');
@@ -431,6 +454,105 @@ export function applyAction(
           params: { role: action.role, count: Math.abs(action.count - now) },
         });
       }
+      return OK;
+    }
+
+    case 'openSite': {
+      const def = config.sites.sites.find((x) => x.id === action.siteType);
+      if (!def?.colocation) return fail('not_colocation');
+      if (company.sites.some((x) => x.type === def.id)) return fail('site_open');
+      const co = def.colocation;
+      if (co.from_phase > company.phase) return fail('not_available', { phase: co.from_phase });
+      if (co.requires_research && !company.research.completed.includes(co.requires_research)) {
+        return fail('research_locked');
+      }
+      if (company.money < co.setup_fee) return fail('not_enough_money', { cost: co.setup_fee });
+      company.money -= co.setup_fee;
+      company.today.otherCosts += co.setup_fee;
+      company.sites.push({
+        id: newId(state, 'site'),
+        type: def.id,
+        regionId: config.economy.start.region,
+        temperatureC: def.thermal.ambient_c,
+        loadKw: 0,
+        fuseBlown: false,
+        upgrades: [],
+        pendingUpgrades: [],
+        extraPowerKw: 0,
+        racks: [],
+      });
+      company.log.push({
+        tick: state.tick,
+        code: 'site_opened',
+        params: { siteType: def.id, cost: co.setup_fee },
+      });
+      return OK;
+    }
+
+    case 'rentRack': {
+      const site = company.sites.find((x) => x.id === action.siteId);
+      if (!site) return fail('unknown_site');
+      const co = cat.site(site.type).colocation;
+      if (!co) return fail('not_colocation');
+      if (site.racks.length >= co.max_racks) return fail('max_racks', { max: co.max_racks });
+      site.racks.push({
+        id: newId(state, 'rack'),
+        tile: colocationTile(site, cat, site.racks.length),
+        heightUnits: co.rack_height_units,
+        servers: [],
+      });
+      return OK;
+    }
+
+    case 'returnRack': {
+      const site = company.sites.find((x) => x.id === action.siteId);
+      if (!site) return fail('unknown_site');
+      if (!cat.site(site.type).colocation) return fail('not_colocation');
+      const rack = site.racks.find((r) => r.id === action.rackId);
+      if (!rack) return fail('unknown_rack');
+      if (rack.servers.length || company.transit.some((t) => t.toRackId === rack.id))
+        return fail('rack_not_empty');
+      site.racks = site.racks.filter((r) => r !== rack);
+      site.racks.forEach((r, i) => (r.tile = colocationTile(site, cat, i)));
+      return OK;
+    }
+
+    case 'closeSite': {
+      const site = company.sites.find((x) => x.id === action.siteId);
+      if (!site) return fail('unknown_site');
+      if (company.sites.length <= 1) return fail('last_site');
+      const busy =
+        site.racks.some((r) => r.servers.length) ||
+        company.transit.some((t) => t.toSiteId === site.id);
+      if (busy) return fail('site_not_empty');
+      company.sites = company.sites.filter((x) => x !== site);
+      company.log.push({ tick: state.tick, code: 'site_closed', params: { siteType: site.type } });
+      return OK;
+    }
+
+    case 'moveServer': {
+      const found = findServer(company, action.serverId);
+      if (!found) return fail('unknown_server');
+      if (found.server.on) return fail('server_running');
+      const target = company.sites.find((x) => x.racks.some((r) => r.id === action.toRackId));
+      if (!target) return fail('unknown_rack');
+      const heOf = (x: Server) =>
+        cat.componentOf(x.chassis.componentId, 'chassis')?.height_units ?? 0;
+      const incoming = company.transit
+        .filter((t) => t.toRackId === action.toRackId)
+        .reduce((a, t) => a + heOf(t.server), 0);
+      const free = rackFreeHe(target, action.toRackId, cat, incoming);
+      if (free < heOf(found.server)) return fail('rack_full', { free: Math.max(0, free) });
+      for (const rack of found.site.racks)
+        rack.servers = rack.servers.filter((x) => x !== found.server);
+      const mv = config.economy.moving;
+      const hours = target === found.site ? mv.same_site_hours : mv.between_sites_hours;
+      company.transit.push({
+        server: found.server,
+        toSiteId: target.id,
+        toRackId: action.toRackId,
+        arrivesAt: state.tick + hours,
+      });
       return OK;
     }
   }

@@ -2,7 +2,7 @@ import type { ModifierTarget } from '../config/schemas.ts';
 import type { RngState } from './rng.ts';
 
 /** Bump when the stored WorldState shape changes; add a migration in migrate.ts. */
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 export type Speed = 0 | 1 | 2 | 4;
 export const SPEEDS: readonly Speed[] = [0, 1, 2, 4];
@@ -180,6 +180,8 @@ export interface Company {
   log: LogEntry[];
   modifiers: Modifier[];
   research: { completed: string[]; active: ResearchJob | null; queue: string[] };
+  /** Servers on the way to another rack (M4: moving between sites). */
+  transit: { server: Server; toSiteId: string; toRackId: string; arrivesAt: number }[];
   /** Staff counts per role (CONCEPT 5.9). */
   staff: Record<string, number>;
   /** Game phase (CONCEPT 5.10): 1 garage, 2 growth, ... */

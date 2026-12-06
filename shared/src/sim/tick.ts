@@ -7,7 +7,7 @@ import { eventsTick } from './events.ts';
 import { chargeInterest, financeEndOfDay } from './finance.ts';
 import { expireModifiers, modAdd, modMul } from './modifiers.ts';
 import { activeTraining, researchTick } from './research.ts';
-import { siteMaxedOut, siteSpec } from './site.ts';
+import { siteMaxedOut, siteRentPerMonth, siteSpec } from './site.ts';
 import { paySalaries, salesShiftMul, supportReputation } from './staff.ts';
 import { rngNext } from './rng.ts';
 import { serverCapacity, serverStats, wallPowerW } from './server.ts';
@@ -112,6 +112,20 @@ function deliver(state: WorldState, company: Company): void {
   }
 }
 
+/** Servers that finished moving are put into their target rack. */
+function arriveTransit(state: WorldState, c: Company): void {
+  if (!c.transit.length) return;
+  const arrived = c.transit.filter((t) => t.arrivesAt <= state.tick);
+  if (!arrived.length) return;
+  c.transit = c.transit.filter((t) => t.arrivesAt > state.tick);
+  for (const t of arrived) {
+    const rack = c.sites.find((st) => st.id === t.toSiteId)?.racks.find((r) => r.id === t.toRackId);
+    if (rack) rack.servers.push(t.server);
+    else c.inventory.push(t.server.chassis, ...t.server.parts); // target gone: back to stock
+    addLog(c, { tick: state.tick, code: 'server_arrived', params: { server: t.server.name } });
+  }
+}
+
 /** Something the player should notice now (CONCEPT 5.13: events slow the game down). */
 export interface TickAlert {
   companyId: string;
@@ -146,6 +160,7 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
   if (hour === 0 && state.tick > 0) marketDaily(state, cat);
   for (const c of companies) {
     deliver(state, c);
+    arriveTransit(state, c);
     expireModifiers(c, state.tick);
     finishUpgrades(state, c, cat);
   }
@@ -245,7 +260,7 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
       // The servers ran for this hour; if their full-load draw exceeds the grid
       // connection, the fuse blows now and everything in the room goes dark.
       const maxKw = siteMaxPowerW(site, cat) / 1000;
-      if (maxKw > spec.powerKw) {
+      if (def.kind === 'own' && maxKw > spec.powerKw) {
         for (const rack of site.racks) {
           for (const s of rack.servers) {
             s.on = false;
@@ -265,7 +280,7 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
         alerts.push({ companyId: c.id, code: 'fuse_blown' });
       }
       powerCost += site.loadKw * cat.region(site.regionId).power_price_per_kwh;
-      rent += def.rent_per_month / (eco.days_per_month * HOURS_PER_DAY);
+      rent += siteRentPerMonth(site, cat) / (eco.days_per_month * HOURS_PER_DAY);
 
       // Room temperature approaches a target set by load and cooling (per room, CONCEPT 5.5).
       const t = def.thermal;

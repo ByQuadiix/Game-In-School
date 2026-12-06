@@ -7,6 +7,7 @@
   import Onboarding from './Onboarding.svelte';
   import Research from './panels/Research.svelte';
   import Staff from './panels/Staff.svelte';
+  import Sites from './panels/Sites.svelte';
   import type { GameConnection } from '../net/connection.svelte.ts';
   import type { IsoScene, Pick, SceneStats } from '../render/iso-scene.ts';
   import { settings } from '../lib/settings.svelte.ts';
@@ -31,13 +32,14 @@
   let canZoomIn = $state(false);
   let canZoomOut = $state(false);
 
-  type Tab = 'servers' | 'shop' | 'service' | 'staff' | 'research' | 'overview' | 'log';
+  type Tab = 'sites' | 'servers' | 'shop' | 'service' | 'staff' | 'research' | 'overview' | 'log';
   // Two levels (decision M4): Betrieb (operations) and Firma (company).
   const GROUPS: { id: string; label: string; tabs: { id: Tab; label: string }[] }[] = [
     {
       id: 'ops',
       label: 'Betrieb',
       tabs: [
+        { id: 'sites', label: 'Standort' },
         { id: 'servers', label: 'Server' },
         { id: 'shop', label: 'Einkauf' },
       ],
@@ -59,12 +61,22 @@
 
   const view = $derived(game.view!);
   const company = $derived(view.company);
-  const site = $derived(company.sites[0]!);
-  const fuseCost = $derived(game.joined!.catalog.site(site.type).fuse_replacement_cost);
+  // The site shown in 3D and in the servers tab (several sites since M4).
+  let siteId = $state<string | null>(null);
+  const site = $derived(company.sites.find((x) => x.id === siteId) ?? company.sites[0]!);
+  const siteVariant = $derived(
+    game.joined!.catalog.site(site.type).kind === 'colocation' ? 'colocation' : 'garage',
+  );
+  // A blown fuse anywhere (only own sites have fuses).
+  const fuseSite = $derived(company.sites.find((x) => x.fuseBlown) ?? null);
+  const fuseCost = $derived(
+    fuseSite ? game.joined!.catalog.site(fuseSite.type).fuse_replacement_cost : 0,
+  );
   let replacing = $state(false);
   async function replaceFuse() {
+    if (!fuseSite) return;
     replacing = true;
-    await game.act({ type: 'replaceFuse', siteId: site.id });
+    await game.act({ type: 'replaceFuse', siteId: fuseSite.id });
     replacing = false;
   }
   let fuseWasBlown = false;
@@ -291,17 +303,20 @@
   </header>
 
   <div class="main">
-    <section class="stage" aria-label="Garage">
-      <SceneView
-        width={siteDef.size[0]}
-        depth={siteDef.size[1]}
-        quality={settings.quality}
-        {onpick}
-        interactive
-        onready={ready}
-        onviewchange={syncZoom}
-        onstats={debug ? (s) => (stats = s) : undefined}
-      />
+    <section class="stage" aria-label={siteDef.name}>
+      {#key site.id}
+        <SceneView
+          width={siteDef.size[0]}
+          depth={siteDef.size[1]}
+          variant={siteVariant}
+          quality={settings.quality}
+          {onpick}
+          interactive
+          onready={ready}
+          onviewchange={syncZoom}
+          onstats={debug ? (s) => (stats = s) : undefined}
+        />
+      {/key}
 
       {#if game.speed === 0}<div class="paused" aria-hidden="true">Pause</div>{/if}
 
@@ -336,7 +351,7 @@
       <EventDialog {game} />
       <Onboarding {game} ongo={(t) => (tab = t)} />
 
-      {#if site.fuseBlown}
+      {#if fuseSite}
         <div class="panel alert" role="alert">
           <p>
             <strong>Die Sicherung ist durchgebrannt!</strong> Der Sicherungskasten qualmt, alle Server
@@ -482,7 +497,15 @@ Pixelratio {scene?.renderer.getPixelRatio().toFixed(2)}</pre>
         {/each}
       </nav>
       <div class="side-body">
-        {#if tab === 'servers'}<Servers {game} />
+        {#if tab === 'servers'}<Servers {game} siteId={site.id} />
+        {:else if tab === 'sites'}<Sites
+            {game}
+            current={site.id}
+            onselect={(id) => {
+              siteId = id;
+              tab = 'servers';
+            }}
+          />
         {:else if tab === 'shop'}<Shop {game} />
         {:else if tab === 'service'}<Service {game} />
         {:else if tab === 'research'}<Research {game} />

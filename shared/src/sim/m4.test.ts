@@ -143,3 +143,121 @@ describe('staff', () => {
     expect(c.log.some((l) => l.code === 'staff_fired')).toBe(true);
   });
 });
+
+describe('colocation', () => {
+  const SET = [
+    'chassis_2u',
+    'gpu_vx8_used',
+    'gpu_vx8_used',
+    'cpu_k8',
+    'ram_16',
+    'ssd_2',
+    'psu_750',
+  ];
+
+  it('needs phase 2, research B0 and the setup fee; racks cost monthly rent', async () => {
+    const { siteSpec, siteRentPerMonth } = await import('./site.ts');
+    const { s, cid, c } = world();
+    const cat = catalog(base);
+    c.money = 100_000;
+    expect(act(s, cid, { type: 'openSite', siteType: 'colo_hafen' })).toMatchObject({
+      code: 'not_available',
+      params: { phase: 2 },
+    });
+    c.phase = 2;
+    expect(act(s, cid, { type: 'openSite', siteType: 'colo_hafen' })).toMatchObject({
+      code: 'research_locked',
+    });
+    c.research.completed.push('B0');
+    expect(act(s, cid, { type: 'openSite', siteType: 'garage' })).toMatchObject({
+      code: 'not_colocation',
+    });
+    expect(act(s, cid, { type: 'openSite', siteType: 'colo_hafen' })).toEqual({ ok: true });
+    expect(c.money).toBe(100_000 - 6000);
+    expect(act(s, cid, { type: 'openSite', siteType: 'colo_hafen' })).toMatchObject({
+      code: 'site_open',
+    });
+    const colo = c.sites[1]!;
+    expect(siteSpec(colo, cat).powerKw).toBe(0);
+    for (let i = 0; i < 8; i++)
+      expect(act(s, cid, { type: 'rentRack', siteId: colo.id })).toEqual({ ok: true });
+    expect(act(s, cid, { type: 'rentRack', siteId: colo.id })).toMatchObject({ code: 'max_racks' });
+    expect(colo.racks[0]!.heightUnits).toBe(42);
+    expect(siteSpec(colo, cat).powerKw).toBe(40);
+    expect(siteRentPerMonth(colo, cat)).toBe(8 * 450);
+    expect(act(s, cid, { type: 'returnRack', siteId: colo.id, rackId: colo.racks[7]!.id })).toEqual(
+      { ok: true },
+    );
+    expect(colo.racks).toHaveLength(7);
+  });
+
+  it('moves a server from the garage into a rented rack (24 h), runs it there, and closes the garage', () => {
+    const { s, cid, c } = world();
+    c.money = 100_000;
+    c.phase = 2;
+    c.research.completed.push('B0');
+    for (const p of SET) act(s, cid, { type: 'buyComponent', componentId: p, quantity: 1 });
+    run(s, 49);
+    const garage = c.sites[0]!;
+    const ch = c.inventory.find((i) => i.componentId === 'chassis_2u')!;
+    act(s, cid, { type: 'assembleServer', chassisItemId: ch.id, rackId: garage.racks[0]!.id });
+    const srv = garage.racks[0]!.servers[0]!;
+    for (const item of [...c.inventory])
+      act(s, cid, { type: 'installPart', serverId: srv.id, itemId: item.id });
+
+    act(s, cid, { type: 'openSite', siteType: 'colo_kern' });
+    const colo = c.sites[1]!;
+    act(s, cid, { type: 'rentRack', siteId: colo.id });
+    const rackId = colo.racks[0]!.id;
+    expect(act(s, cid, { type: 'closeSite', siteId: garage.id })).toEqual({
+      ok: false,
+      code: 'site_not_empty',
+    });
+    expect(act(s, cid, { type: 'moveServer', serverId: srv.id, toRackId: rackId })).toEqual({
+      ok: true,
+    });
+    expect(c.transit).toHaveLength(1);
+    expect(act(s, cid, { type: 'closeSite', siteId: colo.id })).toMatchObject({
+      code: 'site_not_empty',
+    }); // incoming
+    run(s, 23);
+    expect(colo.racks[0]!.servers).toHaveLength(0);
+    run(s, 2);
+    expect(colo.racks[0]!.servers).toHaveLength(1);
+    expect(act(s, cid, { type: 'setServerPower', serverId: srv.id, on: true })).toEqual({
+      ok: true,
+    });
+    run(s, 2);
+    expect(c.lastHour.capacityMtok).toBeGreaterThan(0);
+    expect(colo.fuseBlown).toBe(false);
+
+    // The empty garage can be closed now; its rent stops.
+    expect(act(s, cid, { type: 'closeSite', siteId: garage.id })).toEqual({ ok: true });
+    expect(c.sites).toHaveLength(1);
+    expect(act(s, cid, { type: 'closeSite', siteId: colo.id })).toMatchObject({
+      code: 'last_site',
+    });
+  });
+
+  it('refuses to switch on beyond the rented power budget (no fuse)', () => {
+    const cfg = structuredClone(base);
+    cfg.sites.sites.find((x) => x.id === 'colo_hafen')!.colocation!.rack_power_kw = 0.5;
+    const { s, cid, c } = world('normal', cfg);
+    c.money = 100_000;
+    c.phase = 2;
+    c.research.completed.push('B0');
+    act(s, cid, { type: 'openSite', siteType: 'colo_hafen' }, cfg);
+    const colo = c.sites[1]!;
+    act(s, cid, { type: 'rentRack', siteId: colo.id }, cfg);
+    for (const p of SET) act(s, cid, { type: 'buyComponent', componentId: p, quantity: 1 }, cfg);
+    run(s, 49, cfg);
+    const ch = c.inventory.find((i) => i.componentId === 'chassis_2u')!;
+    act(s, cid, { type: 'assembleServer', chassisItemId: ch.id, rackId: colo.racks[0]!.id }, cfg);
+    const srv = colo.racks[0]!.servers[0]!;
+    for (const item of [...c.inventory])
+      act(s, cid, { type: 'installPart', serverId: srv.id, itemId: item.id }, cfg);
+    expect(act(s, cid, { type: 'setServerPower', serverId: srv.id, on: true }, cfg)).toMatchObject({
+      code: 'site_power_exceeded',
+    });
+  });
+});

@@ -47,8 +47,11 @@ export const DEMO_GARAGE: GarageSnapshot = {
   load: 0.6,
 };
 
-// Game scale (not real scale): one height unit = 10 cm so servers are readable.
+// Game scale (not real scale): one height unit = 10 cm so servers are readable in the
+// small garage rack; tall racks (42 HE) are scaled down to about 2 m.
 const HE_M = 0.1;
+const MAX_RACK_BODY_M = 1.9;
+const heScale = (heightUnits: number) => Math.min(HE_M, MAX_RACK_BODY_M / heightUnits);
 const RACK_BASE = 0.15;
 const RACK_W = 0.6;
 const RACK_D = 1.0;
@@ -185,7 +188,8 @@ export class GarageObjects {
     let i = 0;
     this.fanSpots = [];
     for (const rack of snap.racks) {
-      const h = RACK_BASE + rack.heightUnits * HE_M + 0.06;
+      const he = heScale(rack.heightUnits);
+      const h = RACK_BASE + rack.heightUnits * he + 0.06;
       const cx = rack.tile[0] + 0.5;
       const cz = rack.tile[1] + 0.5;
       const body = new Mesh(new BoxGeometry(RACK_W, h, RACK_D), bodyMat);
@@ -200,8 +204,8 @@ export class GarageObjects {
       const front = cz + RACK_D / 2;
       let used = 0;
       for (const s of rack.servers) {
-        const sh = s.he * HE_M;
-        const y = RACK_BASE + used * HE_M + sh / 2;
+        const sh = s.he * he;
+        const y = RACK_BASE + used * he + sh / 2;
         used += s.he;
         m.compose(
           new Vector3(cx, y, front + 0.012),

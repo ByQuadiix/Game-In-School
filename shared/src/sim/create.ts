@@ -128,6 +128,7 @@ export function createWorld(config: GameConfig, opts: NewWorld): WorldState {
       log: [{ tick: 0, code: 'company_founded', params: { name: nc.name } }],
       modifiers: [],
       research: { completed: [], active: null, queue: [] },
+      transit: [],
       staff: {},
       phase: 1,
       status: 'active',

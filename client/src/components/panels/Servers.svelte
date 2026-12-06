@@ -11,11 +11,19 @@
   import type { Game } from '../../lib/game.svelte.ts';
   import { eur, fmt, gameTime, LIMIT_TEXT, SERVER_PROBLEM, STATUS_TEXT } from '../../lib/texts.ts';
 
-  let { game }: { game: Game } = $props();
+  let { game, siteId }: { game: Game; siteId: string } = $props();
 
   const view = $derived(game.view!);
   const cat = $derived(game.joined!.catalog);
-  const site = $derived(view.company.sites[0]!);
+  const site = $derived(view.company.sites.find((x) => x.id === siteId) ?? view.company.sites[0]!);
+  const colo = $derived(cat.site(site.type).colocation ?? null);
+  // Every rack of the company, for "move to ...".
+  const allRacks = $derived(
+    view.company.sites.flatMap((st) =>
+      st.racks.map((r, i) => ({ id: r.id, label: `${cat.site(st.type).name}, Rack ${i + 1}` })),
+    ),
+  );
+  let moveTo = $state<Record<string, string>>({});
   const siteDef = $derived(cat.site(site.type));
   const spec = $derived(siteSpec(site, cat));
   const idle = $derived(cat.config.economy.server_rules.idle_power_ratio);
@@ -104,7 +112,17 @@
       <dd>{fmt(spec.coolingKw, 1)} kW</dd>
       {#each racks as r (r.rack.id)}
         <dt>Rack {r.no}</dt>
-        <dd>{r.used} von {r.rack.heightUnits} HE belegt</dd>
+        <dd>
+          {r.used} von {r.rack.heightUnits} HE belegt
+          {#if colo && r.used === 0}
+            <button
+              class="link"
+              onclick={() => game.act({ type: 'returnRack', siteId: site.id, rackId: r.rack.id })}
+            >
+              zurückgeben
+            </button>
+          {/if}
+        </dd>
       {/each}
     </dl>
     {#if site.fuseBlown}
@@ -117,13 +135,33 @@
           Sicherung ersetzen ({fmt(siteDef.fuse_replacement_cost)} €)
         </button>
       </div>
-    {:else if overloaded}
+    {:else if overloaded && !colo}
       <p class="bad">
         Bei Volllast reicht der Anschluss nicht. Die Sicherung wird gleich rausfliegen!
       </p>
     {/if}
+    {#if colo}
+      <p class="muted small">
+        Kühlung stellt der Anbieter. Strom: {fmt(colo.rack_power_kw)} kW pro gemietetem Rack; darüber
+        hinaus lassen sich keine Server einschalten.
+      </p>
+      <div class="row">
+        <button
+          class="btn small"
+          disabled={site.racks.length >= colo.max_racks}
+          onclick={() => game.act({ type: 'rentRack', siteId: site.id })}
+        >
+          Rack mieten ({eur(colo.rack_rent_per_month)}/Monat)
+        </button>
+        <span class="muted small">{site.racks.length} von {colo.max_racks}</span>
+      </div>
+    {/if}
     <div class="row">
-      <button class="btn small primary" onclick={assemble} disabled={!chassisInStock.length}>
+      <button
+        class="btn small primary"
+        onclick={assemble}
+        disabled={!chassisInStock.length || racks.length === 0}
+      >
         Gehäuse ins Rack einbauen
       </button>
       {#if !chassisInStock.length}<span class="muted">
@@ -132,33 +170,35 @@
     </div>
   </div>
 
-  <div class="box">
-    <h3>{siteDef.name} ausbauen</h3>
-    <ul class="upgrades">
-      {#each upgrades as x (x.u.id)}
-        <li>
-          <div class="info">
-            <strong>{x.u.name}</strong>
-            <span class="muted">{x.u.description}</span>
-            {#if x.missing && !x.built}<span class="muted">{x.missing}</span>{/if}
-          </div>
-          {#if x.built}
-            <span class="done">gebaut</span>
-          {:else if x.pending}
-            <span class="muted">fertig {gameTime(x.pending.readyAt)}</span>
-          {:else}
-            <button
-              class="btn small"
-              disabled={!!x.missing || company.money < x.u.cost}
-              onclick={() => game.act({ type: 'buyUpgrade', siteId: site.id, upgradeId: x.u.id })}
-            >
-              {eur(x.u.cost)}
-            </button>
-          {/if}
-        </li>
-      {/each}
-    </ul>
-  </div>
+  {#if upgrades.length}
+    <div class="box">
+      <h3>{siteDef.name} ausbauen</h3>
+      <ul class="upgrades">
+        {#each upgrades as x (x.u.id)}
+          <li>
+            <div class="info">
+              <strong>{x.u.name}</strong>
+              <span class="muted">{x.u.description}</span>
+              {#if x.missing && !x.built}<span class="muted">{x.missing}</span>{/if}
+            </div>
+            {#if x.built}
+              <span class="done">gebaut</span>
+            {:else if x.pending}
+              <span class="muted">fertig {gameTime(x.pending.readyAt)}</span>
+            {:else}
+              <button
+                class="btn small"
+                disabled={!!x.missing || company.money < x.u.cost}
+                onclick={() => game.act({ type: 'buyUpgrade', siteId: site.id, upgradeId: x.u.id })}
+              >
+                {eur(x.u.cost)}
+              </button>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    </div>
+  {/if}
 
   {#if servers.length === 0}
     <p class="muted">
@@ -232,6 +272,31 @@
             >
               Einbauen
             </button>
+            {#if allRacks.length > 1}
+              <label class="visually-hidden" for="move-{s.id}">Umziehen nach</label>
+              <select id="move-{s.id}" bind:value={moveTo[s.id]}>
+                <option value="">Umziehen nach …</option>
+                {#each allRacks.filter((r) => !site.racks
+                      .find((x) => x.id === r.id)
+                      ?.servers.includes(s)) as r (r.id)}
+                  <option value={r.id}>{r.label}</option>
+                {/each}
+              </select>
+              <button
+                class="btn small"
+                disabled={!moveTo[s.id]}
+                onclick={async () => {
+                  const toRackId = moveTo[s.id];
+                  if (
+                    toRackId &&
+                    (await game.act({ type: 'moveServer', serverId: s.id, toRackId })).ok
+                  )
+                    moveTo[s.id] = '';
+                }}
+              >
+                Umziehen
+              </button>
+            {/if}
             {#if s.parts.length === 0}
               <button
                 class="btn small danger"
@@ -336,6 +401,14 @@
     border-radius: var(--radius-control);
     background: #fff;
     max-width: 220px;
+  }
+  .small {
+    font-size: var(--fs-small);
+  }
+  dd .link {
+    margin-left: var(--s2);
+    color: var(--led);
+    font-size: var(--fs-small);
   }
   .upgrades {
     list-style: none;

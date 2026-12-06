@@ -44,6 +44,14 @@ export const ACTION_ERROR: Record<ActionError, (p: Params) => string> = {
   loan_limit: (p) => `So viel leiht dir die Bank nicht. Möglich sind noch ${num(p?.max)} €.`,
   no_debt: () => 'Du hast keine Schulden.',
   unknown_role: () => 'Diese Rolle gibt es nicht.',
+  site_power_exceeded: (p) =>
+    `Das Strombudget der gemieteten Racks reicht nicht: ${num(p?.needKw, 2)} kW nötig, ${num(p?.capacityKw, 1)} kW gemietet. Miete ein weiteres Rack.`,
+  site_open: () => 'Mit diesem Anbieter hast du schon einen Vertrag.',
+  not_colocation: () => 'Das geht nur bei Colocation-Anbietern.',
+  max_racks: (p) => `Mehr als ${num(p?.max)} Racks vermietet dieser Anbieter nicht.`,
+  rack_not_empty: () => 'Das Rack ist nicht leer. Ziehe die Server zuerst um.',
+  site_not_empty: () => 'Der Standort ist nicht leer. Ziehe zuerst alle Server um.',
+  last_site: () => 'Das ist dein letzter Standort.',
   unknown_model: () => 'Dieses Modell ist nicht verfügbar.',
   model_too_big: (p) =>
     `Zu wenig Grafikspeicher: ${num(p?.need)} GB nötig, ${num(p?.have)} GB vorhanden.`,
@@ -87,6 +95,7 @@ export interface LogNames {
   research: (id: string) => string;
   upgrade: (id: string) => string;
   role: (id: string) => string;
+  site: (id: string) => string;
 }
 
 export function logText(code: string, p: Params, names: LogNames): string {
@@ -114,6 +123,12 @@ export function logText(code: string, p: Params, names: LogNames): string {
       return `${num(p?.count)} × ${names.role(String(p?.role))} eingestellt.`;
     case 'staff_fired':
       return `${num(p?.count)} × ${names.role(String(p?.role))} entlassen.`;
+    case 'site_opened':
+      return `Vertrag mit ${names.site(String(p?.siteType))} abgeschlossen (Einrichtung ${num(p?.cost)} €).`;
+    case 'site_closed':
+      return `${names.site(String(p?.siteType))} gekündigt.`;
+    case 'server_arrived':
+      return `${p?.server} ist am neuen Platz angekommen.`;
     case 'loan_taken':
       return `Kredit über ${num(p?.amount)} € aufgenommen.`;
     case 'upgrade_done':
@@ -180,6 +195,7 @@ export function logNames(cat: import('@ki-firma/shared/sim').Catalog): LogNames 
     upgrade: (id) =>
       cfg.sites.sites.flatMap((s) => s.upgrades).find((u) => u.id === id)?.name ?? id,
     role: (id) => cfg.staff.roles.find((r) => r.id === id)?.name ?? id,
+    site: (id) => cfg.sites.sites.find((x) => x.id === id)?.name ?? id,
   };
 }
 

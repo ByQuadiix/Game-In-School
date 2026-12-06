@@ -2,7 +2,7 @@
   import type { Game } from '../lib/game.svelte.ts';
   import { TIPS } from '../lib/texts.ts';
 
-  type Tab = 'servers' | 'shop' | 'service' | 'staff' | 'research' | 'overview' | 'log';
+  type Tab = 'sites' | 'servers' | 'shop' | 'service' | 'staff' | 'research' | 'overview' | 'log';
   let { game, ongo }: { game: Game; ongo: (tab: Tab) => void } = $props();
 
   const c = $derived(game.view!.company);

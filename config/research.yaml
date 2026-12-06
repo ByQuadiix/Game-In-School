@@ -1,4 +1,4 @@
-# Research tree (CONCEPT 6). M3 subset: M1, E1, E2, R1, R4.
+# Research tree (CONCEPT 6). M3: M1, E1, E2, R1, R4. M4: B0 (colocation, user decision).
 # kind: research (FP + minimum duration) or training (also needs CE hours and data points).
 # Effects use the same effect types as events (permanent modifiers here).
 # [Annahme] Costs and effects are starting values for balancing.
@@ -54,6 +54,16 @@ nodes:
     branch: datacenter
     name: Monitoring
     description: Sensoren und Dashboards. Defekte Lüfter werden rechtzeitig angekündigt.
+    tier: 1
+    kind: research
+    cost_fp: 60
+    duration_days: 2
+    requires: []
+    effects: []
+  - id: B0
+    branch: business
+    name: Colocation-Know-how
+    description: Verträge, Fernwartung und Logistik für Server in fremden Rechenzentren. Nötig, um Racks zu mieten (ab Phase 2).
     tier: 1
     kind: research
     cost_fp: 60

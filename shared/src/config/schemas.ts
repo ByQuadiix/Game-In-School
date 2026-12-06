@@ -53,6 +53,7 @@ export const EconomyConfig = z
         bailout_reputation: z.number(),
       })
       .strict(),
+    moving: z.object({ between_sites_hours: nonneg, same_site_hours: nonneg }).strict(),
     reputation: z
       .object({ reliability_weight: share, quality_weight: share, adjust_per_day: share })
       .strict(),
@@ -350,9 +351,11 @@ export const SitesConfig = z
           .object({
             id,
             name: z.string(),
+            kind: z.enum(['own', 'colocation']).default('own'),
+            description: z.string().default(''),
             size: z.tuple([z.number().int().positive(), z.number().int().positive()]),
             rent_per_month: nonneg,
-            power_capacity_kw: pos,
+            power_capacity_kw: nonneg,
             cooling_capacity_kw: pos,
             pue: z.number().min(1),
             fuse_replacement_cost: nonneg,
@@ -366,7 +369,19 @@ export const SitesConfig = z
                   })
                   .strict(),
               )
-              .min(1),
+              .default([]),
+            colocation: z
+              .object({
+                setup_fee: nonneg,
+                from_phase: z.number().int().min(1),
+                requires_research: z.string().optional(),
+                rack_height_units: z.number().int().positive(),
+                rack_power_kw: pos,
+                rack_rent_per_month: nonneg,
+                max_racks: z.number().int().positive(),
+              })
+              .strict()
+              .optional(),
             thermal: z
               .object({
                 ambient_c: z.number(),
@@ -577,6 +592,13 @@ export function crossCheck(c: GameConfig): string[] {
     problems.push('economy.yaml: market.price_min_mul ist größer als price_max_mul');
   }
   for (const site of c.sites.sites) {
+    if (site.kind === 'colocation' && !site.colocation)
+      problems.push(`sites.yaml: ${site.id}: kind colocation braucht einen colocation-Block`);
+    if (site.colocation?.requires_research && !nodes.has(site.colocation.requires_research)) {
+      problems.push(
+        `sites.yaml: ${site.id}: unbekannte Forschung „${site.colocation.requires_research}“`,
+      );
+    }
     const [w, d] = site.size;
     site.racks.forEach((r, i) => {
       if (r.tile[0] >= w || r.tile[1] >= d)

@@ -67,6 +67,11 @@ export function migrateState(raw: unknown): WorldState {
     for (const c of Object.values(s.companies)) c.staff ??= {};
     v = 7;
   }
+  if (v === 7) {
+    // v8: servers in transit.
+    for (const c of Object.values(s.companies)) c.transit ??= [];
+    v = 8;
+  }
   s.schemaVersion = v;
   return s;
 }

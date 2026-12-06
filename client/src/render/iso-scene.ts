@@ -50,6 +50,8 @@ export interface IsoSceneOptions {
   width: number;
   depth: number;
   interactive: boolean;
+  /** Own garage (walls, fuse box) or a rented cage in a colocation data centre. */
+  variant?: 'garage' | 'colocation';
   /**
    * Moves the picture right by this fraction of the view width (login backdrop,
    * so the form does not cover the room). Applied only on wide screens.
@@ -355,9 +357,13 @@ export class IsoScene {
     );
 
     // Walls (shared material).
-    const wallMat = new MeshLambertMaterial({ color: PALETTE.wall });
-    const H = 2.6;
-    const T = 0.15;
+    const cage = this.opts.variant === 'colocation';
+    // Colocation: a low wire-mesh cage around the rented area instead of garage walls.
+    const wallMat = cage
+      ? new MeshLambertMaterial({ color: PALETTE.cage, transparent: true, opacity: 0.55 })
+      : new MeshLambertMaterial({ color: PALETTE.wall });
+    const H = cage ? 1.1 : 2.6;
+    const T = cage ? 0.05 : 0.15;
     const specs: [number, number, number, number, number][] = [
       [W / 2, -T / 2, W + 2 * T, T, 0], // north
       [W + T / 2, D / 2, T, D, 0], // east
@@ -371,7 +377,7 @@ export class IsoScene {
       this.scene.add(wall);
     }
     // Fuse box on the inside of the north wall; it hides together with the wall.
-    this.walls[0]!.add(this.buildFuseBox(W - 1.5 - W / 2, 1.5 - H / 2, T / 2));
+    if (!cage) this.walls[0]!.add(this.buildFuseBox(W - 1.5 - W / 2, 1.5 - H / 2, T / 2));
     this.updateWalls();
 
     this.garage = new GarageObjects(

@@ -63,6 +63,11 @@ bankruptcy:
   bailout_money_share: 0.5
   bailout_reputation: -10
 
+# Moving servers (M4): hours in transit between sites / inside one site.
+moving:
+  between_sites_hours: 24
+  same_site_hours: 1
+
 reputation:
   # Target reputation = reliability_weight * reliability * 100 + quality_weight * quality
   reliability_weight: 0.6

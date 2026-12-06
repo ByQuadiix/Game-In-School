@@ -1,8 +1,13 @@
-# Site types (CONCEPT 5.5, 5.10). M2: garage only.
+# Site types (CONCEPT 5.5, 5.10).
+# kind own: a place you run yourself (garage; own data centres follow in M5).
+# kind colocation: racks rented in someone else's data centre (phase 2, decision of the user
+# 2026-12-06): one-time setup fee per provider + monthly rent per rack; cooling is included and
+# the power budget is per rack (the provider refuses to switch on beyond it, no fuse).
 # [Annahme] Values are starting values for balancing.
 sites:
   - id: garage
     name: Garage
+    kind: own
     size: [8, 6] # tiles (1 tile = 1 m)
     rent_per_month: 150
     power_capacity_kw: 3
@@ -52,6 +57,63 @@ sites:
       heat_c_per_kw: 1.5 # room warms up by this per kW of load, even when cooled
       overload_c_per_kw: 8 # extra per kW above the cooling capacity
       approach_per_hour: 0.35 # share of the gap to the target temperature per hour
+      throttle_c: 30
+      throttle_ce_mul: 0.7
+      critical_c: 40
+      shutdown_c: 50
+
+  - id: colo_hafen
+    name: Rechenzentrum Hafenblick
+    kind: colocation
+    description: Günstiger Anbieter im Gewerbegebiet. Einfache Ausstattung, etwas höhere Stromkosten.
+    size: [10, 8]
+    rent_per_month: 0
+    power_capacity_kw: 0
+    cooling_capacity_kw: 100
+    pue: 1.5
+    fuse_replacement_cost: 0
+    racks: []
+    colocation:
+      setup_fee: 6000
+      from_phase: 2
+      requires_research: B0
+      rack_height_units: 42
+      rack_power_kw: 5
+      rack_rent_per_month: 450
+      max_racks: 8
+    thermal:
+      ambient_c: 22
+      heat_c_per_kw: 0
+      overload_c_per_kw: 0
+      approach_per_hour: 0.35
+      throttle_c: 30
+      throttle_ce_mul: 0.7
+      critical_c: 40
+      shutdown_c: 50
+  - id: colo_kern
+    name: KernDC Premium
+    kind: colocation
+    description: Modernes Rechenzentrum mit effizienter Kühlung und mehr Strom pro Rack. Teurer.
+    size: [10, 8]
+    rent_per_month: 0
+    power_capacity_kw: 0
+    cooling_capacity_kw: 100
+    pue: 1.25
+    fuse_replacement_cost: 0
+    racks: []
+    colocation:
+      setup_fee: 15000
+      from_phase: 2
+      requires_research: B0
+      rack_height_units: 42
+      rack_power_kw: 8
+      rack_rent_per_month: 900
+      max_racks: 12
+    thermal:
+      ambient_c: 21
+      heat_c_per_kw: 0
+      overload_c_per_kw: 0
+      approach_per_hour: 0.35
       throttle_c: 30
       throttle_ce_mul: 0.7
       critical_c: 40

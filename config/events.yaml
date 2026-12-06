@@ -3,7 +3,7 @@
 # these variables:
 #   company.money, company.reputation, company.servers_running, company.servers_total,
 #   company.utilization, time.day, time.hour, research.<ID> (1 = done),
-#   site.load_ratio (full load / connection), site.temperature, site.servers_running,
+#   site.load_ratio (full load / connection), site.temperature, site.servers_running, site.own (1 = own site),
 #   site.upgrade.<id> (1 = built), server.running, server.age_days
 # Effects: money, reputation, modifier, downtime, server_down, site_power, chance, retrigger.
 # Texts: {site} and {server} are replaced with names.
@@ -20,7 +20,7 @@ events:
       Strom, wie der Anschluss hergibt. Alle Server stehen still.
     scope: site
     trigger:
-      condition: site.load_ratio > 0.85 && site.servers_running > 0
+      condition: site.own == 1 && site.load_ratio > 0.85 && site.servers_running > 0
       chance_per_day: 0.03
       cooldown_days: 10
     prevented_by:
