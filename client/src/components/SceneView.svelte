@@ -1,16 +1,30 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { hasWebGL2, IsoScene, type SceneStats } from '../render/iso-scene.ts';
+  import {
+    hasWebGL2,
+    IsoScene,
+    type Pick,
+    type Quality,
+    type SceneStats,
+  } from '../render/iso-scene.ts';
 
   let {
     interactive = false,
     shiftX = 0,
+    width = 8,
+    depth = 6,
+    quality = 'medium',
+    onpick,
     onready,
     onstats,
     onviewchange,
   }: {
     interactive?: boolean;
     shiftX?: number;
+    width?: number;
+    depth?: number;
+    quality?: Quality;
+    onpick?: (pick: Pick) => void;
     onready?: (scene: IsoScene | null) => void;
     onstats?: (stats: SceneStats) => void;
     onviewchange?: () => void;
@@ -24,8 +38,10 @@
       return;
     }
     const scene = new IsoScene(container, {
-      width: 8,
-      depth: 6,
+      width,
+      depth,
+      quality,
+      ...(onpick && { onPick: onpick }),
       interactive,
       shiftX,
       ...(onstats && { onStats: onstats }),

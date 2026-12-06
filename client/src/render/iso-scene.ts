@@ -11,13 +11,26 @@ import {
   LineSegments,
   Mesh,
   MeshBasicMaterial,
+  Object3D,
   MeshLambertMaterial,
   OrthographicCamera,
+  Raycaster,
   Scene,
+  Vector2,
   Vector3,
   WebGLRenderer,
 } from 'three';
+import { DEMO_GARAGE, GarageObjects, type GarageSnapshot } from './garage.ts';
 import { PALETTE } from './palette.ts';
+
+export type Quality = 'low' | 'medium' | 'high';
+/** Pixel ratio cap per quality level (CONCEPT 2.3 rules 6 and 8). */
+const QUALITY_PIXEL_RATIO: Record<Quality, number> = { low: 1, medium: 1.25, high: 1.5 };
+
+export interface Pick {
+  kind: 'rack' | 'fusebox';
+  id?: string;
+}
 
 /** Visible height of the view in metres per zoom step (CONCEPT 5.1: 3–4 steps). */
 const ZOOM_STEPS = [16, 11, 7.5, 5];
@@ -25,8 +38,6 @@ const DEFAULT_ZOOM = 1;
 /** Camera elevation above the floor plane, degrees. */
 const ELEVATION_DEG = 35;
 const ROTATE_MS = 220;
-/** CONCEPT 2.3: pixel ratio max 1.5. */
-const MAX_PIXEL_RATIO = 1.5;
 
 export interface SceneStats {
   drawCalls: number;
@@ -47,6 +58,9 @@ export interface IsoSceneOptions {
   onStats?: (stats: SceneStats) => void;
   /** Zoom level changed (e.g. by the mouse wheel). */
   onViewChange?: () => void;
+  /** Click on a rack or the fuse box. */
+  onPick?: (pick: Pick) => void;
+  quality?: Quality;
 }
 
 /**
@@ -67,8 +81,12 @@ export class IsoScene {
   private readonly resizeObserver: ResizeObserver;
   private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   private drag: { x: number; y: number; target: Vector3 } | null = null;
-  private statusLed: Mesh | null = null;
   private fuseLed: Mesh | null = null;
+  private garage!: GarageObjects;
+  private hemi!: HemisphereLight;
+  private animations = true;
+  private quality: Quality;
+  private readonly raycaster = new Raycaster();
   private smoke: Group | null = null;
   private smokeOn = false;
   private lastAnimFrame = 0;
@@ -78,7 +96,10 @@ export class IsoScene {
     private readonly opts: IsoSceneOptions,
   ) {
     this.renderer = new WebGLRenderer({ antialias: true, powerPreference: 'default' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
+    this.quality = opts.quality ?? 'medium';
+    this.renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio, QUALITY_PIXEL_RATIO[this.quality]),
+    );
     this.renderer.setClearColor(PALETTE.sky);
     this.renderer.domElement.style.display = 'block';
     container.appendChild(this.renderer.domElement);
@@ -133,10 +154,30 @@ export class IsoScene {
     this.requestRender();
   }
 
-  /** Colours the rack's status LED (null = off). */
-  setStatusLed(color: number | null): void {
-    if (!this.statusLed) return;
-    (this.statusLed.material as MeshBasicMaterial).color.setHex(color ?? PALETTE.rackSlot);
+  /** Racks, servers, LEDs, fans and upgrades from the game state. */
+  updateGarage(snap: GarageSnapshot): void {
+    if (this.garage.sync(snap)) this.requestRender();
+  }
+
+  /** Warmer light when the room heats up (from throttle - 6 °C to critical). */
+  setTemperature(celsius: number, throttleC: number, criticalC: number): void {
+    const t = Math.max(0, Math.min(1, (celsius - (throttleC - 6)) / (criticalC - throttleC + 6)));
+    const color = new Color(PALETTE.skyLight).lerp(new Color(PALETTE.heat), t);
+    if (!color.equals(this.hemi.color)) {
+      this.hemi.color.copy(color);
+      this.requestRender();
+    }
+  }
+
+  setQuality(q: Quality): void {
+    this.quality = q;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, QUALITY_PIXEL_RATIO[q]));
+    this.resize();
+  }
+
+  /** Fans and smoke; off = still picture (and less GPU time). */
+  setAnimations(on: boolean): void {
+    this.animations = on;
     this.requestRender();
   }
 
@@ -177,6 +218,7 @@ export class IsoScene {
 
   dispose(): void {
     this.resizeObserver.disconnect();
+    this.garage.dispose();
     this.scene.traverse((obj) => {
       if (obj instanceof Mesh || obj instanceof LineSegments) {
         obj.geometry.dispose();
@@ -192,15 +234,18 @@ export class IsoScene {
 
   private frame(now: number): void {
     this.frameRequested = false;
-    // Smoke is the only continuous animation; cap it at 30 FPS (CONCEPT 2.3 rule 7).
-    const smoking = this.smokeOn && !this.reducedMotion.matches;
-    if (smoking) {
+    // Continuous animation (smoke, fans) is capped at 30 FPS (CONCEPT 2.3 rule 7).
+    const still = this.reducedMotion.matches || !this.animations;
+    const smoking = this.smokeOn && !still;
+    const fans = this.garage.animating && !still;
+    if (smoking || fans) {
       if (!this.anim && !this.drag && now - this.lastAnimFrame < 33) {
         this.requestRender();
         return;
       }
       this.lastAnimFrame = now;
-      this.updateFuse(now);
+      if (smoking) this.updateFuse(now);
+      if (fans) this.garage.animate(now);
       this.requestRender();
     }
     if (this.anim) {
@@ -272,7 +317,8 @@ export class IsoScene {
   private buildScene(): void {
     const { width: W, depth: D } = this.opts;
 
-    this.scene.add(new HemisphereLight(PALETTE.skyLight, PALETTE.groundLight, 2.2));
+    this.hemi = new HemisphereLight(PALETTE.skyLight, PALETTE.groundLight, 2.2);
+    this.scene.add(this.hemi);
     const sun = new DirectionalLight(0xffffff, 1.6);
     sun.position.set(-6, 12, 4);
     this.scene.add(sun);
@@ -328,37 +374,20 @@ export class IsoScene {
     this.walls[0]!.add(this.buildFuseBox(W - 1.5 - W / 2, 1.5 - H / 2, T / 2));
     this.updateWalls();
 
-    // One placeholder rack (0.6 × 1.0 × 2.0 m, CLAUDE.md 5.2) so the scale is readable.
-    this.scene.add(this.buildRack(1.5, 1.2));
+    this.garage = new GarageObjects(
+      { north: this.walls[0]!, west: this.walls[3]! },
+      { width: W, depth: D },
+    );
+    this.scene.add(this.garage.group);
+    this.garage.sync(DEMO_GARAGE);
   }
 
-  private buildRack(x: number, z: number): Group {
-    const rack = new Group();
-    rack.name = 'rack_placeholder';
-    const body = new Mesh(
-      new BoxGeometry(0.6, 2.0, 1.0),
-      new MeshLambertMaterial({ color: PALETTE.rackBody }),
-    );
-    body.position.y = 1.0;
-    rack.add(body);
-    // Front panel with server slots, facing +z.
-    const slotMat = new MeshLambertMaterial({ color: PALETTE.rackSlot });
-    const slots = new Mesh(new BoxGeometry(0.5, 0.06, 0.02), slotMat);
-    for (let i = 0; i < 4; i++) {
-      const s = slots.clone();
-      s.position.set(0, 0.5 + i * 0.22, 0.51);
-      rack.add(s);
+  private pickOf(obj: Object3D | null): Pick | null {
+    for (let o = obj; o; o = o.parent) {
+      if (o.userData.pick) return o.userData.pick as Pick;
+      if (!o.visible) return null;
     }
-    const led = new Mesh(
-      new BoxGeometry(0.04, 0.04, 0.02),
-      new MeshBasicMaterial({ color: PALETTE.ledOk }),
-    );
-    led.name = 'led_status';
-    led.position.set(0.2, 1.75, 0.51);
-    rack.add(led);
-    this.statusLed = led;
-    rack.position.set(x + 0.3, 0, z + 0.5);
-    return rack;
+    return null;
   }
 
   private buildFuseBox(x: number, y: number, z: number): Group {
@@ -384,6 +413,7 @@ export class IsoScene {
     led.position.set(0.13, 0.2, 0.125);
     box.add(led);
     this.fuseLed = led;
+    body.userData.pick = { kind: 'fusebox' };
 
     // Smoke: a few low-poly puffs rising from the top of the box.
     const smoke = new Group();
@@ -446,10 +476,35 @@ export class IsoScene {
       },
       { passive: false },
     );
+    let downAt: { x: number; y: number } | null = null;
     el.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 && e.button !== 1) return;
       el.setPointerCapture(e.pointerId);
+      downAt = { x: e.clientX, y: e.clientY };
       this.drag = { x: e.clientX, y: e.clientY, target: this.target.clone() };
+    });
+    // A click (no drag) on a rack or the fuse box.
+    el.addEventListener('pointerup', (e) => {
+      if (
+        !downAt ||
+        Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 5 ||
+        !this.opts.onPick
+      )
+        return;
+      downAt = null;
+      const rect = el.getBoundingClientRect();
+      const ndc = new Vector2(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1,
+      );
+      this.raycaster.setFromCamera(ndc, this.camera);
+      const fuse = this.scene.getObjectByName('fusebox');
+      const targets = [...this.garage.pickables, ...(fuse ? [fuse] : [])];
+      const hit = this.raycaster
+        .intersectObjects(targets, true)
+        .find((h) => h.object.visible && this.pickOf(h.object));
+      const pick = hit && this.pickOf(hit.object);
+      if (pick) this.opts.onPick(pick);
     });
     el.addEventListener('pointermove', (e) => {
       if (!this.drag) return;

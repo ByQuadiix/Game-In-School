@@ -12,11 +12,19 @@ const b = await launch({ port: 9336 });
 try {
   const p = await b.page();
   await p.viewport(1920, 1080, 1);
-  await p.goto(GAME, 2500);
+  await p.goto(`${GAME}/?debug`, 2500);
   await p.fill('#username', PLAYER_USER);
   await p.fill('#password', PLAYER_PASS);
   await p.clickText('Anmelden');
-  await p.waitFor(`document.body.innerText.includes('Verbunden')`);
+  // Since M2 the player first lands in the save slot list.
+  await p.waitFor(
+    `document.body.innerText.includes('Weiterspielen') || document.body.innerText.includes('Verbunden')`,
+  );
+  if (await p.eval(`document.body.innerText.includes('Weiterspielen')`)) {
+    await p.clickText('Weiterspielen');
+  }
+  await p.waitFor(`!!document.querySelector('.time')`, 10000);
+  await p.eval(`document.querySelector('[aria-label="Ansicht zurücksetzen"]').click()`);
   await p.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   // Keep the camera animating for 6 s (rotation every 250 ms) and sample frame times.
   const res = await p.eval(`new Promise((resolve) => {
@@ -27,6 +35,8 @@ try {
     requestAnimationFrame(f);
   })`);
   console.log('CPU x4, 1920x1080, DPR 1, Dauerdrehung:', res);
+  const stats = await p.eval(`document.querySelector('.debug')?.innerText ?? '(debug aus)'`);
+  console.log(stats.split('\n').join(' | '));
   await p.send('Emulation.setCPUThrottlingRate', { rate: 1 });
 } finally {
   await b.close();

@@ -20,4 +20,5 @@ export const PALETTE = {
   fuseBox: 0x9aa0a8,
   fuseDoor: 0xb7bcc3,
   smoke: 0x8a8d94,
+  heat: 0xffc49a,
 } as const;

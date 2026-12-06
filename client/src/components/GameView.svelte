@@ -6,8 +6,8 @@
   import EventDialog from './EventDialog.svelte';
   import Research from './panels/Research.svelte';
   import type { GameConnection } from '../net/connection.svelte.ts';
-  import { PALETTE } from '../render/palette.ts';
-  import type { IsoScene, SceneStats } from '../render/iso-scene.ts';
+  import type { IsoScene, Pick, SceneStats } from '../render/iso-scene.ts';
+  import { settings } from '../lib/settings.svelte.ts';
   import Finance from './panels/Finance.svelte';
   import Log from './panels/Log.svelte';
   import Servers from './panels/Servers.svelte';
@@ -68,18 +68,38 @@
     if (game.speed > 0) lastRunning = game.speed;
   });
 
-  // Rack LED shows the overall server state.
+  // The 3D garage follows the game state.
+  const siteDef = $derived(game.joined!.catalog.site(site.type));
   $effect(() => {
-    const servers = company.sites.flatMap((s) => s.racks.flatMap((r) => r.servers));
-    const color = servers.some((s) => s.status === 'overheated')
-      ? PALETTE.ledBad
-      : servers.some((s) => s.status === 'throttled')
-        ? PALETTE.ledWarn
-        : servers.some((s) => s.on)
-          ? PALETTE.ledOk
-          : null;
-    scene?.setStatusLed(color);
+    scene?.updateGarage({
+      racks: site.racks.map((r) => ({
+        id: r.id,
+        tile: r.tile,
+        heightUnits: r.heightUnits,
+        servers: r.servers.map((x) => ({
+          he: game.joined!.catalog.componentOf(x.chassis.componentId, 'chassis')?.height_units ?? 2,
+          status: x.status,
+        })),
+      })),
+      upgrades: site.upgrades,
+      load: company.lastHour.utilization,
+    });
+    scene?.setTemperature(
+      site.temperatureC,
+      siteDef.thermal.throttle_c,
+      siteDef.thermal.critical_c,
+    );
   });
+  $effect(() => {
+    scene?.setQuality(settings.quality);
+  });
+  $effect(() => {
+    scene?.setAnimations(settings.animations);
+  });
+  let showSettings = $state(false);
+  function onpick(_pick: Pick) {
+    tab = 'servers';
+  }
 
   // Short info when research or construction work finishes.
   let info = $state<string | null>(null);
@@ -183,6 +203,62 @@
     <div class="status" data-state={conn.status} role="status" aria-live="polite">
       <span class="dot" aria-hidden="true"></span>{statusText}
     </div>
+    <div class="settings">
+      <button
+        class="icon-btn"
+        title="Grafik-Einstellungen"
+        aria-label="Grafik-Einstellungen"
+        aria-expanded={showSettings}
+        onclick={() => (showSettings = !showSettings)}
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="12" cy="12" r="3" /><path
+            d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"
+          />
+        </svg>
+      </button>
+      {#if showSettings}
+        <div class="panel settings-pop" role="dialog" aria-label="Grafik-Einstellungen">
+          <fieldset>
+            <legend>Grafikqualität</legend>
+            {#each [{ id: 'low', label: 'Niedrig' }, { id: 'medium', label: 'Mittel' }, { id: 'high', label: 'Hoch' }] as q (q.id)}
+              <label class="choice">
+                <input
+                  type="radio"
+                  name="quality"
+                  value={q.id}
+                  checked={settings.quality === q.id}
+                  onchange={() => {
+                    settings.quality = q.id as typeof settings.quality;
+                    settings.save();
+                  }}
+                />
+                {q.label}
+              </label>
+            {/each}
+          </fieldset>
+          <label class="choice">
+            <input
+              type="checkbox"
+              checked={settings.animations}
+              onchange={(e) => {
+                settings.animations = e.currentTarget.checked;
+                settings.save();
+              }}
+            />
+            Animationen (Lüfter, Rauch)
+          </label>
+          <p class="muted small">Bei Ruckeln „Niedrig“ wählen und Animationen ausschalten.</p>
+        </div>
+      {/if}
+    </div>
     <button class="btn small" onclick={() => game.leave()}>Spielstände</button>
     <button class="btn small" onclick={onlogout}>Abmelden</button>
   </header>
@@ -190,6 +266,10 @@
   <div class="main">
     <section class="stage" aria-label="Garage">
       <SceneView
+        width={siteDef.size[0]}
+        depth={siteDef.size[1]}
+        quality={settings.quality}
+        {onpick}
         interactive
         onready={ready}
         onviewchange={syncZoom}
@@ -414,6 +494,40 @@ Pixelratio {scene?.renderer.getPixelRatio().toFixed(2)}</pre>
   .tab:focus-visible {
     outline: none;
     box-shadow: var(--focus);
+  }
+  .settings {
+    position: relative;
+  }
+  .settings-pop {
+    position: absolute;
+    top: calc(100% + var(--s2));
+    right: 0;
+    z-index: 20;
+    display: grid;
+    gap: var(--s3);
+    width: 240px;
+    padding: var(--s4);
+  }
+  .settings-pop fieldset {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--s1);
+  }
+  .settings-pop legend {
+    font-weight: 600;
+    font-size: var(--fs-small);
+    margin-bottom: var(--s1);
+  }
+  .choice {
+    display: flex;
+    gap: var(--s2);
+    align-items: center;
+    cursor: pointer;
+  }
+  .small {
+    font-size: var(--fs-small);
   }
   .status {
     display: flex;
