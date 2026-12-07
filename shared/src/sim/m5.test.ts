@@ -308,3 +308,41 @@ describe('big models and Enterprise (M5)', () => {
     expect(c.shares['enterprise/chat']).toBeGreaterThan(0);
   });
 });
+
+describe('phase-3 events (#7, #14, #17)', () => {
+  const pick = (s: WorldState, cid: string, optionId: string) =>
+    act(s, cid, {
+      type: 'chooseEventOption',
+      instanceId: s.companies[cid]!.events.active!.instanceId,
+      optionId,
+    });
+
+  it('#7 cooling failure: letting it run heats the room by 12 °C for a day', () => {
+    const { s, cid, c } = withServer(3);
+    expect(forceEvent(s, c, cat, 'cooling_failure')).toBe(true);
+    expect(pick(s, cid, 'keep')).toEqual({ ok: true });
+    const m = c.modifiers.find((x) => x.target === 'site_heat_c')!;
+    expect(m.value).toBe(12);
+    expect(m.siteId).toBe(c.sites[0]!.id);
+  });
+
+  it('#14 heat wave: throttling costs 30 % for a week', () => {
+    const { s, cid, c } = withServer(3);
+    forceEvent(s, c, cat, 'heat_wave');
+    pick(s, cid, 'throttle');
+    const m = c.modifiers.find((x) => x.target === 'site_ce' && x.value === 0.7)!;
+    expect(m.until! - s.tick).toBe(168);
+  });
+
+  it('#17 data residency: servers in the home region protect, otherwise customers are lost', () => {
+    const { s, cid, c } = withServer(3);
+    forceEvent(s, c, cat, 'data_residency');
+    expect(pick(s, cid, 'local')).toEqual({ ok: true }); // the garage is in Heimatland
+    c.sites[0]!.regionId = 'nordland';
+    c.events.cooldowns = {};
+    forceEvent(s, c, cat, 'data_residency');
+    expect(pick(s, cid, 'local')).toMatchObject({ code: 'option_locked' });
+    pick(s, cid, 'give_up');
+    expect(c.modifiers.some((x) => x.target === 'attractiveness' && x.value === 0.7)).toBe(true);
+  });
+});

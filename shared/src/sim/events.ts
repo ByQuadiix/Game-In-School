@@ -66,6 +66,12 @@ export function eventVars(
         ).length;
     }
     if (name.startsWith('staff.')) return c.staff[name.slice(6)] ?? 0;
+    // region.<id>.servers: running servers of the company in that region.
+    const rm = /^region\.([a-z0-9_]+)\.servers$/.exec(name);
+    if (rm)
+      return c.sites
+        .filter((s) => s.regionId === rm[1])
+        .reduce((a, s) => a + s.racks.reduce((b, r) => b + r.servers.filter(running).length, 0), 0);
     if (order) {
       if (name === 'build.remaining') return order.remaining;
       if (name === 'build.total') return order.total;
@@ -76,6 +82,10 @@ export function eventVars(
         return siteMaxPowerW(site, cat) / 1000 / siteSpec(site, cat).powerKw;
       if (name === 'site.temperature') return site.temperatureC;
       if (name === 'site.own') return cat.site(site.type).kind === 'own' ? 1 : 0;
+      // Heat of the servers (IT load) relative to the cooling capacity.
+      if (name === 'site.cooling_ratio')
+        return site.loadKw / siteSpec(site, cat).pue / Math.max(0.1, siteSpec(site, cat).coolingKw);
+      if (name === 'site.outside_c') return cat.region(site.regionId).ambient_c;
       // Colocation providers have their own backup power: much less risk.
       if (name === 'site.grid_risk')
         return cat.region(site.regionId).grid_risk * (cat.site(site.type).kind === 'own' ? 1 : 0.2);

@@ -7,7 +7,9 @@
 #   site.upgrade.<id> (1 = built), server.running, server.age_days, company.technicians,
 #   build.remaining, build.total (scope build), company.phase, company.bots,
 #   staff.<role> (researcher, technician, sales, support, security), company.sites,
-#   market.gpu_scarcity (0 = GPU dealers full, 1 = empty), site.grid_risk (outage risk
+#   market.gpu_scarcity (0 = GPU dealers full, 1 = empty), site.cooling_ratio (heat / cooling),
+#   site.outside_c (outside temperature of the region), region.<id>.servers (running servers of
+#   the company in that region), site.grid_risk (outage risk
 #   of the region; colocation providers x 0.2)
 # trigger.chance_mul: optional formula, multiplies the chance (e.g. site.grid_risk).
 # Scopes: company, site, server, build (a build order the technicians are assembling right now;
@@ -573,3 +575,102 @@ events:
         description: Vier Wochen lang zahlst du den hohen Preis.
         effects:
           - { type: modifier, target: site_power_price, op: mul, value: 2.5, duration_hours: 672 }
+
+  # Phase 2-4 (M5, CONCEPT 7.2 #7, #14, #17).
+  - id: cooling_failure
+    title: Kühlung fällt aus!
+    text: >-
+      In {site} ist eine Kühlanlage ausgefallen. Die übrigen schaffen die Wärme nicht, die
+      Temperatur steigt.
+    scope: site
+    trigger:
+      condition: company.phase >= 2 && site.own == 1 && site.servers_running > 0 && site.cooling_ratio > 0.7
+      chance_per_day: 0.01
+      cooldown_days: 20
+    prevented_by:
+      - { upgrade: cooling_2, chance_mul: 0.3 }
+    timer_hours: 4
+    default_option: [keep]
+    options:
+      - id: rent
+        label: Mobiles Kühlgerät mieten
+        description: Ein Notdienst stellt Kühlgeräte auf, bis die Anlage repariert ist.
+        cost: 1500
+        effects: []
+      - id: half
+        label: Die Hälfte der Server abschalten
+        description: Einen Tag nur halbe Leistung, dafür bleibt es kühl.
+        effects:
+          - { type: modifier, target: site_ce, op: mul, value: 0.5, duration_hours: 24 }
+      - id: keep
+        label: Weiterlaufen lassen
+        description: Kostet nichts. Einen Tag deutlich wärmer; mit Pech fallen die Server für Stunden aus.
+        effects:
+          - { type: modifier, target: site_heat_c, op: add, value: 12, duration_hours: 24 }
+          - type: chance
+            p: 0.3
+            then:
+              - { type: downtime, hours: 6 }
+
+  - id: heat_wave
+    title: Hitzewelle
+    text: >-
+      Eine Hitzewelle rollt über die Region von {site}. Eine Woche lang über 40 °C, die Kühlung
+      kommt an ihre Grenzen.
+    scope: site
+    trigger:
+      condition: company.phase >= 3 && site.own == 1 && site.servers_running > 0 && site.outside_c >= 25
+      chance_per_day: 0.01
+      cooldown_days: 60
+    timer_hours: 8
+    default_option: [risk]
+    options:
+      - id: rent
+        label: Zusätzliche Kühlung mieten
+        description: Eine Woche lang mobile Kühlgeräte auf dem Gelände.
+        cost: 5000
+        effects: []
+      - id: throttle
+        label: Drosseln
+        description: Eine Woche lang 30 % weniger Leistung, die Temperatur bleibt im Rahmen.
+        effects:
+          - { type: modifier, target: site_ce, op: mul, value: 0.7, duration_hours: 168 }
+      - id: risk
+        label: Riskieren
+        description: Kostet nichts. Eine Woche lang 8 °C wärmer im Raum.
+        effects:
+          - { type: modifier, target: site_heat_c, op: add, value: 8, duration_hours: 168 }
+
+  - id: data_residency
+    title: "Neues Gesetz: Datenstandort-Pflicht"
+    text: >-
+      Das Heimatland verlangt, dass Daten seiner Bürger und Firmen im Land verarbeitet werden. Wer
+      dort keine Server betreibt, verliert diese Kunden für ein halbes Jahr.
+    scope: company
+    trigger:
+      condition: company.phase >= 3
+      chance_per_day: 0.003
+      cooldown_days: 200
+    timer_hours: 12
+    default_option: [local, give_up]
+    options:
+      - id: local
+        label: Wir rechnen schon im Heimatland
+        description: Kein Problem, eure Server stehen dort.
+        requires: region.heimatland.servers >= 1
+        requires_text: Mit einem Standort im Heimatland wärt ihr nicht betroffen.
+        effects: []
+      - id: exemption
+        label: Ausnahme beantragen
+        description: Anwälte und Gutachten. Klappt in der Hälfte der Fälle.
+        cost: 8000
+        effects:
+          - type: chance
+            p: 0.5
+            then:
+              - { type: modifier, target: attractiveness, op: mul, value: 0.7, duration_hours: 4320 }
+      - id: give_up
+        label: Diese Kunden aufgeben
+        description: Ein halbes Jahr lang 30 % weniger Anziehungskraft auf Kunden.
+        effects:
+          - { type: modifier, target: attractiveness, op: mul, value: 0.7, duration_hours: 4320 }
