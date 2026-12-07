@@ -196,6 +196,15 @@
     canZoomIn = scene?.canZoom(1) ?? false;
     canZoomOut = scene?.canZoom(-1) ?? false;
   }
+  // Debug overlay: at most 4 updates per second (a reactive write per frame costs too much
+  // in big halls and falsifies the frame-time measurement).
+  let lastStats = 0;
+  function debugStats(s: SceneStats) {
+    const now = performance.now();
+    if (now - lastStats < 250) return;
+    lastStats = now;
+    stats = s;
+  }
   function ready(s: IsoScene | null) {
     scene = s;
     noWebGL = s === null;
@@ -340,7 +349,7 @@
           interactive
           onready={ready}
           onviewchange={syncZoom}
-          onstats={debug ? (s) => (stats = s) : undefined}
+          onstats={debug ? debugStats : undefined}
         />
       {/key}
 

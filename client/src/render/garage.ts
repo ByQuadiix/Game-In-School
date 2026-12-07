@@ -55,8 +55,12 @@ const heScale = (heightUnits: number) => Math.min(HE_M, MAX_RACK_BODY_M / height
 const RACK_BASE = 0.15;
 const RACK_W = 0.6;
 const RACK_D = 1.0;
-const MAX_SERVERS = 96;
-const MAX_FANS = 192;
+/** Initial instance capacities; they grow when a hall needs more (M5). */
+const START_SERVERS = 96;
+const START_FANS = 192;
+const START_RACKS = 16;
+/** Above this many fans they are not drawn (CPU budget on school PCs, CONCEPT 2.3). */
+const MAX_ANIMATED_FANS = 300;
 
 const LED_COLOR: Record<ServerLook, number> = {
   off: PALETTE.rackFront,
@@ -75,9 +79,14 @@ export class GarageObjects {
   /** Meshes that react to clicks (rack bodies), userData.pick = { kind, id }. */
   readonly pickables: Object3D[] = [];
   private readonly racks = new Group();
-  private readonly fronts: InstancedMesh;
-  private readonly leds: InstancedMesh;
-  private readonly fans: InstancedMesh;
+  private fronts: InstancedMesh;
+  private leds: InstancedMesh;
+  private fans: InstancedMesh;
+  /** Rack bodies and tops: one InstancedMesh each, also for big halls (M5). */
+  private bodies: InstancedMesh;
+  private tops: InstancedMesh;
+  /** Rack id per body instance (picking). */
+  private rackIds: string[] = [];
   private fanSpots: { pos: Vector3; phase: number; spinning: boolean }[] = [];
   private fanSpeed = 0;
   private signature = '';
@@ -92,36 +101,86 @@ export class GarageObjects {
     private readonly size: { width: number; depth: number },
   ) {
     this.group.add(this.racks);
-    this.fronts = new InstancedMesh(
-      new BoxGeometry(1, 1, 1),
-      new MeshLambertMaterial({ color: PALETTE.rackSlot }),
-      MAX_SERVERS,
+    this.fronts = this.makeFronts(START_SERVERS);
+    this.leds = this.makeLeds(START_SERVERS);
+    this.fans = this.makeFans(START_FANS);
+    this.bodies = this.makeRackMesh(PALETTE.rackBody, START_RACKS);
+    this.tops = this.makeRackMesh(PALETTE.rackFront, START_RACKS);
+    this.bodies.userData.rackIds = this.rackIds;
+    this.pickables.push(this.bodies);
+    this.buildExtras(walls);
+  }
+
+  private prepare(m: InstancedMesh, parent: Group): InstancedMesh {
+    m.count = 0;
+    m.instanceMatrix.setUsage(DynamicDrawUsage);
+    m.frustumCulled = false;
+    parent.add(m);
+    return m;
+  }
+
+  private makeFronts(n: number): InstancedMesh {
+    return this.prepare(
+      new InstancedMesh(
+        new BoxGeometry(1, 1, 1),
+        new MeshLambertMaterial({ color: PALETTE.rackSlot }),
+        n,
+      ),
+      this.group,
     );
-    this.leds = new InstancedMesh(
-      new BoxGeometry(0.035, 0.035, 0.012),
-      new MeshBasicMaterial({ color: 0xffffff }),
-      MAX_SERVERS,
+  }
+
+  private makeLeds(n: number): InstancedMesh {
+    return this.prepare(
+      new InstancedMesh(
+        new BoxGeometry(0.035, 0.035, 0.012),
+        new MeshBasicMaterial({ color: 0xffffff }),
+        n,
+      ),
+      this.group,
     );
+  }
+
+  private makeFans(n: number): InstancedMesh {
     // Fan: a cross of two blades, so the rotation is visible.
     const blade = new BoxGeometry(0.11, 0.022, 0.008);
     const blade2 = blade.clone().rotateZ(Math.PI / 2);
-    this.fans = new InstancedMesh(
-      mergeGeometries([blade, blade2])!,
-      new MeshLambertMaterial({ color: 0x1c1f26 }),
-      MAX_FANS,
+    return this.prepare(
+      new InstancedMesh(
+        mergeGeometries([blade, blade2])!,
+        new MeshLambertMaterial({ color: 0x1c1f26 }),
+        n,
+      ),
+      this.group,
     );
-    for (const m of [this.fronts, this.leds, this.fans]) {
-      m.count = 0;
-      m.instanceMatrix.setUsage(DynamicDrawUsage);
-      m.frustumCulled = false;
-      this.group.add(m);
-    }
-    this.buildExtras(walls);
+  }
+
+  private makeRackMesh(color: number, n: number): InstancedMesh {
+    return this.prepare(
+      new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshLambertMaterial({ color }), n),
+      this.racks,
+    );
+  }
+
+  /** Replaces an InstancedMesh by a bigger one when the hall needs more instances. */
+  private grow(m: InstancedMesh, need: number, make: (n: number) => InstancedMesh): InstancedMesh {
+    if (need <= m.instanceMatrix.count) return m;
+    m.parent?.remove(m);
+    m.geometry.dispose();
+    (m.material as MeshLambertMaterial).dispose();
+    m.dispose();
+    let n = m.instanceMatrix.count;
+    while (n < need) n *= 2;
+    return make(n);
   }
 
   /** Whether something moves (fans) and the scene needs continuous frames. */
   get animating(): boolean {
-    return this.fanSpeed > 0 && this.fanSpots.some((f) => f.spinning);
+    return (
+      this.fanSpeed > 0 &&
+      this.fanSpots.length <= MAX_ANIMATED_FANS &&
+      this.fanSpots.some((f) => f.spinning)
+    );
   }
 
   /** Updates the objects; returns true when something visible changed. */
@@ -177,29 +236,40 @@ export class GarageObjects {
   }
 
   private buildRacks(snap: GarageSnapshot): void {
-    for (const child of [...this.racks.children]) {
-      this.racks.remove(child);
-      (child as Mesh).geometry?.dispose();
+    const servers = snap.racks.reduce((a, r) => a + r.servers.length, 0);
+    const fans = snap.racks.reduce(
+      (a, r) => a + r.servers.reduce((b, x) => b + (x.he >= 4 ? 2 : 1), 0),
+      0,
+    );
+    this.fronts = this.grow(this.fronts, servers, (n) => this.makeFronts(n));
+    this.leds = this.grow(this.leds, servers, (n) => this.makeLeds(n));
+    this.fans = this.grow(this.fans, fans, (n) => this.makeFans(n));
+    const oldBodies = this.bodies;
+    this.bodies = this.grow(this.bodies, snap.racks.length, (n) =>
+      this.makeRackMesh(PALETTE.rackBody, n),
+    );
+    this.tops = this.grow(this.tops, snap.racks.length, (n) =>
+      this.makeRackMesh(PALETTE.rackFront, n),
+    );
+    if (this.bodies !== oldBodies) {
+      this.pickables.splice(this.pickables.indexOf(oldBodies), 1, this.bodies);
     }
-    this.pickables.length = 0;
-    const bodyMat = new MeshLambertMaterial({ color: PALETTE.rackBody });
-    const topMat = new MeshLambertMaterial({ color: PALETTE.rackFront });
+    this.rackIds.length = 0;
+    this.bodies.userData.rackIds = this.rackIds;
     const m = new Matrix4();
+    const q = new Quaternion();
     let i = 0;
     this.fanSpots = [];
-    for (const rack of snap.racks) {
+    snap.racks.forEach((rack, r) => {
       const he = heScale(rack.heightUnits);
       const h = RACK_BASE + rack.heightUnits * he + 0.06;
       const cx = rack.tile[0] + 0.5;
       const cz = rack.tile[1] + 0.5;
-      const body = new Mesh(new BoxGeometry(RACK_W, h, RACK_D), bodyMat);
-      body.position.set(cx, h / 2, cz);
-      body.userData.pick = { kind: 'rack', id: rack.id };
-      this.racks.add(body);
-      this.pickables.push(body);
-      const top = new Mesh(new BoxGeometry(RACK_W + 0.02, 0.03, RACK_D + 0.02), topMat);
-      top.position.set(cx, h + 0.015, cz);
-      this.racks.add(top);
+      m.compose(new Vector3(cx, h / 2, cz), q, new Vector3(RACK_W, h, RACK_D));
+      this.bodies.setMatrixAt(r, m);
+      m.compose(new Vector3(cx, h + 0.015, cz), q, new Vector3(RACK_W + 0.02, 0.03, RACK_D + 0.02));
+      this.tops.setMatrixAt(r, m);
+      this.rackIds.push(rack.id);
 
       const front = cz + RACK_D / 2;
       let used = 0;
@@ -230,10 +300,15 @@ export class GarageObjects {
         }
         i++;
       }
-    }
+    });
+    this.bodies.count = snap.racks.length;
+    this.tops.count = snap.racks.length;
+    this.bodies.instanceMatrix.needsUpdate = true;
+    this.tops.instanceMatrix.needsUpdate = true;
     this.fronts.count = i;
     this.leds.count = i;
-    this.fans.count = this.fanSpots.length;
+    // Big halls: no fans at all (tiny at that zoom, saves a lot of work on weak PCs).
+    this.fans.count = this.fanSpots.length > MAX_ANIMATED_FANS ? 0 : this.fanSpots.length;
     this.fronts.instanceMatrix.needsUpdate = true;
     this.leds.instanceMatrix.needsUpdate = true;
     this.animate(0);

@@ -394,7 +394,11 @@ export class IsoScene {
     this.garage.sync(DEMO_GARAGE);
   }
 
-  private pickOf(obj: Object3D | null): Pick | null {
+  private pickOf(obj: Object3D | null, instanceId?: number): Pick | null {
+    // Instanced rack bodies: the instance tells which rack (M5).
+    const ids = obj?.userData.rackIds as string[] | undefined;
+    if (ids && instanceId !== undefined && ids[instanceId])
+      return { kind: 'rack', id: ids[instanceId] };
     for (let o = obj; o; o = o.parent) {
       if (o.userData.pick) return o.userData.pick as Pick;
       if (!o.visible) return null;
@@ -514,8 +518,8 @@ export class IsoScene {
       const targets = [...this.garage.pickables, ...(fuse ? [fuse] : [])];
       const hit = this.raycaster
         .intersectObjects(targets, true)
-        .find((h) => h.object.visible && this.pickOf(h.object));
-      const pick = hit && this.pickOf(hit.object);
+        .find((h) => h.object.visible && this.pickOf(h.object, h.instanceId));
+      const pick = hit && this.pickOf(hit.object, hit.instanceId);
       if (pick) this.opts.onPick(pick);
     });
     el.addEventListener('pointermove', (e) => {

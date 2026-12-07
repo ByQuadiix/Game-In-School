@@ -4,7 +4,9 @@
 //   DATA_DIR=... npx tsx tools/e2e/seed-phase2.ts <username> [contracts]
 // With "contracts": B1 and M1 are done and two contract offers wait (chat SLA, training).
 // With "phase3": phase 3 (R5 done), 2.5 Mio. EUR.
-import { applyAction, tick, type Action } from '@ki-firma/shared/sim';
+// With "bighall": like phase3 plus a finished hall L with all rows and 8 servers per rack
+// (1248 servers, switched off) for the performance test.
+import { applyAction, catalog, hallTile, tick, type Action } from '@ki-firma/shared/sim';
 import { zstdCompressSync } from 'node:zlib';
 import { createContext } from '../../server/src/context.ts';
 import { loadEnv } from '../../server/src/env.ts';
@@ -46,10 +48,42 @@ try {
   act({ type: 'setServerPower', serverId: srv.id, on: true });
   c.phase = 2;
   c.research.completed.push('B0');
-  if (process.argv[3] === 'phase3') {
+  if (process.argv[3] === 'phase3' || process.argv[3] === 'bighall') {
     c.phase = 3;
     c.money = 2_500_000;
     c.research.completed.push('R1', 'R2', 'R4', 'R5');
+  }
+  if (process.argv[3] === 'bighall') {
+    c.money = 20_000_000;
+    act({ type: 'buildSite', siteType: 'dc_l', regionId: 'industrieregion' });
+    const hall = c.sites.at(-1)!;
+    hall.readyAt = state.tick;
+    for (const up of cfg.sites.sites.find((d) => d.id === 'dc_l')!.upgrades) {
+      if (!up.add_racks) continue;
+      hall.upgrades.push(up.id);
+      for (let i = 0; i < up.add_racks; i++)
+        hall.racks.push({
+          id: `rack_big_${hall.racks.length}`,
+          tile: hallTile(catalog(cfg), 'dc_l', hall.racks.length),
+          heightUnits: 42,
+          servers: [],
+        });
+    }
+    let n = 0;
+    for (const rack of hall.racks)
+      for (let k = 0; k < Number(process.env.SEED_SERVERS ?? 8); k++) {
+        n++;
+        rack.servers.push({
+          id: `srv_big_${n}`,
+          name: `Server H${n}`,
+          chassis: { id: `ib_${n}`, componentId: 'chassis_8gpu', ageTicks: 0 },
+          parts: [],
+          on: false,
+          status: 'off',
+          modelId: null,
+          downUntil: 0,
+        });
+      }
   }
   if (process.argv[3] === 'contracts') {
     c.research.completed.push('B1', 'M1');

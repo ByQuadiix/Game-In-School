@@ -15,7 +15,7 @@ oder `docker compose up -d` mit `PUBLIC_URL=http://localhost:8080`, `ADMIN_PUBLI
 | `m4-services.mjs [Screenshot-Ordner]` | Dienste: Server auf Fjord-14B für den Code-Assistenten umstellen, Code-Preis setzen, Zeit laufen lassen, Dienst-Reiter (Kapazität, Umsatz, Kundengruppen je Dienst), Forschungsbaum Phase 2. Vorher `seed-phase2.ts`. Env: `PLAYER_USER`, `PLAYER_TEMP`, `PLAYER_PASS` |
 | `m4-contracts.mjs [Screenshot-Ordner]` | Verträge: zwei Angebote (Chat-SLA, Training für Firmenkunden) annehmen, Zeit laufen lassen, Erfüllung und Trainingsfortschritt prüfen. Vorher `seed-phase2.ts <user> contracts`. Env: `PLAYER_USER`, `PLAYER_TEMP`, `PLAYER_PASS` |
 | `m5-map.mjs [Screenshot-Ordner]` | Weltkarte (Phase 3): Regionen, Details zu Nordland, Vertrag mit einem Colocation-Anbieter dort, eigenes Rechenzentrum S bauen und fertigstellen (3D-Halle). Vorher `seed-phase2.ts <user> phase3`. Env: `PLAYER_USER`, `PLAYER_TEMP`, `PLAYER_PASS` |
-| `perf.mjs` | FPS bei CPU-Drosselung ×4, 1920×1080, Pixel-Ratio 1, Kamera dreht dauernd. Env: `PLAYER_USER`, `PLAYER_PASS` |
+| `perf.mjs` | FPS bei CPU-Drosselung ×4, 1920×1080, Pixel-Ratio 1, Kamera dreht dauernd. Env: `PLAYER_USER`, `PLAYER_PASS`; optional `PERF_SITE` (Standortname, z. B. „Rechenzentrum L“), `PERF_CPU` (Drosselung), `PERF_SHOT` (Screenshot). Große Halle: `SEED_SERVERS=8 seed-phase2.ts <user> bighall` (156 Racks, 1.248 Server). Hinweis: Mit `?debug` misst der Test etwas schlechter als im Spiel |
 
 Hinweis: Auf dem Dev-Laptop nutzt Chrome die AMD-iGPU, nicht die RTX 3060 (Windows-Hybridgrafik).
 Der Chrome-Pfad ist für Windows fest eingetragen (`cdp.mjs`).

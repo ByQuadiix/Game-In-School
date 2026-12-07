@@ -24,8 +24,16 @@ try {
     await p.clickText('Weiterspielen');
   }
   await p.waitFor(`!!document.querySelector('.time')`, 10000);
+  // Optional: look at another site, e.g. PERF_SITE="Rechenzentrum L" (M5: big hall).
+  if (process.env.PERF_SITE) {
+    await p.tab('Standort');
+    await p.eval(
+      `[...document.querySelectorAll('.sites li')].find((li) => li.innerText.includes(${JSON.stringify(process.env.PERF_SITE)})).querySelector('button').click()`,
+    );
+    await new Promise((r) => setTimeout(r, 1500));
+  }
   await p.eval(`document.querySelector('[aria-label="Ansicht zurücksetzen"]').click()`);
-  await p.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  await p.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.PERF_CPU ?? 4) });
   // Keep the camera animating for 6 s (rotation every 250 ms) and sample frame times.
   const res = await p.eval(`new Promise((resolve) => {
     const times = []; let last = performance.now(); const end = last + 6000;
@@ -37,6 +45,7 @@ try {
   console.log('CPU x4, 1920x1080, DPR 1, Dauerdrehung:', res);
   const stats = await p.eval(`document.querySelector('.debug')?.innerText ?? '(debug aus)'`);
   console.log(stats.split('\n').join(' | '));
+  if (process.env.PERF_SHOT) await p.shot(process.env.PERF_SHOT);
   await p.send('Emulation.setCPUThrottlingRate', { rate: 1 });
 } finally {
   await b.close();

@@ -45,6 +45,13 @@
     })),
   );
   const servers = $derived(site.racks.flatMap((r) => r.servers));
+  // Big halls: the list is split into pages (hundreds of cards would make every update slow).
+  const PAGE = 24;
+  let page = $state(0);
+  const pages = $derived(Math.max(1, Math.ceil(servers.length / PAGE)));
+  const shown = $derived(
+    servers.slice(Math.min(page, pages - 1) * PAGE, (Math.min(page, pages - 1) + 1) * PAGE),
+  );
   const maxKw = $derived(siteMaxPowerW(site, cat) / 1000);
   const chassisInStock = $derived(
     view.company.inventory.filter((i) => cat.componentOf(i.componentId, 'chassis')),
@@ -233,7 +240,28 @@
     </p>
   {/if}
 
-  {#each servers as s (s.id)}
+  {#if pages > 1}
+    <nav class="pager" aria-label="Seiten der Serverliste">
+      <button class="btn small" disabled={page <= 0} onclick={() => (page = Math.max(0, page - 1))}>
+        Zurück
+      </button>
+      <span class="muted small">
+        Server {Math.min(page, pages - 1) * PAGE + 1}–{Math.min(
+          servers.length,
+          (Math.min(page, pages - 1) + 1) * PAGE,
+        )}
+        von {servers.length}
+      </span>
+      <button
+        class="btn small"
+        disabled={page >= pages - 1}
+        onclick={() => (page = Math.min(pages - 1, page + 1))}
+      >
+        Weiter
+      </button>
+    </nav>
+  {/if}
+  {#each shown as s (s.id)}
     {@const d = details(s)}
     <article class="box server" data-status={s.status}>
       <header class="server-head">
@@ -400,6 +428,13 @@
 </section>
 
 <style>
+  .pager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s2);
+    margin: 0 0 var(--s3);
+  }
   .bp-name {
     min-height: 32px;
     width: 160px;
