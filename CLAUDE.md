@@ -444,6 +444,26 @@ B10 Ereignisse (6663bce), B11 Referenzspieler Phase 2 + Balancing (e78ed96), Abn
 - Ziel Phase 3 ~6–8 h bei 1×, gemessen bis zu einer Firmenwert-Schwelle für Phase 4 (~25 Mio. €).
 - Bots bis 5 wählbar, Standard 2. Branch `m5-expansion`, Push nach jedem Schritt, kein PR.
 
+**Stand Teil A (fertig, 2026-12-07):** A1 Phase 3 + Stromausfall (bc8caa7), A2 Weltkarte (e51c435),
+A3 eigene Rechenzentren (f9f8ecc), A4 Latenz (9524a6a). Browser-Test `tools/e2e/m5-map.mjs`
+(`seed-phase2.ts <user> phase3`). Annahmen Teil A:
+- Phase 3: Firmenwert 2 Mio. € **und** R5 RZ-Planung (900 FP, 8 Tage, braucht R2 + R4).
+  R3 Notstrom-Diesel (200 FP, Garagen-Ausbau „Notstromaggregat“ 3.000 €), R7 Geo-Redundanz
+  (1.200 FP, Phase 3). Ereignis #6 `power_outage`: 0,6 %/Tag × `site.grid_risk` (Region,
+  Colocation × 0,2); neue optionale Formel `trigger.chance_mul`.
+- Regionen (`regions.yaml`): Strompreis 0,12–0,38 €/kWh, Netzrisiko 0,3–1,8, Klima, Kundenanteil
+  (Heimatland 30 %, Hafenmetropole 25 %, Industrie 15 %, Insel 10 %, Wüste 8 %, Bergtal 7 %,
+  Nordland 5 %), Grundstück 150.000–900.000 €, Nordland Ruf +2 (grüner Strom). Sechs neue
+  Colocation-Anbieter (je Region einer, ab Phase 3).
+- Eigene Rechenzentren S/M/L (`sites.yaml` `build`, `hall`): Gebäude 350.000 / 900.000 /
+  2,5 Mio. € + Grundstück × 1/2/4, Bauzeit 20/35/50 Tage, Betrieb 3.000/8.000/20.000 € pro Monat,
+  10/18/26 Racks à 42 HE je Reihe, 3/4/6 Reihen, 80/250/700 kW (Ausbau ×2). Verkauf = 50 % der
+  Kosten; im Firmenwert zählen Grundstück + Gebäude zu 70 %. [Annahme] Räume übernehmen 30 % der
+  Außentemperatur der Region (sonst wäre der Wüstenstaat dauerhaft gedrosselt).
+- Latenz (`economy.yaml` `latency`): bis −30 % Attraktivität bei 50 Karteneinheiten, normiert auf
+  das Heimatland → Phase 1/2 unverändert; nur entfernte Region ≈ −10 %, Hafenmetropole −4 %.
+- Referenzspieler und Bots nutzen Phase 3 noch nicht (kommt mit B7/B9).
+
 **Vor jedem Meilenstein:** kurz den Plan mit dem User abstimmen, wenn etwas vom Konzept abweicht.
 
 ---
