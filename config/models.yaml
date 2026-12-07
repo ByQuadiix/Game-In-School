@@ -72,6 +72,24 @@ open_weight:
     available_from_phase: 2
     description: Großes Sprachmodell. Braucht einen Server mit viel Grafikspeicher.
 
+  # Phase 3 (M5): big models.
+  - id: monolith_70b
+    name: Monolith-70B
+    kind: text
+    quality: 63
+    vram_gb: 80
+    ce_per_unit: 140
+    available_from_phase: 3
+    description: Großes Sprachmodell. Braucht 80 GB Grafikspeicher, also mehrere große Karten.
+  - id: prisma_34b
+    name: Prisma-34B
+    kind: multimodal
+    quality: 66
+    vram_gb: 40
+    ce_per_unit: 90
+    available_from_phase: 3
+    description: Versteht Text und Bilder. Gut für Chat und Bilder, aber nirgends ganz spezialisiert.
+
 # Own models (CONCEPT 5.6): trained via research (effect own_model), only the company that
 # trained them may run them. Quality is drawn between quality_min and quality_max when the
 # training finishes. {company} in the name becomes the company name. firm_value adds to the
@@ -93,3 +111,11 @@ own:
     vram_gb: 8
     ce_per_unit: 55
     firm_value: 40000
+  - id: own_30b
+    name: "{company} 30B"
+    kind: text
+    quality_min: 58
+    quality_max: 67
+    vram_gb: 36
+    ce_per_unit: 60
+    firm_value: 250000

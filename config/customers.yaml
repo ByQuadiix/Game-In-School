@@ -15,7 +15,7 @@ services:
   - id: chat
     name: Chat-API
     unit: Mio. Token
-    model_kinds: [text, code]
+    model_kinds: [text, code, multimodal]
     default_price: 1.0
     from_phase: 1
   - id: code
@@ -27,7 +27,7 @@ services:
   - id: image
     name: Bildgenerierung
     unit: 1000 Bilder
-    model_kinds: [image]
+    model_kinds: [image, multimodal]
     default_price: 4
     from_phase: 2
 
@@ -70,6 +70,19 @@ segments:
     reference: { price: { image: 4 }, quality: 48, weight: 4 }
     max_shift_per_day: 0.05
     available_from_phase: 2
+
+  # Phase 3 (M5): large companies. Only after research B2 (Enterprise-Vertrieb); they want
+  # quality, reliability and short distances (latency counts twice).
+  - id: enterprise
+    name: Enterprise
+    demand: { chat: 10, code: 6 }
+    growth_per_year: 0.8
+    min_quality: 55
+    exponents: { quality: 2.0, price: 0.6, reliability: 4.0, reputation: 1.5, latency: 2 }
+    reference: { price: { chat: 2.2, code: 2.8 }, quality: 58, weight: 4 }
+    max_shift_per_day: 0.03
+    available_from_phase: 3
+    requires_research: B2
 
 # Daily demand cycle: demand * (1 + amplitude * sin), peak at peak_hour.
 daily_cycle:

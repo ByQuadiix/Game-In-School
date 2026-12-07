@@ -264,3 +264,47 @@ describe('hardware market (M5)', () => {
     expect(c.history.at(-1)!.powerCost / before).toBeGreaterThan(2.2);
   });
 });
+
+describe('big models and Enterprise (M5)', () => {
+  it('Monolith-70B needs phase 3 and 80 GB; Prisma-34B serves chat and images', async () => {
+    const { modelQualityFor, modelAvailable, serverService } = await import('./services.ts');
+    const { c, s } = world(2);
+    const mono = cat.model('monolith_70b')!;
+    expect(modelAvailable(mono, c, s.tick, cat)).toBe(false);
+    c.phase = 3;
+    expect(modelAvailable(mono, c, s.tick, cat)).toBe(true);
+    const prisma = cat.model('prisma_34b')!;
+    expect(modelQualityFor(cat, prisma, 'chat')).toBe(56);
+    expect(modelQualityFor(cat, prisma, 'image')).toBe(56);
+    expect(modelQualityFor(cat, prisma, 'code')).toBe(0);
+    const srv = {
+      id: 'x',
+      name: 'x',
+      chassis: { id: 'a', componentId: 'chassis_8gpu', ageTicks: 0 },
+      parts: [],
+      on: true,
+      status: 'running' as const,
+      modelId: 'prisma_34b',
+      downUntil: 0,
+    };
+    expect(serverService(srv, cat)).toBe('chat');
+  });
+
+  it('Enterprise customers only buy from companies with research B2', () => {
+    const { s, c } = withServer(3);
+    // Quality is too low for Enterprise anyway (Kiwi 42 < 55): lift it to test the gate.
+    c.modifiers.push({
+      source: 't',
+      target: 'quality',
+      op: 'add',
+      value: 20,
+      until: null,
+      siteId: null,
+    });
+    run(s, 48);
+    expect(c.shares['enterprise/chat'] ?? 0).toBe(0);
+    c.research.completed.push('B2');
+    run(s, 48);
+    expect(c.shares['enterprise/chat']).toBeGreaterThan(0);
+  });
+});

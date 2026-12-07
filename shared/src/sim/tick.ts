@@ -313,6 +313,7 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
           (capacity.get(c.id)![svc] ?? 0) <= 0 ||
           q < seg.min_quality ||
           c.phase < seg.available_from_phase ||
+          (seg.requires_research && !c.research.completed.includes(seg.requires_research)) ||
           !serviceAvailable(cat, c, svc)
         )
           return 0;
@@ -322,7 +323,7 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
           Math.max(0.01, c.reliability) ** ex.reliability *
           (Math.max(1, c.reputation) / 50) ** ex.reputation *
           modMul(c, 'attractiveness') *
-          latency.get(c.id)![svc]!
+          latency.get(c.id)![svc]! ** ex.latency
         );
       });
       const sum = seg.reference.weight + attr.reduce((a, b) => a + b, 0);

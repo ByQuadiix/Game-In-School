@@ -65,7 +65,10 @@
         key: marketKey(seg.id, svc),
         seg,
         svc: services.find((x) => x.id === svc)!,
-        open: c.phase >= seg.available_from_phase && serviceAvailable(cat, c, svc),
+        open:
+          c.phase >= seg.available_from_phase &&
+          serviceAvailable(cat, c, svc) &&
+          (!seg.requires_research || c.research.completed.includes(seg.requires_research)),
       })),
     ),
   );
@@ -171,7 +174,9 @@
               {m.seg.name}<br /><span class="muted">
                 {m.open
                   ? `ab Qualität ${m.seg.min_quality}`
-                  : `ab Phase ${Math.max(m.seg.available_from_phase, m.svc.from_phase)}`}
+                  : c.phase < Math.max(m.seg.available_from_phase, m.svc.from_phase)
+                    ? `ab Phase ${Math.max(m.seg.available_from_phase, m.svc.from_phase)}`
+                    : `braucht Forschung ${m.seg.requires_research}`}
               </span>
             </td>
             <td>{m.svc.name}</td>

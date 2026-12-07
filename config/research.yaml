@@ -226,3 +226,30 @@ nodes:
     from_phase: 3
     requires: [R5]
     effects: []
+  - id: M4
+    branch: models
+    name: Eigenes Modell 30B
+    description: >-
+      Ein großes eigenes Sprachmodell. Qualität 58–67, nur für euch, braucht 36 GB Grafikspeicher.
+      Erhöht den Firmenwert deutlich.
+    tier: 4
+    kind: training
+    cost_fp: 4000
+    duration_days: 20
+    training_ce_hours: 1500000
+    data_points: 600000
+    from_phase: 3
+    requires: [M3]
+    effects:
+      - { type: own_model, model: own_30b }
+  - id: B2
+    branch: business
+    name: Enterprise-Vertrieb
+    description: Ein Vertriebsteam für Großunternehmen. Schaltet die Kundengruppe Enterprise und große SLA-Verträge frei.
+    tier: 3
+    kind: research
+    cost_fp: 800
+    duration_days: 6
+    from_phase: 3
+    requires: [B1]
+    effects: []

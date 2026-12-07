@@ -77,3 +77,15 @@ templates:
     pay_per_ce_hour: 0.07
     # Share of the payment due as a penalty when the deadline passes.
     penalty_share: 0.3
+  - id: enterprise_sla
+    kind: service
+    service: chat
+    name: KI-Assistent für den ganzen Konzern
+    requires_research: B2
+    volume: [8, 20]
+    days: [60, 120]
+    reference_segment: enterprise
+    price_mul: 1.1
+    sla: 0.999
+    min_quality: 58
+    penalty_fee_days: 3

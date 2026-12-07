@@ -219,11 +219,20 @@ export const CustomersConfig = z
             growth_per_year: nonneg,
             min_quality: z.number().min(0).max(100),
             exponents: z
-              .object({ quality: nonneg, price: nonneg, reliability: nonneg, reputation: nonneg })
+              .object({
+                quality: nonneg,
+                price: nonneg,
+                reliability: nonneg,
+                reputation: nonneg,
+                /** How much the distance to the customers counts (M5, default 1). */
+                latency: nonneg.default(1),
+              })
               .strict(),
             reference: z.object({ price: perService, quality: pos, weight: nonneg }).strict(),
             max_shift_per_day: share,
             available_from_phase: z.number().int().min(1),
+            /** Only companies with this research reach the segment (M5: Enterprise). */
+            requires_research: z.string().optional(),
           })
           .strict(),
       )
