@@ -84,6 +84,14 @@ segments:
     available_from_phase: 3
     requires_research: B2
 
+# KI-Boom (M5): the growth rates above apply for boom_years; after that (roughly from phase 3 on)
+# every segment grows only by late_growth_per_year. [Annahme] Balancing M5 (2026-12-07, reference
+# player + 2 bots, 3 seeds per difficulty): phase 3 starts on day ~850-1300 (~6-8 h at 1x) and lasts
+# ~6 h to a company value of 25 Mio. EUR. Difficulty matters little in phase 3 so far (M6).
+boom:
+  boom_years: 4
+  late_growth_per_year: 0.5
+
 # Daily demand cycle: demand * (1 + amplitude * sin), peak at peak_hour.
 daily_cycle:
   amplitude: 0.35

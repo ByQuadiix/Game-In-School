@@ -175,6 +175,8 @@ export interface DayStats {
   interest?: number;
   /** Staff salaries (from M4). */
   salaries?: number;
+  /** Units served for contracts (not in servedMtok, which counts the market). */
+  contractServed?: number;
   /** Contract fees and payments (in revenue too) and penalties (M4). */
   contractRevenue?: number;
   penalties?: number;

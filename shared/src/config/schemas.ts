@@ -237,6 +237,11 @@ export const CustomersConfig = z
           .strict(),
       )
       .min(1),
+    /** Boom curve (M5): after boom_years every segment grows only by late_growth_per_year. */
+    boom: z
+      .object({ boom_years: pos, late_growth_per_year: nonneg })
+      .strict()
+      .default({ boom_years: 1000, late_growth_per_year: 0 }),
     daily_cycle: z
       .object({ amplitude: z.number().min(0).max(0.95), peak_hour: z.number().min(0).max(23) })
       .strict(),

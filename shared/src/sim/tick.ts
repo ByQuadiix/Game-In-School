@@ -63,7 +63,12 @@ export function segmentDemand(
 ): number {
   const seg = cat.segments[segmentIndex]!;
   const { amplitude, peak_hour } = cat.config.customers.daily_cycle;
-  const growth = (1 + seg.growth_per_year) ** (tick / HOURS_PER_YEAR);
+  // KI-Boom (CONCEPT 5.7): strong growth during the boom years, then it flattens.
+  const years = tick / HOURS_PER_YEAR;
+  const boom = cat.config.customers.boom;
+  const growth =
+    (1 + seg.growth_per_year) ** Math.min(years, boom.boom_years) *
+    (1 + boom.late_growth_per_year) ** Math.max(0, years - boom.boom_years);
   const hour = tick % HOURS_PER_DAY;
   const cycle = 1 + amplitude * Math.cos((2 * Math.PI * (hour - peak_hour)) / HOURS_PER_DAY);
   return (seg.demand[service as ServiceId] ?? 0) * growth * cycle;
@@ -496,6 +501,7 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
     d.powerCost += powerCost;
     d.rent += rent;
     d.servedMtok += served;
+    d.contractServed = (d.contractServed ?? 0) + contractServed;
     d.wonMtok += w;
     d.demandMtok += totalDemand;
     d.byService ??= {};

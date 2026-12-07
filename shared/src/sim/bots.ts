@@ -317,7 +317,8 @@ export function companyStep(
   if (c.deliveries.length || c.inventory.length || servers.some((s) => !s.on)) return;
   const busy =
     yesterday && yesterday.capacityMtokPerHour > 0
-      ? yesterday.servedMtok / (yesterday.capacityMtokPerHour * HOURS_PER_DAY)
+      ? (yesterday.servedMtok + (yesterday.contractServed ?? 0)) /
+        (yesterday.capacityMtokPerHour * HOURS_PER_DAY)
       : 1;
   if (servers.length > 0 && busy < p.expand_at_utilization) return;
 

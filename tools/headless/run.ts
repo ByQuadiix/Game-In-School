@@ -53,7 +53,7 @@ const marks: Record<string, number> = {};
 const mark = (k: string, cond: boolean) => {
   if (cond && marks[k] === undefined) marks[k] = Math.floor(state.tick / 24);
 };
-const VALUE_MARKS = [500_000, 1_000_000, 2_000_000];
+const VALUE_MARKS = [500_000, 1_000_000, 2_000_000, 5_000_000, 10_000_000, 25_000_000];
 
 const t0 = performance.now();
 for (let h = 0; h < days * 24; h++) {
@@ -67,6 +67,11 @@ for (let h = 0; h < days * 24; h++) {
     c.sites.some((st) => st.type !== 'garage'),
   );
   mark('own_model', Object.keys(c.ownModels).length > 0);
+  mark('phase3', c.phase >= 3);
+  mark(
+    'hall',
+    c.sites.some((st) => !!config.sites.sites.find((d) => d.id === st.type)?.build),
+  );
   for (const v of VALUE_MARKS) mark(`value_${v}`, c.firmValue >= v);
 }
 const ms = performance.now() - t0;
@@ -140,6 +145,7 @@ const hoursAt1x = (day: number | undefined) =>
 console.log(
   `Phase 2: ${hoursAt1x(marks.phase2)}, Rechenzentrum: ${hoursAt1x(marks.colocation)}, eigenes Modell: ${hoursAt1x(marks.own_model)}`,
 );
+console.log(`Phase 3: ${hoursAt1x(marks.phase3)}, eigene Halle: ${hoursAt1x(marks.hall)}`);
 console.log(
   `Firmenwert ${VALUE_MARKS.map((v) => `${v / 1e6} Mio.: ${hoursAt1x(marks[`value_${v}`])}`).join(', ')}; Ende ${c.firmValue.toFixed(0)} €`,
 );
