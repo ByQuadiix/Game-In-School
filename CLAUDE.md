@@ -428,8 +428,9 @@ B10 Ereignisse (6663bce), B11 Referenzspieler Phase 2 + Balancing (e78ed96), Abn
   `m3-events`, `m4-colo`, `m4-build-events`, `m4-services`, `m4-contracts`, `perf` gegen den
   gebauten Server, dazu `play`, `m4-colo`, `m4-services`, `m4-contracts`, `perf` gegen den
   Docker-Container: alle ohne Konsolenfehler. 56 FPS bei CPU ×4 in 1080p, 12 Draw-Calls.
-- **Offene Annahmen für den Test des Users:** alle Preise/Werte in den YAML-Dateien, R8 statt R3,
-  Phase-2-Schwelle 300.000 €, Bau-Ereignis-Häufigkeit, die M3-Annahmen (0,5 FP/h usw.).
+- **Annahmen bestätigt (User 2026-12-07):** „deine Annahmen bis jetzt sind ok“: alle M3- und
+  M4-Annahmen (Werte in den YAML-Dateien, R8 statt R3, Phase-2-Schwelle 300.000 €, Bau-Ereignisse,
+  0,5 FP/h). Der User testet M4 parallel; M5 baut auf `m4-wachstum` auf (Branch `m5-expansion`).
 
 **Vor jedem Meilenstein:** kurz den Plan mit dem User abstimmen, wenn etwas vom Konzept abweicht.
 
