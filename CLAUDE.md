@@ -29,14 +29,15 @@ Arbeitsweise, Umgebung, Fallstricke und Konventionen.
   Forschung, Training, Garagen-Ausbau, Bot BilligByte, lebendige 3D-Garage, Übersicht mit Graphen,
   Erste Schritte, Balancing (Garage nach ~1,5–1,8 h bei 1× ausgereizt). **Offen:** Abnahme am
   Schul-PC (User testet nach M4), offene Fragen in Abschnitt 6 (M3).
-  **2026-12-07: M4 (Phase 2) fertig** auf Branch `m4-wachstum` (noch nicht auf `main`): Colocation,
+  **2026-12-07: M4 (Phase 2) fertig** und per Fast-Forward auf `main`: Colocation,
   Umzug, Personal, Baupläne, Kredite/Insolvenz, Dienste Chat/Code/Bild, neue und eigene Modelle,
   Verträge, Bots Aurelia AI + Quantenfuchs, 7 neue Ereignisse, Balancing, Abnahme (Abschnitt 6).
-  **Offen:** Test durch den User, dann „führe die Branches zusammen“.
-  **2026-12-07: M5 (Phase 3) fertig** auf Branch `m5-expansion` (baut auf `m4-wachstum` auf, noch
-  nicht auf `main`): Phase 3, Weltkarte mit 7 Regionen, eigene Rechenzentren S/M/L, Latenz,
+  **2026-12-07: M5 (Phase 3) fertig** und per Fast-Forward auf `main` (zusammen mit M4, User:
+  „führe die Branches zusammen“): Phase 3, Weltkarte mit 7 Regionen, eigene Rechenzentren S/M/L, Latenz,
   Hardware-Knappheit, große und eigene 30B-Modelle, Enterprise, 6 Bot-Persönlichkeiten (bis 5 pro
-  Spiel), 6 neue Ereignisse, Boom-Kurve, Abnahme (Abschnitt 6). **Offen:** Test durch den User.
+  Spiel), 6 neue Ereignisse, Boom-Kurve, Abnahme (Abschnitt 6). **Offen:** Test durch den User
+  (läuft parallel), Abnahme am Schul-PC, Plan für M6 (Siege, Bestenliste, Balancing-Runde inkl.
+  Schwierigkeitsstufen in Phase 3).
 
 ---
 
@@ -347,7 +348,7 @@ Schwierigkeitsstufen unterscheiden sich für den Spieler nur mäßig (ein Bot) �
   E2 zusätzlich +20 % Rechenleistung (Konzept nennt nur VRAM −40 %, Qualität −2).
 - Firmenwert im Runner: Hardware-Restwert 50 % der Anschaffung.
 
-### M4: Phase 2, Wachstum (fertig 2026-12-07, Branch `m4-wachstum`, wartet auf Test des Users)
+### M4: Phase 2, Wachstum (fertig 2026-12-07, auf `main`)
 **Plan mit dem User abgestimmt (2026-12-06, alle Defaults + Ergänzung):**
 - Zwei Teile: **A** (Phasen, Firmenwert, Kredite/Bankrott, Mitarbeiter, Standorte/Umzug, Colocation,
   Baupläne) → Rückmeldung an den User → **B** (Modelle/Dienste, Forschung Phase 2 + eigenes Modell,
@@ -436,7 +437,7 @@ B10 Ereignisse (6663bce), B11 Referenzspieler Phase 2 + Balancing (e78ed96), Abn
   M4-Annahmen (Werte in den YAML-Dateien, R8 statt R3, Phase-2-Schwelle 300.000 €, Bau-Ereignisse,
   0,5 FP/h). Der User testet M4 parallel; M5 baut auf `m4-wachstum` auf (Branch `m5-expansion`).
 
-### M5: Phase 3, Expansion (fertig 2026-12-07, Branch `m5-expansion`, wartet auf Test des Users)
+### M5: Phase 3, Expansion (fertig 2026-12-07, auf `main`)
 **Plan mit dem User abgestimmt (2026-12-07, alle Defaults):**
 - Zwei Teile: **A** (1 Einstieg Phase 3 + Stromausfall #6, R3, R7; 2 Weltkarte mit 7 Regionen;
   3 eigenes Rechenzentrum; 4 Latenz/Lastverteilung) → Rückmeldung → **B** (5 Hardware-Markt +
