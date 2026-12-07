@@ -8,6 +8,7 @@
   import Research from './panels/Research.svelte';
   import Staff from './panels/Staff.svelte';
   import Contracts from './panels/Contracts.svelte';
+  import WorldMap from './panels/WorldMap.svelte';
   import Sites from './panels/Sites.svelte';
   import type { GameConnection } from '../net/connection.svelte.ts';
   import type { IsoScene, Pick, SceneStats } from '../render/iso-scene.ts';
@@ -35,6 +36,7 @@
 
   type Tab =
     | 'sites'
+    | 'map'
     | 'servers'
     | 'shop'
     | 'service'
@@ -50,6 +52,7 @@
       label: 'Betrieb',
       tabs: [
         { id: 'sites', label: 'Standort' },
+        { id: 'map', label: 'Karte' },
         { id: 'servers', label: 'Server' },
         { id: 'shop', label: 'Einkauf' },
       ],
@@ -519,6 +522,14 @@ Pixelratio {scene?.renderer.getPixelRatio().toFixed(2)}</pre>
         {:else if tab === 'sites'}<Sites
             {game}
             current={site.id}
+            onselect={(id) => {
+              siteId = id;
+              tab = 'servers';
+            }}
+          />
+        {:else if tab === 'map'}
+          <WorldMap
+            {game}
             onselect={(id) => {
               siteId = id;
               tab = 'servers';

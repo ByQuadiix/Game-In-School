@@ -542,7 +542,7 @@ export function applyAction(
       company.sites.push({
         id: newId(state, 'site'),
         type: def.id,
-        regionId: config.economy.start.region,
+        regionId: def.region ?? config.economy.start.region,
         temperatureC: def.thermal.ambient_c,
         loadKw: 0,
         fuseBlown: false,

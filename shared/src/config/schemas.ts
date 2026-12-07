@@ -445,12 +445,16 @@ export const SitesConfig = z
             name: z.string(),
             kind: z.enum(['own', 'colocation']).default('own'),
             description: z.string().default(''),
-            size: z.tuple([z.number().int().positive(), z.number().int().positive()]),
-            rent_per_month: nonneg,
-            power_capacity_kw: nonneg,
-            cooling_capacity_kw: pos,
+            /** Region of a colocation provider (default: the start region). */
+            region: id.optional(),
+            size: z
+              .tuple([z.number().int().positive(), z.number().int().positive()])
+              .default([10, 8]),
+            rent_per_month: nonneg.default(0),
+            power_capacity_kw: nonneg.default(0),
+            cooling_capacity_kw: pos.default(100),
             pue: z.number().min(1),
-            fuse_replacement_cost: nonneg,
+            fuse_replacement_cost: nonneg.default(0),
             upgrades: z.array(SiteUpgrade).default([]),
             racks: z
               .array(
@@ -485,7 +489,18 @@ export const SitesConfig = z
                 critical_c: z.number(),
                 shutdown_c: z.number(),
               })
-              .strict(),
+              .strict()
+              // Colocation: the provider cools; the room only follows the outside air.
+              .default({
+                ambient_c: 22,
+                heat_c_per_kw: 0,
+                overload_c_per_kw: 0,
+                approach_per_hour: 0.35,
+                throttle_c: 30,
+                throttle_ce_mul: 0.7,
+                critical_c: 40,
+                shutdown_c: 50,
+              }),
           })
           .strict(),
       )
@@ -501,9 +516,23 @@ export const RegionsConfig = z
           .object({
             id,
             name: z.string(),
+            description: z.string().default(''),
             power_price_per_kwh: pos,
             /** Chance factor for power outages (event #6). */
             grid_risk: nonneg.default(1),
+            /** Outside temperature for own sites (cooling, throttling). */
+            ambient_c: z.number().default(22),
+            /** Added to the PUE of own sites (cold climate: cheaper cooling). */
+            pue_add: z.number().default(0),
+            /** Share of all customers that sit here (latency, M5). */
+            customer_share: share.default(0),
+            /** Price of a plot for an own data centre (M5). */
+            land_price: nonneg.default(0),
+            /** Reputation bonus per running own site here (green power). */
+            reputation_bonus: z.number().default(0),
+            from_phase: z.number().int().min(1).default(1),
+            /** Position on the world map (0-100). */
+            map: z.tuple([z.number(), z.number()]).default([50, 50]),
           })
           .strict(),
       )
@@ -718,6 +747,13 @@ export function crossCheck(c: GameConfig): string[] {
   if (!c.sites.sites.some((s) => s.id === c.economy.start.site)) {
     problems.push(`economy.yaml: start.site „${c.economy.start.site}“ fehlt in sites.yaml`);
   }
+  const regionIds = new Set(c.regions.regions.map((r) => r.id));
+  for (const site of c.sites.sites)
+    if (site.region && !regionIds.has(site.region))
+      problems.push(`sites.yaml: ${site.id}: unbekannte Region „${site.region}“`);
+  const shareSum = c.regions.regions.reduce((a, r) => a + r.customer_share, 0);
+  if (Math.abs(shareSum - 1) > 0.01)
+    problems.push(`regions.yaml: customer_share ergibt ${shareSum.toFixed(2)} statt 1`);
   if (!c.regions.regions.some((r) => r.id === c.economy.start.region)) {
     problems.push(`economy.yaml: start.region „${c.economy.start.region}“ fehlt in regions.yaml`);
   }

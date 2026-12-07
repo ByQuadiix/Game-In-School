@@ -1,6 +1,6 @@
 import { siteMaxPowerW } from './actions.ts';
 import type { Catalog } from './catalog.ts';
-import type { Server, Site } from './types.ts';
+import type { Company, Server, Site } from './types.ts';
 
 export interface SiteSpec {
   powerKw: number;
@@ -30,7 +30,23 @@ export function siteSpec(site: Site, cat: Catalog): SiteSpec {
     coolingKw = up.set.cooling_capacity_kw ?? coolingKw;
     pue = up.set.pue ?? pue;
   }
+  // Own sites feel the climate of their region (cold air: cheaper cooling).
+  pue = Math.max(1.05, pue + cat.region(site.regionId).pue_add);
   return { powerKw: powerKw + site.extraPowerKw, coolingKw, pue };
+}
+
+/** Outside temperature of a site: the region for own sites, the provider's room otherwise. */
+export function siteAmbientC(site: Site, cat: Catalog): number {
+  const def = cat.site(site.type);
+  return def.kind === 'own' ? cat.region(site.regionId).ambient_c : def.thermal.ambient_c;
+}
+
+/** Reputation bonus for running servers in regions with green power (once per region). */
+export function regionReputation(c: Company, cat: Catalog): number {
+  const regions = new Set(
+    c.sites.filter((s) => s.racks.some((r) => r.servers.some((x) => x.on))).map((s) => s.regionId),
+  );
+  return [...regions].reduce((a, id) => a + cat.region(id).reputation_bonus, 0);
 }
 
 /**

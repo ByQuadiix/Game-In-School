@@ -17,7 +17,13 @@ import { eventsTick } from './events.ts';
 import { chargeInterest, financeEndOfDay } from './finance.ts';
 import { expireModifiers, modAdd, modMul } from './modifiers.ts';
 import { activeTraining, researchTick } from './research.ts';
-import { siteMaxedOut, siteRentPerMonth, siteSpec } from './site.ts';
+import {
+  regionReputation,
+  siteAmbientC,
+  siteMaxedOut,
+  siteRentPerMonth,
+  siteSpec,
+} from './site.ts';
 import { paySalaries, salesShiftMul, supportReputation } from './staff.ts';
 import { rngNext } from './rng.ts';
 import { serverCapacity, serverStats, wallPowerW } from './server.ts';
@@ -386,7 +392,7 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
       // Room temperature approaches a target set by load and cooling (per room, CONCEPT 5.5).
       const t = def.thermal;
       const target =
-        t.ambient_c +
+        siteAmbientC(site, cat) +
         itKw * t.heat_c_per_kw +
         Math.max(0, itKw - spec.coolingKw) * t.overload_c_per_kw +
         modAdd(c, 'site_heat_c', site.id);
@@ -427,7 +433,8 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
       const target =
         r.reliability_weight * c.reliability * 100 +
         r.quality_weight * Math.max(0, ...Object.values(quality.get(c.id)!)) +
-        supportReputation(c, cat);
+        supportReputation(c, cat) +
+        regionReputation(c, cat);
       c.reputation += (target - c.reputation) * (r.adjust_per_day / HOURS_PER_DAY);
     }
 

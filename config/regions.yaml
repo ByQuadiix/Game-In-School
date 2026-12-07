@@ -1,6 +1,84 @@
-# Regions (CONCEPT 5.10). M2: home region only; more follow in M5.
+# Regions (CONCEPT 5.10). Fictional. M5: seven regions on the world map (phase 3, home from the
+# start). power_price_per_kwh, grid_risk (power outages), ambient_c and pue_add (own sites),
+# customer_share (where customers sit; sum 1), land_price (plot for an own data centre),
+# reputation_bonus (green power), map: position on the world map (0-100).
+# [Annahme] Values are starting values for balancing.
 regions:
   - id: heimatland
     name: Heimatland
+    description: Hier hat alles angefangen. Mittlere Strompreise, sehr gutes Netz, nah an den Kunden.
     power_price_per_kwh: 0.30
     grid_risk: 1
+    ambient_c: 22
+    pue_add: 0
+    customer_share: 0.30
+    land_price: 400000
+    from_phase: 1
+    map: [46, 42]
+  - id: nordland
+    name: Nordland
+    description: Billiger Strom aus Wasserkraft und kalte Luft für die Kühlung. Weit weg von den Kunden. Grüner Ruf.
+    power_price_per_kwh: 0.12
+    grid_risk: 0.8
+    ambient_c: 8
+    pue_add: -0.15
+    customer_share: 0.05
+    land_price: 250000
+    reputation_bonus: 2
+    from_phase: 3
+    map: [50, 13]
+  - id: wuestenstaat
+    name: Wüstenstaat
+    description: Günstige Fläche und Solarstrom, aber heiß. Kühlung kostet mehr, Hitzewellen drohen.
+    power_price_per_kwh: 0.16
+    grid_risk: 1.2
+    ambient_c: 34
+    pue_add: 0.2
+    customer_share: 0.08
+    land_price: 150000
+    from_phase: 3
+    map: [62, 76]
+  - id: hafenmetropole
+    name: Hafenmetropole
+    description: Teurer Strom und teure Grundstücke, aber das beste Netz und viele zahlungskräftige Kunden.
+    power_price_per_kwh: 0.38
+    grid_risk: 0.6
+    ambient_c: 22
+    pue_add: 0
+    customer_share: 0.25
+    land_price: 900000
+    from_phase: 3
+    map: [17, 34]
+  - id: inselrepublik
+    name: Inselrepublik
+    description: Warmes Klima, gute Verbindung nach Übersee, günstige Pacht. Stürme legen öfter das Netz lahm.
+    power_price_per_kwh: 0.28
+    grid_risk: 1.8
+    ambient_c: 27
+    pue_add: 0.05
+    customer_share: 0.10
+    land_price: 200000
+    from_phase: 3
+    map: [18, 72]
+  - id: industrieregion
+    name: Industrieregion
+    description: Niedriger Strompreis, viel Fläche, ordentliches Netz. Später ein guter Ort für Fabriken.
+    power_price_per_kwh: 0.20
+    grid_risk: 1
+    ambient_c: 20
+    pue_add: 0
+    customer_share: 0.15
+    land_price: 250000
+    from_phase: 3
+    map: [76, 52]
+  - id: bergtal
+    name: Bergtal
+    description: Kühl und mit einem sehr stabilen Stromnetz, aber etwas abgelegen.
+    power_price_per_kwh: 0.30
+    grid_risk: 0.3
+    ambient_c: 14
+    pue_add: -0.05
+    customer_share: 0.07
+    land_price: 300000
+    from_phase: 3
+    map: [83, 24]

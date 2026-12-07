@@ -12,7 +12,12 @@
   const c = $derived(view.company);
   const cat = $derived(game.joined!.catalog);
   const providers = $derived(
-    cat.config.sites.sites.filter((d) => d.colocation && !c.sites.some((x) => x.type === d.id)),
+    cat.config.sites.sites.filter(
+      (d) =>
+        d.colocation &&
+        !c.sites.some((x) => x.type === d.id) &&
+        c.phase >= cat.region(d.region ?? cat.config.economy.start.region).from_phase,
+    ),
   );
   const serverCount = (siteId: string) =>
     c.sites.find((x) => x.id === siteId)!.racks.reduce((a, r) => a + r.servers.length, 0);
@@ -36,7 +41,9 @@
           <div class="info">
             <strong>{def.name}</strong>
             <span class="muted">
-              {def.kind === 'colocation' ? 'Colocation' : 'Eigener Raum'}, {site.racks.length}
+              {cat.region(site.regionId).name}, {def.kind === 'colocation'
+                ? 'Colocation'
+                : 'Eigener Raum'}, {site.racks.length}
               {site.racks.length === 1 ? 'Rack' : 'Racks'}, {serverCount(site.id)} Server, Strom {fmt(
                 spec.powerKw,
                 1,
@@ -79,7 +86,7 @@
     <p class="muted">
       Statt selbst zu bauen, mietest du Racks in fremden Rechenzentren. Kühlung und Gebäude stellt
       der Anbieter; du zahlst eine einmalige Einrichtung, dann Miete pro Rack. Server ziehst du im
-      Reiter „Server“ um.
+      Reiter „Server“ um. Anbieter in anderen Regionen findest du auf der Karte.
     </p>
     {#if providers.length === 0}
       <p class="muted">Du hast mit allen Anbietern einen Vertrag.</p>

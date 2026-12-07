@@ -3,6 +3,7 @@
 // server is stopped, with the same DATA_DIR:
 //   DATA_DIR=... npx tsx tools/e2e/seed-phase2.ts <username> [contracts]
 // With "contracts": B1 and M1 are done and two contract offers wait (chat SLA, training).
+// With "phase3": phase 3 (R5 done), 2.5 Mio. EUR.
 import { applyAction, tick, type Action } from '@ki-firma/shared/sim';
 import { zstdCompressSync } from 'node:zlib';
 import { createContext } from '../../server/src/context.ts';
@@ -45,6 +46,11 @@ try {
   act({ type: 'setServerPower', serverId: srv.id, on: true });
   c.phase = 2;
   c.research.completed.push('B0');
+  if (process.argv[3] === 'phase3') {
+    c.phase = 3;
+    c.money = 2_500_000;
+    c.research.completed.push('R1', 'R2', 'R4', 'R5');
+  }
   if (process.argv[3] === 'contracts') {
     c.research.completed.push('B1', 'M1');
     const until = state.tick + 72;
@@ -86,7 +92,7 @@ try {
     zstdCompressSync(Buffer.from(JSON.stringify(state))),
     'Testvorbereitung Phase 2',
   );
-  console.log(`world ${worldId} prepared for ${username} (slot 1, phase 2)`);
+  console.log(`world ${worldId} prepared for ${username} (slot 1, phase ${c.phase})`);
 } finally {
   ctx.close();
 }

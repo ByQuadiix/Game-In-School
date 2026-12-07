@@ -71,6 +71,7 @@ sites:
   - id: colo_hafen
     name: Rechenzentrum Hafenblick
     kind: colocation
+    region: heimatland
     description: Günstiger Anbieter im Gewerbegebiet. Einfache Ausstattung, etwas höhere Stromkosten.
     size: [10, 8]
     rent_per_month: 0
@@ -99,6 +100,7 @@ sites:
   - id: colo_kern
     name: KernDC Premium
     kind: colocation
+    region: heimatland
     description: Modernes Rechenzentrum mit effizienter Kühlung und mehr Strom pro Rack. Teurer.
     size: [10, 8]
     rent_per_month: 0
@@ -124,3 +126,95 @@ sites:
       throttle_ce_mul: 0.7
       critical_c: 40
       shutdown_c: 50
+
+  # Phase 3 (M5): providers in the other regions (size, cooling and thermal use the defaults).
+
+  - id: colo_polar
+    name: Polarlicht DC
+    kind: colocation
+    region: nordland
+    description: Kalte Luft, Wasserkraft, sehr effizient. Weit weg von den Kunden.
+    pue: 1.12
+    colocation:
+      setup_fee: 20000
+      from_phase: 3
+      requires_research: B0
+      rack_height_units: 42
+      rack_power_kw: 10
+      rack_rent_per_month: 700
+      max_racks: 16
+
+  - id: colo_carrier
+    name: Carrier Hotel Hafenmetropole
+    kind: colocation
+    region: hafenmetropole
+    description: Knotenpunkt aller Netze, direkt bei den großen Kunden. Teuer.
+    pue: 1.3
+    colocation:
+      setup_fee: 30000
+      from_phase: 3
+      requires_research: B0
+      rack_height_units: 42
+      rack_power_kw: 10
+      rack_rent_per_month: 1600
+      max_racks: 16
+
+  - id: colo_werk
+    name: Werkhalle IX
+    kind: colocation
+    region: industrieregion
+    description: Umgebaute Fabrikhalle mit viel Strom. Solide und günstig.
+    pue: 1.35
+    colocation:
+      setup_fee: 12000
+      from_phase: 3
+      requires_research: B0
+      rack_height_units: 42
+      rack_power_kw: 8
+      rack_rent_per_month: 600
+      max_racks: 16
+
+  - id: colo_sand
+    name: Sandstein DC
+    kind: colocation
+    region: wuestenstaat
+    description: Billige Fläche und Solarstrom, aber die Kühlung hat viel zu tun.
+    pue: 1.6
+    colocation:
+      setup_fee: 10000
+      from_phase: 3
+      requires_research: B0
+      rack_height_units: 42
+      rack_power_kw: 8
+      rack_rent_per_month: 450
+      max_racks: 16
+
+  - id: colo_atoll
+    name: Atoll Data
+    kind: colocation
+    region: inselrepublik
+    description: Gute Leitungen nach Übersee, günstig. Stürme sind ein Risiko.
+    pue: 1.35
+    colocation:
+      setup_fee: 15000
+      from_phase: 3
+      requires_research: B0
+      rack_height_units: 42
+      rack_power_kw: 8
+      rack_rent_per_month: 700
+      max_racks: 12
+
+  - id: colo_berg
+    name: Bergwerk DC
+    kind: colocation
+    region: bergtal
+    description: "Im alten Stollen: kühl, sicher, sehr stabiles Netz."
+    pue: 1.2
+    colocation:
+      setup_fee: 18000
+      from_phase: 3
+      requires_research: B0
+      rack_height_units: 42
+      rack_power_kw: 8
+      rack_rent_per_month: 850
+      max_racks: 12

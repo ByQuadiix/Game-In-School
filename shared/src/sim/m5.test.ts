@@ -115,3 +115,28 @@ describe('power outage (#6)', () => {
     expect(count(3)).toBeGreaterThan(count(0.5));
   });
 });
+
+describe('regions', () => {
+  it('colocation providers of other regions need phase 3 and sit in their region', () => {
+    const { s, cid, c } = world(2);
+    c.research.completed.push('B0');
+    expect(act(s, cid, { type: 'openSite', siteType: 'colo_polar' })).toMatchObject({
+      code: 'not_available',
+      params: { phase: 3 },
+    });
+    c.phase = 3;
+    expect(act(s, cid, { type: 'openSite', siteType: 'colo_polar' })).toEqual({ ok: true });
+    expect(c.sites.at(-1)!.regionId).toBe('nordland');
+  });
+
+  it('own sites feel the region: PUE and outside temperature; green power adds reputation', async () => {
+    const { siteSpec, siteAmbientC, regionReputation } = await import('./site.ts');
+    const { c } = withServer(3);
+    const garage = c.sites[0]!;
+    const pueHome = siteSpec(garage, cat).pue;
+    garage.regionId = 'nordland'; // as if the room stood in Nordland
+    expect(siteSpec(garage, cat).pue).toBeCloseTo(pueHome - 0.15, 6);
+    expect(siteAmbientC(garage, cat)).toBe(8);
+    expect(regionReputation(c, cat)).toBe(2);
+  });
+});
