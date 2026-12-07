@@ -28,8 +28,11 @@ Arbeitsweise, Umgebung, Fallstricke und Konventionen.
   **2026-12-06: M3 (MVP Phase 1) fertig** und per Fast-Forward auf `main`: Ereignisse,
   Forschung, Training, Garagen-Ausbau, Bot BilligByte, lebendige 3D-Garage, Übersicht mit Graphen,
   Erste Schritte, Balancing (Garage nach ~1,5–1,8 h bei 1× ausgereizt). **Offen:** Abnahme am
-  Schul-PC (User testet nach M4), offene Fragen in Abschnitt 6 (M3). **In Arbeit: M4** (Phase 2,
-  Branch `m4-wachstum`, Plan in Abschnitt 6): Teil A fertig, Teil B offen.
+  Schul-PC (User testet nach M4), offene Fragen in Abschnitt 6 (M3).
+  **2026-12-07: M4 (Phase 2) fertig** auf Branch `m4-wachstum` (noch nicht auf `main`): Colocation,
+  Umzug, Personal, Baupläne, Kredite/Insolvenz, Dienste Chat/Code/Bild, neue und eigene Modelle,
+  Verträge, Bots Aurelia AI + Quantenfuchs, 7 neue Ereignisse, Balancing, Abnahme (Abschnitt 6).
+  **Offen:** Test durch den User, dann „führe die Branches zusammen“.
 
 ---
 
@@ -340,7 +343,7 @@ Schwierigkeitsstufen unterscheiden sich für den Spieler nur mäßig (ein Bot) �
   E2 zusätzlich +20 % Rechenleistung (Konzept nennt nur VRAM −40 %, Qualität −2).
 - Firmenwert im Runner: Hardware-Restwert 50 % der Anschaffung.
 
-### M4: Phase 2, Wachstum (in Arbeit, Branch `m4-wachstum`)
+### M4: Phase 2, Wachstum (fertig 2026-12-07, Branch `m4-wachstum`, wartet auf Test des Users)
 **Plan mit dem User abgestimmt (2026-12-06, alle Defaults + Ergänzung):**
 - Zwei Teile: **A** (Phasen, Firmenwert, Kredite/Bankrott, Mitarbeiter, Standorte/Umzug, Colocation,
   Baupläne) → Rückmeldung an den User → **B** (Modelle/Dienste, Forschung Phase 2 + eigenes Modell,
@@ -379,6 +382,54 @@ Browser-Test `tools/e2e/m4-colo.mjs` (mit `seed-phase2.ts`) deckt alles ab. Anna
 - Phase-1-Pacing unverändert seit M3: Headless (Seed 1, normal, 0,90 €, `--days 300`) Garage
   ausgereizt an Tag 240 mit `--bots 1` (1,6 h), Tag 184 ohne Bot. Hinweis: `--days 120` ist zu
   kurz für den Meilenstein.
+
+**Stand Teil B (fertig, 2026-12-07):** B6 Dienste/Modelle (498617d, Schema v10), B7 Forschung Phase 2
++ eigene Modelle (b28fad6, v11), B8 Verträge (0085316, v12), B9 Bots + Bot-Anzahl (4e9f6fd),
+B10 Ereignisse (6663bce), B11 Referenzspieler Phase 2 + Balancing (e78ed96), Abnahme + Doku danach.
+- **Dienste** (`customers.yaml` `services`): `chat`, `code`, `image`, je eigener Preis, eigene
+  Kapazität, Märkte pro „Kundengruppe/Dienst“ (Schlüssel z. B. `startup/code`). Ein Server bedient
+  genau einen Dienst (`server.service`, sonst der Dienst seines Modells). Textmodelle können Code
+  mit `other_service_penalty` (10) Qualitätsabzug. Code und Bild ab Phase 2.
+- **Kundengruppen:** Hobby (Chat), Startups (Chat + Code), KMU (Chat 8 + Code 4, ab Phase 2),
+  Kreativbranche (Bild 3 × 1000 Bilder/h, Referenzpreis 4 €, ab Phase 2).
+- **Modelle:** Kiwi-3B, Kiwi-8B, Fjord-14B (Phase 2), Pinsel-Diffusion 2 (Phase 2); Releases im
+  Spiel (Ereignis #16, `available_from_day`): Fjord-Coder-14B (Tag 300), Pinsel-XL (380),
+  Strom-32B (460); jedes hebt die Referenzqualität seines Dienstes (`market_quality_shift`).
+  Beim Einschalten wird das beste verfügbare Chatmodell gewählt.
+- **Forschung Phase 2** (`from_phase: 2`): M2 Datenpipeline, M3 Eigenes Modell 7B (Training,
+  1.500 FP, 12 Tage, 250.000 CE-h, 150.000 Daten), M7 Bildmodell, E3 4-bit, E4 KV-Caching,
+  R2 Klimatisierung, R8 DDoS-Schutz, B1 SLA-Verträge, B3 Marktanalyse. **[Annahme] R8 statt R3
+  Notstrom**, weil Stromausfälle (#6) erst in M5 kommen. Eigene Modelle (`models.yaml` `own`):
+  exklusiv, Qualität zufällig zwischen min/max, Name mit Firmenname, erhöhen den Firmenwert
+  (60.000 / 40.000 €).
+- **Verträge** (`contracts.yaml`, Reiter „Verträge“): Angebote ab Phase 2 nach B1 (Dienst-SLA) bzw.
+  M1 (Training für Firmenkunden), im Schnitt alle 5 Tage, mit Vertrieb öfter. Dienst-Verträge
+  reservieren Kapazität (vor dem Markt bedient), Gebühr pro Stunde, Strafe + Ruf −2 je verfehltem
+  Tag; Training zahlt bei Fertigstellung, Strafe nach Frist. Kündigen kostet 10 Tagesgebühren.
+- **Bots** (`bots.yaml`): BilligByte, Aurelia AI (Premium, folgt keinen Konkurrenzpreisen),
+  Quantenfuchs Labs (Forschung, eigene Modelle). Gemeinsame Logik `companyStep` in `bots.ts`
+  (auch für den Referenzspieler in Phase 2): Wartung über alle Standorte, Modell/Dienst nach
+  gewünschtem Mix, Colocation wenn die Garage voll ist, Personal nur wenn der Wochengewinn es
+  trägt, Kredit bei Minus. Preisuntergrenze `min_price_mul` je Persönlichkeit und höchstens
+  −10 %/+15 % pro Entscheidung (sonst Preisspirale zwischen Bots). Bot-Anzahl 1–3 (Default 2).
+- **Ereignisse:** #5 `gpu_defect`, #8 `ddos`, #9 `data_leak`, #10 `viral_hype`, #11 `rush_order`,
+  #15 `researcher_leaves`, #18 `price_war` (wählt beim Start einen Bot, Platzhalter `{rival}`).
+  Neue Effekte `part_cost`, `contract`, `staff`, `rival_campaign`, `own_model`; Variablen
+  `company.phase`, `company.bots`, `staff.<rolle>`.
+- **Balancing** (Headless, Referenzspieler, Normal): Phase 2 beginnt bei Garage voll oder
+  Firmenwert 300.000 € (vorher 150.000 €, das kam schon nach 0,7 h). Phase 1 ~2,1 h mit 2 Bots,
+  Phase 2 bis 2 Mio. € Firmenwert ~3,8 h (1 Bot 3,4 h, 3 Bots 4,4 h). Leicht schneller, Schwer und
+  Brutal erreichen 2 Mio. in 1000 Tagen nicht. Preis-Plateau 0,90–1,20 €; Dumping (0,60 €) füllt
+  die Garage schnell, verliert in Phase 2 aber Geld (Gehälter, Miete). Alle Bots überleben auf
+  allen Stufen.
+- **Behoben nebenbei:** Preisfeld `step=0.05` lehnte Preise wie 0,90 € ab (seit M2); insolvente
+  Firmen zahlten weiter Miete/Gehälter; `e2e.mjs` war seit M2 veraltet (Spielstandliste).
+- **Abnahme 2026-12-07:** 121 Vitest-Tests, Typecheck sauber. Browser-Tests `e2e`, `play`, `fuse`,
+  `m3-events`, `m4-colo`, `m4-build-events`, `m4-services`, `m4-contracts`, `perf` gegen den
+  gebauten Server, dazu `play`, `m4-colo`, `m4-services`, `m4-contracts`, `perf` gegen den
+  Docker-Container: alle ohne Konsolenfehler. 56 FPS bei CPU ×4 in 1080p, 12 Draw-Calls.
+- **Offene Annahmen für den Test des Users:** alle Preise/Werte in den YAML-Dateien, R8 statt R3,
+  Phase-2-Schwelle 300.000 €, Bau-Ereignis-Häufigkeit, die M3-Annahmen (0,5 FP/h usw.).
 
 **Vor jedem Meilenstein:** kurz den Plan mit dem User abstimmen, wenn etwas vom Konzept abweicht.
 
@@ -506,6 +557,19 @@ Browser-Test `tools/e2e/m4-colo.mjs` (mit `seed-phase2.ts`) deckt alles ab. Anna
 - Test-Server mit `Stop-Process -Force` beenden heißt: kein letztes Speichern (Autosave nur alle
   60 s). Für Speicher-Tests SIGTERM bzw. `docker compose stop` nutzen.
 - Dauer-Animationen (Rauch) laufen nur solange nötig und mit max. 30 FPS; sonst Render-on-Demand.
+- **Browser-Tests (M4):** Login-Ratenbegrenzung 10 pro 10 min und IP. Bei vielen Testläufen den
+  Server zwischen den Blöcken neu starten (der Zähler liegt im Speicher). Svelte 5 hängt `oninput`
+  per Delegation an: im Test `new Event('input', { bubbles: true })`. Reguläre Ausdrücke in
+  Template-Strings von `p.eval` brauchen `\\n` statt `\n` (sonst echter Zeilenumbruch). Sichtbares Chrome im
+  Hintergrund pausiert `requestAnimationFrame`; `cdp.mjs` startet deshalb mit
+  `--disable-backgrounding-occluded-windows` u. a.
+- **Phase-2-Testwelten:** `DATA_DIR=… npx tsx tools/e2e/seed-phase2.ts <user> [contracts]` bei
+  gestopptem Server bzw. Container (für Docker: `docker compose stop`, Seed gegen `./data`, `start`).
+- **Bash-Werkzeug und Backslashes:** In Heredocs/`sed`/`perl` gehen doppelte Backslashes
+  verloren. Für Escapes in Dateien das Edit-Werkzeug nehmen.
+- **Balancing:** Der Headless-Runner zeigt die Phase-2-Meilensteine erst nach genügend Tagen
+  (`--days 900` und mehr). Bots im selben Markt unterbieten sich ohne Untergrenze bis auf die
+  Stromkosten; deshalb `min_price_mul` und Schrittbegrenzung.
 
 ### Ergebnisse der Schul-PC-Diagnose (M0)
 **Mindestsystem festgelegt → [`docs/MINDESTSYSTEM.md`](docs/MINDESTSYSTEM.md)** (verbindlich).

@@ -3,7 +3,7 @@
 > Browserbasiertes Semi-3D-Tycoon-Spiel: Man baut eine KI-Firma auf, betreibt Rechenzentren,
 > forscht an eigenen Modellen und produziert im Late Game eigene Hardware, im Wettbewerb mit Bot-Firmen.
 
-**Stand:** 2026-12-06 · **Status:** M0–M3 umgesetzt (Phase 1 spielbar), weiter mit M4
+**Stand:** 2026-12-07 · **Status:** M0–M4 umgesetzt (Phase 1 und 2 spielbar), M4 wartet auf den Test
 
 **Legende:**
 - **[Entscheidung]**: von dir in der Fragerunde festgelegt.
@@ -557,7 +557,7 @@ Standortgröße); neue Inhalte werden schrittweise eingeblendet. Grobe Zielzeite
 |---|---|---|---|
 | **0 Neues Spiel** | – | Firmenname, Slot, privat/geteilt, Schwierigkeit, Anzahl Bots (1–5), Siegbedingungen | 2 min |
 | **1 Garage** | Start | 1 Raum, 1 Rack, Komponenten einbauen, Kiwi-8B als Chatbot-API, Hobby- und Startup-Kunden, Events: Sicherung, Lüfter | 1–2 h |
-| **2 Wachstum** | Firmenwert ≥ 150 k € *oder* Garage voll | Colocation bzw. kleine Halle mieten, USV, Klimaanlage, Mitarbeiter, Fine-Tuning, erstes eigenes Modell, Bild- und Code-Services, SLA-Verträge, Bots als spürbare Konkurrenz | 3–6 h |
+| **2 Wachstum** | Firmenwert ≥ 300 k € *oder* Garage voll | Colocation bzw. kleine Halle mieten, USV, Klimaanlage, Mitarbeiter, Fine-Tuning, erstes eigenes Modell, Bild- und Code-Services, SLA-Verträge, Bots als spürbare Konkurrenz | 3–6 h |
 | **3 Expansion** | Forschung „RZ-Planung“ + Firmenwert ≥ 2 Mio. € | Eigene RZ in Regionen, Standortwahl, große Modelle, Hardware-Knappheit, größere Events | 6–12 h |
 | **4 Late Game** | Hardware-Design-Zweig | Chip-Design, Fabriken, Produktionsketten, Hardware an Bots verkaufen/verweigern, Übernahmen | 5–10 h |
 | **5 Endgame** | Siegbedingung erfüllt | Sieg-Bildschirm, Bestenliste, Endlos-Modus | – |
@@ -1181,6 +1181,14 @@ Größen: **S** ≈ wenige Sessions · **M** ≈ 1–2 Wochen Teilzeit · **L** 
 - Services: Bild, Code, Training für Firmenkunden. SLA-Verträge, Großkunden.
 - Bots: Aurelia AI, Quantenfuchs; vollständige Schwierigkeitsstufen; Bot-Boni-Ansicht.
 - Events #5, #8–#11, #15, #16, #18. Kredite, Bankrott.
+
+> **Umgesetzt 2026-12-07** (Abweichungen): keine Halle (M5), stattdessen Colocation-Anbieter.
+> Baupläne mit automatischem Zusammenbau durch Techniker (6 h pro Server) und Bau-Ereignissen
+> (Garantiefall, technische Probleme, Techniker krank; Wunsch des Users). Dienste Chat, Code, Bild
+> mit eigenen Preisen; Kundengruppen KMU und Kreativbranche. Forschung R8 DDoS-Schutz statt R3
+> Notstrom (Stromausfälle erst M5). Phase 2 beginnt bei Garage voll oder Firmenwert 300 k€
+> (statt 150 k€). Bot-Anzahl 1–3 (Default 2), bis 5 in M5. Balancing: Phase 2 bis 2 Mio. €
+> Firmenwert ~4 h bei 1× (Normal, 2 Bots).
 
 ### M5: Phase 3, Expansion (L)
 - Weltkarte (SVG), Regionen, eigene Rechenzentren bauen, Lastverteilung zwischen Standorten.

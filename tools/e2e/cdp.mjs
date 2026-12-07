@@ -15,6 +15,10 @@ export async function launch({ port = 9334, headless = false } = {}) {
     '--no-first-run',
     '--no-default-browser-check',
     '--window-size=1400,900',
+    // Keep rendering when the window is hidden behind others (frame timing in perf.mjs).
+    '--disable-backgrounding-occluded-windows',
+    '--disable-renderer-backgrounding',
+    '--disable-background-timer-throttling',
     'about:blank',
   ];
   if (headless) args.unshift('--headless=new');

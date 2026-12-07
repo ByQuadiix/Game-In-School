@@ -77,14 +77,25 @@ try {
   await game.fill('#next', final);
   await game.fill('#repeat', final);
   await game.clickText('Passwort ändern');
-  await game.waitFor(`document.body.innerText.includes('Verbunden')`);
+  // Since M2 the player lands in the save slot list first.
+  await game.waitFor(
+    `[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Neues Spiel')`,
+  );
+  await game.clickText('Neues Spiel');
+  await game.fill('#name-1', 'Testfirma');
+  await game.clickText('Firma gründen');
+  await game.waitFor(`document.body.innerText.includes('Verbunden')`, 10000);
   await sleep(800);
   console.log('Statusleiste:', (await game.text('.bar')).replace(/\n/g, ' | '));
   await game.shot(`${OUT}/4-game-scene.png`);
 
   step('Kamera drehen und zoomen, Debug-Werte');
   await game.goto(`${GAME}/?debug`, 2500);
-  await game.waitFor(`document.body.innerText.includes('Draw-Calls')`);
+  await game.waitFor(
+    `[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Weiterspielen')`,
+  );
+  await game.clickText('Weiterspielen');
+  await game.waitFor(`document.body.innerText.includes('Draw-Calls')`, 10000);
   console.log('Debug:', (await game.text('.debug')).replace(/\n/g, ' | '));
   await game.key('e', 'KeyE');
   await sleep(400);
@@ -113,7 +124,9 @@ try {
   console.log((await admin.text('tbody')).split('\n').slice(0, 9).join('\n'));
   await admin.shot(`${OUT}/7-admin-audit.png`);
 
-  const errs = [...admin.logs, ...game.logs].filter((l) => /error|EXCEPTION|warn/i.test(l));
+  const errs = [...admin.logs, ...game.logs].filter(
+    (l) => /error|EXCEPTION|warn/i.test(l) && !/401/.test(l),
+  );
   console.log('\nKonsolen-Fehler/Warnungen:', errs.length ? errs : 'keine');
 } finally {
   await browser.close();

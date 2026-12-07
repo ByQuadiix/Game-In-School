@@ -4,9 +4,11 @@ Browserbasiertes Semi-3D-Tycoon-Spiel: eine KI-Firma aufbauen, Rechenzentren bet
 gegen Bot-Firmen antreten. Konzept: [`CONCEPT.md`](CONCEPT.md). Hinweise für Entwickler und Agents:
 [`CLAUDE.md`](CLAUDE.md).
 
-**Stand:** Meilenstein M3 (MVP, Phase 1 spielbar): Garage mit Servern in 3D, Kunden, Preise,
-Forschung, Ereignisse, Garagen-Ausbau und der Konkurrent BilligByte. Phase 1 dauert bei 1× etwa
-1,5 Stunden, bis die Garage ausgereizt ist; der Umzug (Phase 2) folgt mit M4.
+**Stand:** Meilenstein M4 (Phase 2 „Wachstum“): nach der Garage (Phase 1, ~2 h bei 1×) Racks in
+fremden Rechenzentren mieten (Colocation), Server umziehen, Personal, Baupläne mit automatischem
+Zusammenbau, Kredite und Insolvenz, Dienste Chat, Code und Bild mit eigenen Preisen, neue Modelle
+und eigene trainierte Modelle, Verträge mit Großkunden, drei Bot-Persönlichkeiten (1–3 pro Spiel)
+und neue Ereignisse. Phase 2 dauert bei 1× etwa 4 Stunden bis zu einem Firmenwert von 2 Mio. €.
 
 ---
 
@@ -135,9 +137,10 @@ npm test             # Vitest (Server, shared)
 npm run typecheck    # TypeScript + svelte-check
 npm run build        # client/dist, admin/dist, server/dist
 npm run cli -w server -- admin create root   # CLI ohne Docker (Daten in ./data)
-npm run sim -- --days 300 --bots 1           # Headless-Balancing: Referenzspieler (+ Bots), Firmenwert,
-                                             # Tag „Garage ausgereizt“; optional --price, --difficulty,
-                                             # --seed, --out tage.csv, --config ./config-overrides
+npm run sim -- --days 900 --bots 2           # Headless-Balancing: Referenzspieler (+ Bots), Firmenwert,
+                                             # Tag „Garage ausgereizt“, Meilensteine Phase 2, Umsatz je
+                                             # Dienst; optional --price, --difficulty, --seed,
+                                             # --out tage.csv, --config ./config-overrides
 ```
 
 `npm run dev` startet den Server mit `tsx watch` und beide Oberflächen mit Vite (inklusive Proxy für
