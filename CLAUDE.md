@@ -499,6 +499,20 @@ A3 eigene Rechenzentren (f9f8ecc), A4 Latenz (9524a6a). Browser-Test `tools/e2e/
   `m4-colo`, `m4-build-events`, `m4-services`, `m4-contracts`, `m5-map`, `perf` gegen den gebauten
   Server; `play`, `m5-map`, `perf` (Garage und große Halle) gegen Docker. Keine Konsolenfehler.
 
+### M6: Siege, Bestenliste, Feinschliff (in Arbeit, Branch `m6-siege`)
+**Plan mit dem User abgestimmt (2026-12-07, alle Defaults, aber in zwei Teilen):**
+- **Teil A** (klein, wegen Nutzungslimit): Siegbedingungen Marktführer / Monopol / Technologie /
+  Endlos im Neues-Spiel-Dialog, Fortschritt in der Übersicht, Sieg-Bildschirm, danach Endlos.
+  Monopol in Teil A nur über Insolvenz aller Bots (Übernahmen kommen in B).
+- **Teil B:** Übernahmen (B4; eigener Firmenwert ≥ 2× Bot, Preis = Bot-Firmenwert × 1,3; Bots
+  übernehmen keine Spieler), Bestenliste (ein Eintrag pro Welt + pro Sieg, Anzeigename +
+  Firmenname, Punktzahl nach Konzept), Saisons (Admin setzt zurück, alte bleiben einsehbar),
+  Balancing-Runde (Schwierigkeit in Phase 2/3, Siegbedingungen erreichbar), Tipps/Erste Schritte
+  für Phase 2/3, Qualitätsstufen für große Hallen, Abnahme, Admin-Knopf „Sieg auslösen“.
+- Marktführer-Schwelle wird gemessen und in YAML gesetzt (Konzept 60 % ist mit den Anbietern
+  außerhalb des Spiels kaum erreichbar). Technologie ohne Video (Chat, Code, Bild).
+- Alte Spielstände bekommen „Endlos“. Branch `m6-siege`, Push nach jedem Schritt, kein PR.
+
 **Vor jedem Meilenstein:** kurz den Plan mit dem User abstimmen, wenn etwas vom Konzept abweicht.
 
 ---
