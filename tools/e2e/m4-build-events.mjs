@@ -71,11 +71,19 @@ try {
   console.log('Hinweis:', await p.eval(`document.querySelector('.box .small')?.innerText`));
 
   step('Warten, bis die Teile da sind (48 h)');
-  await p.eval(speed('4×'));
-  await p.waitFor(
-    `document.querySelector('.orders')?.innerText.includes('im Bau') ?? false`,
-    40000,
-  );
+  // Random events may pop up meanwhile and slow the game: answer them (last option).
+  for (
+    let i = 0;
+    i < 120 &&
+    !(await p.eval(`document.querySelector('.orders')?.innerText.includes('im Bau') ?? false`));
+    i++
+  ) {
+    await p.eval(
+      `(() => { const d = document.querySelector('[role=alertdialog]'); if (d) { const bs = d.querySelectorAll('button.option:not([disabled])'); bs[bs.length - 1]?.click(); } })()`,
+    );
+    await p.eval(speed('4×'));
+    await sleep(500);
+  }
   await p.eval(speed('Pause'));
   console.log('Auftrag:', await p.eval(`document.querySelector('.orders').innerText`));
 
