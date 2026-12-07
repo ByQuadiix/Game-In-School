@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { MeResponse } from '@ki-firma/shared';
-  import type { Speed } from '@ki-firma/shared/sim';
+  import { serverStats, siteSpec, wallPowerW, type Speed } from '@ki-firma/shared/sim';
   import type { Game } from '../lib/game.svelte.ts';
   import { eur, gameTime, logNames, logText, PHASE_NAME, VICTORY_NAME } from '../lib/texts.ts';
   import EventDialog from './EventDialog.svelte';
@@ -85,6 +85,38 @@
         ? 'hall'
         : 'garage',
   );
+  // Power nearly used up in an own site and a bigger connection can be built: point the player
+  // to the upgrade (playtest 2026-12-07: players did not find the garage upgrades).
+  let powerHintClosed = $state(false);
+  const powerHint = $derived.by(() => {
+    if (powerHintClosed) return null;
+    const cat = game.joined!.catalog;
+    for (const st of company.sites) {
+      const def = cat.site(st.type);
+      if (def.kind !== 'own' || (st.readyAt ?? 0) > view.tick) continue;
+      const spec = siteSpec(st, cat);
+      // All installed servers at full load (also those switched off, e.g. after a blown fuse),
+      // plus one more of the same size: does it still fit into the connection?
+      const idle = cat.config.economy.server_rules.idle_power_ratio;
+      const loads = st.racks
+        .flatMap((r) => r.servers)
+        .map((x) => serverStats(x, cat))
+        .filter((x) => !x.problems.length)
+        .map((x) => (wallPowerW(x, 1, idle) * spec.pue) / 1000);
+      if (!loads.length) continue;
+      const installed = loads.reduce((a, b) => a + b, 0);
+      if (installed + Math.max(...loads) <= spec.powerKw) continue;
+      const up = def.upgrades.find(
+        (u) =>
+          (u.set?.power_capacity_kw ?? 0) > spec.powerKw &&
+          !st.upgrades.includes(u.id) &&
+          !st.pendingUpgrades.some((p) => p.id === u.id) &&
+          (!u.requires_upgrade || st.upgrades.includes(u.requires_upgrade)),
+      );
+      if (up) return { site: st, def, up, kw: spec.powerKw };
+    }
+    return null;
+  });
   // A blown fuse anywhere (only own sites have fuses).
   const fuseSite = $derived(company.sites.find((x) => x.fuseBlown) ?? null);
   const fuseCost = $derived(
@@ -392,6 +424,33 @@
             <button class="btn primary" onclick={() => game.leave()}>Zu den Spielständen</button>
           </div>
         </div>
+      {:else if powerHint && !fuseSite}
+        <div class="panel minus power-hint" role="status">
+          <span>
+            <strong>Der Strom wird knapp:</strong>
+            {powerHint.def.name} schafft {powerHint.kw} kW. Mehr Server brauchen einen Ausbau: {powerHint
+              .up.name} ({eur(powerHint.up.cost)}).
+          </span>
+          <button
+            class="link"
+            onclick={() => {
+              siteId = powerHint.site.id;
+              tab = 'servers';
+              setTimeout(() =>
+                document.getElementById('upgrades')?.scrollIntoView({ behavior: 'smooth' }),
+              );
+            }}
+          >
+            Zum Ausbau
+          </button>
+          <button
+            class="link"
+            aria-label="Hinweis schließen"
+            onclick={() => (powerHintClosed = true)}
+          >
+            ×
+          </button>
+        </div>
       {:else if company.money < 0}
         {@const daysLeft =
           game.joined!.config.economy.bankruptcy.days_negative - company.negativeDays}
@@ -413,7 +472,7 @@
           </p>
           <p class="muted">
             Die Server brauchen bei Volllast mehr Strom, als der Anschluss liefert. Schalte danach
-            nicht wieder alle ein.
+            nicht wieder alle ein, oder baue einen stärkeren Anschluss (Reiter Server, „ausbauen“).
           </p>
           <button class="btn primary" onclick={replaceFuse} disabled={replacing}>
             Sicherung ersetzen ({eur(fuseCost)})
@@ -752,6 +811,10 @@ Pixelratio {scene?.renderer.getPixelRatio().toFixed(2)}</pre>
     border: 1px solid var(--panel-edge);
     border-radius: 999px;
     color: var(--ink-soft);
+  }
+  .power-hint {
+    border-left-color: var(--warn);
+    max-width: 560px;
   }
   .minus {
     position: absolute;

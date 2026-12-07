@@ -62,6 +62,29 @@ nodes:
     duration_days: 2
     requires: []
     effects: []
+  # Phase 1 (playtest 2026-12-07: more to do in the garage).
+  - id: B5
+    branch: business
+    name: Entwickler-Dokumentation
+    description: Gute Anleitungen und Beispiele. Kunden finden euch etwas attraktiver (+8 %).
+    tier: 1
+    kind: research
+    cost_fp: 50
+    duration_days: 2
+    requires: []
+    effects:
+      - { type: modifier, target: attractiveness, op: mul, value: 1.08 }
+  - id: R9
+    branch: datacenter
+    name: Luftstrom-Planung
+    description: Server richtig ausrichten, Kabel ordnen. Die Räume bleiben 2 °C kühler.
+    tier: 1
+    kind: research
+    cost_fp: 40
+    duration_days: 1
+    requires: []
+    effects:
+      - { type: modifier, target: site_heat_c, op: add, value: -2 }
   - id: B0
     branch: business
     name: Colocation-Know-how

@@ -49,6 +49,9 @@ firm_value:
 # Phases (CONCEPT 5.10). Phase 2 starts when the garage is maxed out or at this company value.
 phases:
   phase2_firm_value: 300000
+  # Playtest 2026-12-07: who never upgrades the garage would stay in phase 1 forever.
+  # Phase 2 starts at the latest on this game day (~1 h at 1x).
+  phase2_max_day: 150
   # Phase 3 "Expansion" (M5): company value AND research R5 RZ-Planung.
   phase3_firm_value: 2000000
   phase3_research: R5

@@ -204,7 +204,7 @@
   </div>
 
   {#if upgrades.length}
-    <div class="box">
+    <div class="box" id="upgrades">
       <h3>{siteDef.name} ausbauen</h3>
       <ul class="upgrades">
         {#each upgrades as x (x.u.id)}

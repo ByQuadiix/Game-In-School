@@ -27,7 +27,7 @@ export interface DummyOptions {
 
 export const DEFAULT_DUMMY: DummyOptions = { price: 0.9, reserve: 1500, expandAt: 0.75 };
 
-const RESEARCH_ORDER = ['E1', 'R1', 'E2', 'R4', 'M1'];
+const RESEARCH_ORDER = ['E1', 'B5', 'R1', 'R9', 'E2', 'R4', 'M1'];
 
 /**
  * Phase 2: an average player's strategy as a "personality" for the shared decision logic

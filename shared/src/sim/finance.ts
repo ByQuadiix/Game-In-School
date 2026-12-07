@@ -97,7 +97,9 @@ export function financeEndOfDay(
 
   if (
     c.phase < 2 &&
-    (c.milestones.includes('garage_full') || c.firmValue >= eco.phases.phase2_firm_value)
+    (c.milestones.includes('garage_full') ||
+      c.firmValue >= eco.phases.phase2_firm_value ||
+      state.tick >= eco.phases.phase2_max_day * 24)
   ) {
     c.phase = 2;
     c.log.push({ tick: state.tick, code: 'phase_reached', params: { phase: 2 } });

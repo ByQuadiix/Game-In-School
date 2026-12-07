@@ -521,6 +521,15 @@ Spieleransicht enthält jetzt `status` (insolvent, öffentlich). [Annahme] Markt
 360 Tage, Technologie 90 % des Forschungsbaums (`economy.yaml` `victory`), Werte in Teil B prüfen.
 143 Tests, `play.mjs` und Ziele-Kasten im Browser geprüft. **Weiter mit Teil B.**
 
+**Playtest-Korrektur (2026-12-07, vom User bestätigt):** Der User hing nach ~2 min mit vollen 3 kW
+bis Tag 500 in Phase 1 (Garage nie ausgebaut; Phase 2 kam nur über „Garage ausgereizt“ oder
+300.000 € Firmenwert, ohne Ausbau unerreichbar). Behoben: Hinweis-Banner „Der Strom wird knapp“
+mit Sprung zum Ausbau (sobald ein weiterer Server nicht mehr in den Anschluss passt), Hinweis in
+der Sicherungsmeldung, Phase 2 spätestens an Spieltag 150 (`phase2_max_day`, ~1 h), Garagen-
+Ausbauten günstiger (1.000 / 2.500 / 1.800 / 500 €), neue Phase-1-Forschung B5 Entwickler-Doku
+(Attraktivität +8 %) und R9 Luftstrom-Planung (−2 °C). Headless: Phase 2 an Tag ~151 mit und ohne
+Ausbau (Garage voll Tag ~154).
+
 **Vor jedem Meilenstein:** kurz den Plan mit dem User abstimmen, wenn etwas vom Konzept abweicht.
 
 ---

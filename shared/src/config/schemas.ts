@@ -41,6 +41,8 @@ export const EconomyConfig = z
     phases: z
       .object({
         phase2_firm_value: pos,
+        /** Phase 2 at the latest on this game day (fallback for players who never upgrade). */
+        phase2_max_day: pos.default(150),
         /** Phase 3 (M5): this company value and the research below. */
         phase3_firm_value: pos.default(2_000_000),
         phase3_research: z.string().default('R5'),

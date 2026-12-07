@@ -496,3 +496,13 @@ describe('build order events', () => {
     ).toBe(true);
   });
 });
+
+describe('phase 2 fallback (playtest 2026-12-07)', () => {
+  it('starts phase 2 at the latest on phase2_max_day, even without upgrades', () => {
+    const { s, c } = world();
+    run(s, (base.economy.phases.phase2_max_day - 1) * 24);
+    expect(c.phase).toBe(1);
+    run(s, 48);
+    expect(c.phase).toBe(2);
+  });
+});
