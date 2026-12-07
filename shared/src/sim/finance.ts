@@ -100,6 +100,16 @@ export function financeEndOfDay(
     c.log.push({ tick: state.tick, code: 'phase_reached', params: { phase: 2 } });
     alerts.push({ companyId: c.id, code: 'phase' });
   }
+  // Phase 3 (M5): company value and the research "RZ-Planung" (CONCEPT 5.10).
+  if (
+    c.phase === 2 &&
+    c.firmValue >= eco.phases.phase3_firm_value &&
+    c.research.completed.includes(eco.phases.phase3_research)
+  ) {
+    c.phase = 3;
+    c.log.push({ tick: state.tick, code: 'phase_reached', params: { phase: 3 } });
+    alerts.push({ companyId: c.id, code: 'phase' });
+  }
 
   if (c.status !== 'active') return alerts;
   if (c.money < 0) {

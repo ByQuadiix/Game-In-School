@@ -432,6 +432,18 @@ B10 Ereignisse (6663bce), B11 Referenzspieler Phase 2 + Balancing (e78ed96), Abn
   M4-Annahmen (Werte in den YAML-Dateien, R8 statt R3, Phase-2-Schwelle 300.000 €, Bau-Ereignisse,
   0,5 FP/h). Der User testet M4 parallel; M5 baut auf `m4-wachstum` auf (Branch `m5-expansion`).
 
+### M5: Phase 3, Expansion (in Arbeit, Branch `m5-expansion`)
+**Plan mit dem User abgestimmt (2026-12-07, alle Defaults):**
+- Zwei Teile: **A** (1 Einstieg Phase 3 + Stromausfall #6, R3, R7; 2 Weltkarte mit 7 Regionen;
+  3 eigenes Rechenzentrum; 4 Latenz/Lastverteilung) → Rückmeldung → **B** (5 Hardware-Markt +
+  #12, #13; 6 große Modelle, eigenes 30B, Enterprise; 7 Bots Titan Compute, Grünwerk KI,
+  Kopierwerk, bis 5 Bots; 8 Ereignisse #7, #14, #17; 9 Balancing Phase 3 + Abnahme).
+- Eigenes RZ: feste Hallengrößen S/M/L mit Ausbaustufen (kein freies Kachel-Bauen).
+- Colocation bleibt, Anbieter je Region. 7 fiktive Regionen, Kunden nach festem Schlüssel verteilt.
+- Latenz spürbar, nicht dominant (~10–20 % weniger Attraktivität bei fernen Standorten).
+- Ziel Phase 3 ~6–8 h bei 1×, gemessen bis zu einer Firmenwert-Schwelle für Phase 4 (~25 Mio. €).
+- Bots bis 5 wählbar, Standard 2. Branch `m5-expansion`, Push nach jedem Schritt, kein PR.
+
 **Vor jedem Meilenstein:** kurz den Plan mit dem User abstimmen, wenn etwas vom Konzept abweicht.
 
 ---

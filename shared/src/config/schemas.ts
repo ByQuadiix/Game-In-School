@@ -37,7 +37,14 @@ export const EconomyConfig = z
     firm_value: z
       .object({ profit_years: nonneg, depreciation_years: pos, min_residual: share })
       .strict(),
-    phases: z.object({ phase2_firm_value: pos }).strict(),
+    phases: z
+      .object({
+        phase2_firm_value: pos,
+        /** Phase 3 (M5): this company value and the research below. */
+        phase3_firm_value: pos.default(2_000_000),
+        phase3_research: z.string().default('R5'),
+      })
+      .strict(),
     loans: z
       .object({
         limit_share_of_firm_value: nonneg,
@@ -334,7 +341,13 @@ export const EventsConfig = z
           text: z.string(),
           scope: z.enum(['company', 'site', 'server', 'build']),
           trigger: z
-            .object({ condition: expr, chance_per_day: share, cooldown_days: nonneg })
+            .object({
+              condition: expr,
+              chance_per_day: share,
+              /** Optional factor on the chance, a formula like the condition (e.g. site.grid_risk). */
+              chance_mul: expr.optional(),
+              cooldown_days: nonneg,
+            })
             .strict(),
           prevented_by: z
             .array(
@@ -482,7 +495,19 @@ export const SitesConfig = z
 
 export const RegionsConfig = z
   .object({
-    regions: z.array(z.object({ id, name: z.string(), power_price_per_kwh: pos }).strict()).min(1),
+    regions: z
+      .array(
+        z
+          .object({
+            id,
+            name: z.string(),
+            power_price_per_kwh: pos,
+            /** Chance factor for power outages (event #6). */
+            grid_risk: nonneg.default(1),
+          })
+          .strict(),
+      )
+      .min(1),
   })
   .strict();
 

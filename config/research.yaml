@@ -1,5 +1,6 @@
 # Research tree (CONCEPT 6). M3: M1, E1, E2, R1, R4. M4: B0 (colocation, user decision) and the
-# phase-2 nodes M2, M3, M7, E3, E4, R2, R8, B1, B3 (from_phase 2).
+# phase-2 nodes M2, M3, M7, E3, E4, R2, R8, B1, B3 (from_phase 2). M5: R3, R5 (entry to phase 3),
+# R7 and the phase-3 nodes.
 # kind: research (FP + minimum duration) or training (also needs CE hours and data points).
 # Effects use the same effect types as events (permanent modifiers here).
 # [Annahme] Costs and effects are starting values for balancing.
@@ -187,4 +188,41 @@ nodes:
     duration_days: 3
     from_phase: 2
     requires: []
+    effects: []
+
+  # Phase 3 (M5). R5 opens phase 3 together with a company value of 2 Mio. EUR (economy.yaml).
+  - id: R3
+    branch: datacenter
+    name: Notstrom-Diesel
+    description: Diesel-Generatoren für eigene Standorte. Längere Stromausfälle werden überbrückt.
+    tier: 2
+    kind: research
+    cost_fp: 200
+    duration_days: 3
+    from_phase: 2
+    requires: [R1]
+    effects: []
+  - id: R5
+    branch: datacenter
+    name: RZ-Planung
+    description: >-
+      Grundstücke, Genehmigungen, Stromtrassen. Nötig für eigene Rechenzentren; zusammen mit
+      2 Mio. € Firmenwert beginnt Phase 3.
+    tier: 3
+    kind: research
+    cost_fp: 900
+    duration_days: 8
+    from_phase: 2
+    requires: [R2, R4]
+    effects: []
+  - id: R7
+    branch: datacenter
+    name: Geo-Redundanz
+    description: Dienste laufen an mehreren Standorten parallel. Ein Stromausfall legt euch kaum noch lahm.
+    tier: 4
+    kind: research
+    cost_fp: 1200
+    duration_days: 8
+    from_phase: 3
+    requires: [R5]
     effects: []

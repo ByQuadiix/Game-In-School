@@ -6,7 +6,9 @@
 #   site.load_ratio (full load / connection), site.temperature, site.servers_running, site.own (1 = own site),
 #   site.upgrade.<id> (1 = built), server.running, server.age_days, company.technicians,
 #   build.remaining, build.total (scope build), company.phase, company.bots,
-#   staff.<role> (researcher, technician, sales, support, security)
+#   staff.<role> (researcher, technician, sales, support, security), site.grid_risk (outage risk
+#   of the region; colocation providers x 0.2)
+# trigger.chance_mul: optional formula, multiplies the chance (e.g. site.grid_risk).
 # Scopes: company, site, server, build (a build order the technicians are assembling right now;
 #   it pauses while the event waits for an answer).
 # Effects: money, reputation, modifier, downtime, server_down, site_power, chance, retrigger,
@@ -465,3 +467,40 @@ events:
         description: Kostet nichts; einige Kunden wechseln.
         effects:
           - { type: rival_campaign, price_mul: 0.7, hours: 336 }
+
+  # Phase 2-4 (M5, CONCEPT 7.2 #6).
+  - id: power_outage
+    title: Stromausfall
+    text: >-
+      In der Gegend um {site} ist der Strom weg. Der Netzbetreiber spricht von einigen Stunden.
+    scope: site
+    trigger:
+      condition: company.phase >= 2 && site.servers_running > 0
+      chance_per_day: 0.006
+      chance_mul: site.grid_risk
+      cooldown_days: 15
+    prevented_by:
+      - { research: R7, chance_mul: 0.3 }
+    timer_hours: 2
+    default_option: [diesel, geo, wait]
+    options:
+      - id: diesel
+        label: Notstrom starten
+        description: Der Diesel springt an, die Server laufen weiter. Kraftstoff kostet.
+        requires: site.upgrade.diesel == 1 || site.own == 0
+        requires_text: Mit einem Notstromaggregat (Forschung R3) liefen die Server weiter.
+        cost: 400
+        effects: []
+      - id: geo
+        label: Last auf andere Standorte umleiten
+        description: Die anderen Standorte übernehmen; vier Stunden halbe Leistung hier.
+        requires: research.R7 == 1
+        requires_text: Mit Geo-Redundanz (R7) übernähmen andere Standorte.
+        effects:
+          - { type: modifier, target: site_ce, op: mul, value: 0.5, duration_hours: 4 }
+      - id: wait
+        label: Abwarten
+        description: Kostenlos. Sechs Stunden Ausfall, die Kunden merken es.
+        effects:
+          - { type: downtime, hours: 6 }
+          - { type: reputation, amount: -2 }

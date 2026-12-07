@@ -194,7 +194,7 @@ export const EXPR_VARIABLE_PATTERNS: RegExp[] = [
   /^staff\.(researcher|technician|sales|support|security)$/,
   /^time\.(day|hour)$/,
   /^research\.[A-Za-z0-9_]+$/,
-  /^site\.(load_ratio|temperature|servers_running|own)$/,
+  /^site\.(load_ratio|temperature|servers_running|own|grid_risk)$/,
   /^site\.upgrade\.[a-z0-9_]+$/,
   /^server\.(running|age_days)$/,
   /^build\.(remaining|total)$/,

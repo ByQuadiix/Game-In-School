@@ -66,6 +66,9 @@ export function eventVars(
         return siteMaxPowerW(site, cat) / 1000 / siteSpec(site, cat).powerKw;
       if (name === 'site.temperature') return site.temperatureC;
       if (name === 'site.own') return cat.site(site.type).kind === 'own' ? 1 : 0;
+      // Colocation providers have their own backup power: much less risk.
+      if (name === 'site.grid_risk')
+        return cat.region(site.regionId).grid_risk * (cat.site(site.type).kind === 'own' ? 1 : 0.2);
       if (name === 'site.servers_running')
         return site.racks.flatMap((r) => r.servers).filter(running).length;
       if (name.startsWith('site.upgrade.')) return site.upgrades.includes(name.slice(13)) ? 1 : 0;
@@ -263,6 +266,8 @@ export function eventsTick(state: WorldState, cat: Catalog): string[] {
         const vars = eventVars(state, c, cat, sc.site, sc.server, sc.order);
         if (!evalExpr(cond, vars)) continue;
         let p = (def.trigger.chance_per_day / HOURS_PER_DAY) * (level?.event_frequency_mul ?? 1);
+        if (def.trigger.chance_mul)
+          p *= Math.max(0, Number(evalExpr(compiled(def.trigger.chance_mul), vars)) || 0);
         for (const pb of def.prevented_by) {
           const has = pb.research
             ? c.research.completed.includes(pb.research)

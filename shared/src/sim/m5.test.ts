@@ -1,0 +1,117 @@
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { loadConfig } from '../config/index.ts';
+import type { GameConfig } from '../config/schemas.ts';
+import { applyAction, type Action } from './actions.ts';
+import { catalog } from './catalog.ts';
+import { createWorld } from './create.ts';
+import { forceEvent } from './events.ts';
+import { tick } from './tick.ts';
+import type { WorldState } from './types.ts';
+
+const base = loadConfig(resolve(import.meta.dirname, '../../../config')).config;
+const cat = catalog(base);
+const SET = ['chassis_2u', 'gpu_vx16', 'gpu_vx16', 'cpu_k8', 'ram_16', 'ssd_2', 'psu_1200'];
+
+function world(phase = 2) {
+  const s = createWorld(base, {
+    seed: 21,
+    difficulty: 'normal',
+    companies: [{ name: 'Spieler', controller: { kind: 'human', accountId: 1 } }],
+  });
+  const cid = Object.keys(s.companies)[0]!;
+  const c = s.companies[cid]!;
+  c.phase = phase;
+  c.money = 100_000;
+  return { s, cid, c };
+}
+const run = (s: WorldState, h: number, cfg: GameConfig = base) => {
+  for (let i = 0; i < h; i++) tick(s, cfg);
+};
+const act = (s: WorldState, cid: string, a: Action) => applyAction(s, cid, a, base);
+
+function withServer(phase = 2) {
+  const w = world(phase);
+  for (const p of SET) act(w.s, w.cid, { type: 'buyComponent', componentId: p, quantity: 1 });
+  run(w.s, 49);
+  const rack = w.c.sites[0]!.racks[0]!;
+  const ch = w.c.inventory.find((i) => i.componentId === 'chassis_2u')!;
+  act(w.s, w.cid, { type: 'assembleServer', chassisItemId: ch.id, rackId: rack.id });
+  const srv = rack.servers[0]!;
+  for (const it of [...w.c.inventory])
+    act(w.s, w.cid, { type: 'installPart', serverId: srv.id, itemId: it.id });
+  act(w.s, w.cid, { type: 'setServerPower', serverId: srv.id, on: true });
+  run(w.s, 2);
+  return { ...w, srv };
+}
+
+describe('phase 3', () => {
+  it('needs 2 Mio. company value and research R5', () => {
+    const { s, c } = world(2);
+    c.money = 3_000_000;
+    run(s, 24);
+    expect(c.phase).toBe(2); // value is there, R5 is missing
+    c.research.completed.push('R5');
+    run(s, 24);
+    expect(c.phase).toBe(3);
+    expect(c.log.some((l) => l.code === 'phase_reached' && l.params?.phase === 3)).toBe(true);
+  });
+
+  it('R7 only from phase 3, after R5', async () => {
+    const { researchState } = await import('./research.ts');
+    const { c } = world(2);
+    const r7 = base.research.nodes.find((n) => n.id === 'R7')!;
+    expect(researchState(c, r7)).toBe('phase');
+    c.phase = 3;
+    expect(researchState(c, r7)).toBe('locked');
+    c.research.completed.push('R5');
+    expect(researchState(c, r7)).toBe('available');
+  });
+});
+
+describe('power outage (#6)', () => {
+  it('waiting costs 6 h and reputation; the diesel option needs the upgrade (own site)', () => {
+    const { s, cid, c } = withServer();
+    expect(forceEvent(s, c, cat, 'power_outage')).toBe(true);
+    const ev = c.events.active!;
+    const pick = (optionId: string) =>
+      act(s, cid, { type: 'chooseEventOption', instanceId: ev.instanceId, optionId });
+    expect(pick('diesel')).toMatchObject({ code: 'option_locked' });
+    expect(pick('geo')).toMatchObject({ code: 'option_locked' });
+    const rep = c.reputation;
+    expect(pick('wait')).toEqual({ ok: true });
+    expect(c.reputation).toBe(rep - 2);
+    expect(c.modifiers.some((m) => m.target === 'site_ce' && m.value === 0)).toBe(true);
+    c.sites[0]!.upgrades.push('diesel');
+    c.events.cooldowns = {};
+    forceEvent(s, c, cat, 'power_outage');
+    const m = c.money;
+    expect(
+      act(s, cid, {
+        type: 'chooseEventOption',
+        instanceId: c.events.active!.instanceId,
+        optionId: 'diesel',
+      }),
+    ).toEqual({ ok: true });
+    expect(m - c.money).toBe(400);
+  });
+
+  it('happens more often in regions with a weak grid (chance_mul = site.grid_risk)', () => {
+    const count = (risk: number) => {
+      const cfg: GameConfig = structuredClone(base);
+      cfg.regions.regions[0]!.grid_risk = risk;
+      cfg.events.events = cfg.events.events
+        .filter((e) => e.id === 'power_outage')
+        .map((e) => ({ ...e, trigger: { ...e.trigger, cooldown_days: 0, chance_per_day: 0.2 } }));
+      const { s, c } = withServer();
+      let n = 0;
+      for (let d = 0; d < 120; d++) {
+        run(s, 24, cfg);
+        n = c.log.filter((l) => l.code === 'event_started').length;
+      }
+      return n;
+    };
+    expect(count(0)).toBe(0);
+    expect(count(3)).toBeGreaterThan(count(0.5));
+  });
+});

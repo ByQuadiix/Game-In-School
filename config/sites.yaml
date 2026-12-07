@@ -52,6 +52,12 @@ sites:
         cost: 1800
         install_hours: 24
         requires_research: R1
+      - id: diesel
+        name: Notstromaggregat
+        description: Ein kleiner Diesel-Generator. Hält die Server bei längeren Stromausfällen am Laufen.
+        cost: 3000
+        install_hours: 24
+        requires_research: R3
     thermal:
       ambient_c: 22
       heat_c_per_kw: 1.5 # room warms up by this per kW of load, even when cooled

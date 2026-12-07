@@ -3,3 +3,4 @@ regions:
   - id: heimatland
     name: Heimatland
     power_price_per_kwh: 0.30
+    grid_risk: 1
