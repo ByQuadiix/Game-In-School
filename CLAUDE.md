@@ -33,6 +33,10 @@ Arbeitsweise, Umgebung, Fallstricke und Konventionen.
   Umzug, Personal, Baupläne, Kredite/Insolvenz, Dienste Chat/Code/Bild, neue und eigene Modelle,
   Verträge, Bots Aurelia AI + Quantenfuchs, 7 neue Ereignisse, Balancing, Abnahme (Abschnitt 6).
   **Offen:** Test durch den User, dann „führe die Branches zusammen“.
+  **2026-12-07: M5 (Phase 3) fertig** auf Branch `m5-expansion` (baut auf `m4-wachstum` auf, noch
+  nicht auf `main`): Phase 3, Weltkarte mit 7 Regionen, eigene Rechenzentren S/M/L, Latenz,
+  Hardware-Knappheit, große und eigene 30B-Modelle, Enterprise, 6 Bot-Persönlichkeiten (bis 5 pro
+  Spiel), 6 neue Ereignisse, Boom-Kurve, Abnahme (Abschnitt 6). **Offen:** Test durch den User.
 
 ---
 
@@ -432,7 +436,7 @@ B10 Ereignisse (6663bce), B11 Referenzspieler Phase 2 + Balancing (e78ed96), Abn
   M4-Annahmen (Werte in den YAML-Dateien, R8 statt R3, Phase-2-Schwelle 300.000 €, Bau-Ereignisse,
   0,5 FP/h). Der User testet M4 parallel; M5 baut auf `m4-wachstum` auf (Branch `m5-expansion`).
 
-### M5: Phase 3, Expansion (in Arbeit, Branch `m5-expansion`)
+### M5: Phase 3, Expansion (fertig 2026-12-07, Branch `m5-expansion`, wartet auf Test des Users)
 **Plan mit dem User abgestimmt (2026-12-07, alle Defaults):**
 - Zwei Teile: **A** (1 Einstieg Phase 3 + Stromausfall #6, R3, R7; 2 Weltkarte mit 7 Regionen;
   3 eigenes Rechenzentrum; 4 Latenz/Lastverteilung) → Rückmeldung → **B** (5 Hardware-Markt +
@@ -462,7 +466,37 @@ A3 eigene Rechenzentren (f9f8ecc), A4 Latenz (9524a6a). Browser-Test `tools/e2e/
   Außentemperatur der Region (sonst wäre der Wüstenstaat dauerhaft gedrosselt).
 - Latenz (`economy.yaml` `latency`): bis −30 % Attraktivität bei 50 Karteneinheiten, normiert auf
   das Heimatland → Phase 1/2 unverändert; nur entfernte Region ≈ −10 %, Hafenmetropole −4 %.
-- Referenzspieler und Bots nutzen Phase 3 noch nicht (kommt mit B7/B9).
+- Annahmen Teil A vom User bestätigt (2026-12-07).
+
+**Stand Teil B (fertig, 2026-12-07):** B5 Hardware-Markt (37e7373), B6 große Modelle/Enterprise
+(bd66d5a), B7 Bots (0cdbcea), B8 Ereignisse (6c5de41), B9 Balancing (8188fb0), Performance
+(28917ad). Annahmen Teil B:
+- **Markt:** Preise ziehen bei leerem Händlerlager bis +50 % an (`scarcity_price_mul`), max. 1,8×.
+  Phase-3-Hardware NB-48 (48 GB, 150 CE, 4.200 €), K32, 64 GB RAM, Netzteil 4000 W, Rackserver mit
+  8 GPU-Plätzen. Ereignis #12 GPU-Lieferengpass (weltweit 30 Tage: Lieferzeit ×3, Nachschub ×0,3,
+  Preise ×1,4), #13 Strompreisexplosion (Standort ×2,5 für 4 Wochen oder Festpreis +10 % ein Jahr).
+  Neue Modifikatoren `hardware_price`, `lead_time`, `site_power_price`.
+- **Modelle:** Monolith-70B (Q 63, 80 GB, 140 CE), Prisma-34B multimodal (Q 66, Chat und Bild mit
+  −10), eigenes 30B (Forschung M4: 4.000 FP, 20 Tage, 1,5 Mio. CE-h, Q 58–67, Firmenwert
+  +250.000 €). B2 Enterprise-Vertrieb schaltet Enterprise (Chat 10 + Code 6, Q ≥ 55, Latenz ×2)
+  und einen SLA-Vertrag mit 99,9 % frei.
+- **Bots:** Titan Compute (Hallen M und L, 90 % Kreditrahmen), Grünwerk KI (Nordland), Kopierwerk
+  (folgt Preis und Dienstmix der stärksten Firma). Jeder Bot hat einen Phase-3-Plan (`expansion`:
+  Halle, Region, Kreditanteil, GPU für 4-GPU-Server). Modellwahl kapazitätsbewusst: Umstellen auf
+  größere Modelle nur mit 20 % Reserve über der Spitzennachfrage (sonst brach die Kapazität ein).
+- **Ereignisse:** #7 Kühlungsausfall (eigene Standorte, Kühlung > 70 % ausgelastet), #14 Hitzewelle
+  (Phase 3, Außentemperatur ≥ 25 °C), #17 Datenstandort-Pflicht (Heimatland; Server dort schützen).
+- **Balancing:** Boom-Kurve (`customers.yaml` `boom`): 4 Jahre volles Wachstum, danach 50 %/Jahr
+  (sonst ~50× Markt nach 5 Spieljahren). Referenzspieler + 2 Bots, 3 Seeds je Stufe: Phase 3 ab
+  Tag ~850–1300, 25 Mio. € Firmenwert ~6 h später. **Offen für M6:** Die Schwierigkeitsstufen
+  unterscheiden sich in Phase 3 kaum (Streuung > Stufe).
+- **Behoben:** Wachstumsentscheidung zählte Vertragsmenge nicht (`contractServed`).
+- **Performance:** Racks instanziert, Instanzpuffer wachsen, Lüfter ab 300 nicht gezeichnet,
+  Serverliste in Seiten zu 24, Debug-Overlay max. 4×/s. Halle L mit 156 Racks und 1.248 Servern:
+  56 FPS bei CPU ×4 in 1080p, auch bei laufendem Spiel.
+- **Abnahme 2026-12-07:** 138 Vitest-Tests. Browser-Tests `e2e`, `play`, `fuse`, `m3-events`,
+  `m4-colo`, `m4-build-events`, `m4-services`, `m4-contracts`, `m5-map`, `perf` gegen den gebauten
+  Server; `play`, `m5-map`, `perf` (Garage und große Halle) gegen Docker. Keine Konsolenfehler.
 
 **Vor jedem Meilenstein:** kurz den Plan mit dem User abstimmen, wenn etwas vom Konzept abweicht.
 
@@ -600,6 +634,10 @@ A3 eigene Rechenzentren (f9f8ecc), A4 Latenz (9524a6a). Browser-Test `tools/e2e/
   gestopptem Server bzw. Container (für Docker: `docker compose stop`, Seed gegen `./data`, `start`).
 - **Bash-Werkzeug und Backslashes:** In Heredocs/`sed`/`perl` gehen doppelte Backslashes
   verloren. Für Escapes in Dateien das Edit-Werkzeug nehmen.
+- **Performance-Messung (M5):** `perf.mjs` läuft mit `?debug`; ein reaktiver Zustand, der jedes
+  Frame geschrieben wird, kostet bei großen Welten viel (die Statistik ist deshalb gedrosselt).
+  Lange Listen (Server) immer in Seiten anzeigen. Chrome-CPU-Drosselung verbucht die künstliche
+  Wartezeit im Profiler als „idle“: ohne Drosselung profilieren.
 - **Balancing:** Der Headless-Runner zeigt die Phase-2-Meilensteine erst nach genügend Tagen
   (`--days 900` und mehr). Bots im selben Markt unterbieten sich ohne Untergrenze bis auf die
   Stromkosten; deshalb `min_price_mul` und Schrittbegrenzung.

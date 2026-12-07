@@ -3,7 +3,7 @@
 > Browserbasiertes Semi-3D-Tycoon-Spiel: Man baut eine KI-Firma auf, betreibt Rechenzentren,
 > forscht an eigenen Modellen und produziert im Late Game eigene Hardware, im Wettbewerb mit Bot-Firmen.
 
-**Stand:** 2026-12-07 · **Status:** M0–M4 umgesetzt (Phase 1 und 2 spielbar), M4 wartet auf den Test
+**Stand:** 2026-12-07 · **Status:** M0–M5 umgesetzt (Phase 1–3 spielbar), M4/M5 warten auf den Test
 
 **Legende:**
 - **[Entscheidung]**: von dir in der Fragerunde festgelegt.
@@ -1195,6 +1195,12 @@ Größen: **S** ≈ wenige Sessions · **M** ≈ 1–2 Wochen Teilzeit · **L** 
 - Hardware-Knappheit durch Bot-Einkäufe, dynamische Preise.
 - Große Modelle, Multimodal; Titan Compute, Grünwerk, Kopierwerk; bis zu 5 Bots.
 - Events #6, #7, #12–#14, #17.
+
+> **Umgesetzt 2026-12-07** (Abweichungen): Rechenzentren in festen Größen S/M/L mit Ausbaustufen
+> statt freiem Kachel-Bau (Entscheidung des Users). Phase 3 beginnt bei 2 Mio. € Firmenwert und
+> Forschung R5. Latenz über Kundenanteile der Regionen (bis −30 %, normiert aufs Heimatland).
+> Datenstandort-Pflicht (#17) betrifft das Heimatland. Nachfrage folgt einer Boom-Kurve (4 Jahre
+> starkes Wachstum, danach 50 %/Jahr). Phase 3 bis 25 Mio. € Firmenwert ~6 h bei 1×.
 
 ### M6: Siege, Bestenliste, Feinschliff (M)
 - Siegbedingungen, Endlos-Modus, accountübergreifende Bestenliste.

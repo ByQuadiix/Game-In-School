@@ -9,6 +9,9 @@ fremden Rechenzentren mieten (Colocation), Server umziehen, Personal, Baupläne 
 Zusammenbau, Kredite und Insolvenz, Dienste Chat, Code und Bild mit eigenen Preisen, neue Modelle
 und eigene trainierte Modelle, Verträge mit Großkunden, drei Bot-Persönlichkeiten (1–3 pro Spiel)
 und neue Ereignisse. Phase 2 dauert bei 1× etwa 4 Stunden bis zu einem Firmenwert von 2 Mio. €.
+Mit M5 (Phase 3 „Expansion“, Branch `m5-expansion`) kommen eine Weltkarte mit sieben Regionen,
+eigene Rechenzentren in drei Größen, Latenz zu den Kunden, Hardware-Knappheit, große und eigene
+Modelle, Enterprise-Kunden und bis zu fünf Bots dazu.
 
 ---
 
