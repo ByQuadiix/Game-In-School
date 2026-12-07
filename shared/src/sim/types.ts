@@ -122,6 +122,10 @@ export interface Site {
   pendingUpgrades: { id: string; readyAt: number }[];
   /** Extra grid capacity, e.g. from the electrician in an event. */
   extraPowerKw: number;
+  /** Own data centre under construction until this tick (M5); absent/0 = ready. */
+  readyAt?: number;
+  /** What the plot and building cost (company value, selling). */
+  invested?: number;
   racks: Rack[];
 }
 

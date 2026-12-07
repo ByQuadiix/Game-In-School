@@ -25,7 +25,7 @@
     width?: number;
     depth?: number;
     quality?: Quality;
-    variant?: 'garage' | 'colocation';
+    variant?: 'garage' | 'colocation' | 'hall';
     onpick?: (pick: Pick) => void;
     onready?: (scene: IsoScene | null) => void;
     onstats?: (stats: SceneStats) => void;

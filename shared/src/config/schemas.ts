@@ -432,6 +432,8 @@ const SiteUpgrade = z
       })
       .strict()
       .optional(),
+    /** Halls: adds this many racks in the next row (placed by the game). */
+    add_racks: z.number().int().positive().optional(),
   })
   .strict();
 
@@ -466,6 +468,26 @@ export const SitesConfig = z
                   .strict(),
               )
               .default([]),
+            /** Own data centre that is built on a plot in a region (M5). */
+            build: z
+              .object({
+                cost: nonneg,
+                land_factor: nonneg,
+                construction_days: nonneg,
+                from_phase: z.number().int().min(1),
+                requires_research: z.string().optional(),
+              })
+              .strict()
+              .optional(),
+            /** Rack rows of a hall: racks_per_row racks per row, initial_racks at the start. */
+            hall: z
+              .object({
+                racks_per_row: z.number().int().positive(),
+                initial_racks: z.number().int().nonnegative(),
+                rack_height_units: z.number().int().positive(),
+              })
+              .strict()
+              .optional(),
             colocation: z
               .object({
                 setup_fee: nonneg,

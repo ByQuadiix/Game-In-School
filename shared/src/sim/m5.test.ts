@@ -136,7 +136,62 @@ describe('regions', () => {
     const pueHome = siteSpec(garage, cat).pue;
     garage.regionId = 'nordland'; // as if the room stood in Nordland
     expect(siteSpec(garage, cat).pue).toBeCloseTo(pueHome - 0.15, 6);
-    expect(siteAmbientC(garage, cat)).toBe(8);
+    expect(siteAmbientC(garage, cat)).toBeCloseTo(22 + (8 - 22) * 0.3, 6); // 30 % of the outside air
     expect(regionReputation(c, cat)).toBe(2);
+  });
+});
+
+describe('own data centre', () => {
+  it('is built on a plot in a region: phase 3, R5, cost = building + land; takes its days', async () => {
+    const { buildCost, siteReady } = await import('./site.ts');
+    const { s, cid, c } = world(2);
+    c.money = 5_000_000;
+    const build = { type: 'buildSite', siteType: 'dc_s', regionId: 'industrieregion' } as const;
+    expect(act(s, cid, build)).toMatchObject({ code: 'not_available', params: { phase: 3 } });
+    c.phase = 3;
+    expect(act(s, cid, build)).toMatchObject({ code: 'research_locked' });
+    c.research.completed.push('R5');
+    const cost = buildCost(cat, 'dc_s', 'industrieregion');
+    expect(cost).toBe(350_000 + 250_000);
+    const money = c.money;
+    expect(act(s, cid, build)).toEqual({ ok: true });
+    expect(money - c.money).toBe(cost);
+    const dc = c.sites.at(-1)!;
+    expect(dc.regionId).toBe('industrieregion');
+    expect(dc.racks).toHaveLength(10);
+    expect(dc.racks[0]!.heightUnits).toBe(42);
+    expect(siteReady(dc, s.tick)).toBe(false);
+    // Nothing can be installed while it is being built; no running costs yet.
+    c.inventory.push({ id: 'ch1', componentId: 'chassis_2u', ageTicks: 0 });
+    expect(
+      act(s, cid, { type: 'assembleServer', chassisItemId: 'ch1', rackId: dc.racks[0]!.id }),
+    ).toMatchObject({ code: 'site_not_ready' });
+    run(s, 24);
+    expect(c.history.at(-1)!.rent).toBeLessThan(10); // only the garage
+    run(s, 20 * 24);
+    expect(siteReady(dc, s.tick)).toBe(true);
+    expect(c.log.some((l) => l.code === 'site_built')).toBe(true);
+    expect(
+      act(s, cid, { type: 'assembleServer', chassisItemId: 'ch1', rackId: dc.racks[0]!.id }),
+    ).toEqual({ ok: true });
+  });
+
+  it('grows by rack rows; can be sold for half of what it cost', () => {
+    const { s, cid, c } = world(3);
+    c.money = 5_000_000;
+    c.research.completed.push('R5');
+    act(s, cid, { type: 'buildSite', siteType: 'dc_s', regionId: 'nordland' });
+    const dc = c.sites.at(-1)!;
+    run(s, 20 * 24 + 1);
+    expect(act(s, cid, { type: 'buyUpgrade', siteId: dc.id, upgradeId: 'row_3' })).toMatchObject({
+      code: 'upgrade_locked',
+    });
+    act(s, cid, { type: 'buyUpgrade', siteId: dc.id, upgradeId: 'row_2' });
+    run(s, 73);
+    expect(dc.racks).toHaveLength(20);
+    expect(dc.racks[10]!.tile).toEqual([2, 5]); // second row
+    const before = c.money;
+    expect(act(s, cid, { type: 'closeSite', siteId: dc.id })).toEqual({ ok: true });
+    expect(c.money - before).toBe(Math.round(dc.invested! * 0.5));
   });
 });

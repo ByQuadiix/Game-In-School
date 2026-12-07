@@ -18,8 +18,10 @@ import { chargeInterest, financeEndOfDay } from './finance.ts';
 import { expireModifiers, modAdd, modMul } from './modifiers.ts';
 import { activeTraining, researchTick } from './research.ts';
 import {
+  hallTile,
   regionReputation,
   siteAmbientC,
+  siteReady,
   siteMaxedOut,
   siteRentPerMonth,
   siteSpec,
@@ -78,6 +80,8 @@ export type ServiceHour = Record<
 /** Finished construction work (sites.yaml upgrades). */
 function finishUpgrades(state: WorldState, c: Company, cat: Catalog): void {
   for (const site of c.sites) {
+    if (site.readyAt && site.readyAt === state.tick)
+      addLog(c, { tick: state.tick, code: 'site_built', params: { siteType: site.type } });
     if (!site.pendingUpgrades.length) continue;
     const ready = site.pendingUpgrades.filter((p) => p.readyAt <= state.tick);
     if (!ready.length) continue;
@@ -91,6 +95,14 @@ function finishUpgrades(state: WorldState, c: Company, cat: Catalog): void {
           id: newId(state, 'rack'),
           tile: [up.add_rack.tile[0], up.add_rack.tile[1]],
           heightUnits: up.add_rack.height_units,
+          servers: [],
+        });
+      }
+      for (let i = 0; i < (up.add_racks ?? 0); i++) {
+        site.racks.push({
+          id: newId(state, 'rack'),
+          tile: hallTile(cat, site.type, site.racks.length),
+          heightUnits: cat.site(site.type).hall?.rack_height_units ?? 42,
           servers: [],
         });
       }
@@ -387,7 +399,9 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
         alerts.push({ companyId: c.id, code: 'fuse_blown' });
       }
       powerCost += site.loadKw * cat.region(site.regionId).power_price_per_kwh;
-      rent += siteRentPerMonth(site, cat) / (eco.days_per_month * HOURS_PER_DAY);
+      // Running costs of an own data centre start when it is built.
+      if (siteReady(site, state.tick))
+        rent += siteRentPerMonth(site, cat) / (eco.days_per_month * HOURS_PER_DAY);
 
       // Room temperature approaches a target set by load and cooling (per room, CONCEPT 5.5).
       const t = def.thermal;

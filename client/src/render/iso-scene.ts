@@ -50,8 +50,8 @@ export interface IsoSceneOptions {
   width: number;
   depth: number;
   interactive: boolean;
-  /** Own garage (walls, fuse box) or a rented cage in a colocation data centre. */
-  variant?: 'garage' | 'colocation';
+  /** Own garage (walls, fuse box), a rented cage in a colocation data centre, or an own hall. */
+  variant?: 'garage' | 'colocation' | 'hall';
   /**
    * Moves the picture right by this fraction of the view width (login backdrop,
    * so the form does not cover the room). Applied only on wide screens.
@@ -78,6 +78,8 @@ export class IsoScene {
   private rotationIndex = 0; // 0..3, 90° steps
   private azimuth = Math.PI / 4; // current (animated) azimuth
   private zoomIndex = DEFAULT_ZOOM;
+  /** Zoom steps scaled to the room: big halls need a wider view (M5). */
+  private zoomSteps: number[] = ZOOM_STEPS;
   private frameRequested = false;
   private anim: { from: number; to: number; start: number } | null = null;
   private readonly resizeObserver: ResizeObserver;
@@ -107,6 +109,8 @@ export class IsoScene {
     container.appendChild(this.renderer.domElement);
 
     this.target = new Vector3(opts.width / 2, 0.6, opts.depth / 2);
+    const scale = Math.max(1, Math.max(opts.width, opts.depth) / 10);
+    this.zoomSteps = ZOOM_STEPS.map((v) => Math.round(v * scale * 10) / 10);
     this.buildScene();
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -136,7 +140,7 @@ export class IsoScene {
   }
 
   zoom(direction: 1 | -1): void {
-    const next = Math.max(0, Math.min(ZOOM_STEPS.length - 1, this.zoomIndex + direction));
+    const next = Math.max(0, Math.min(this.zoomSteps.length - 1, this.zoomIndex + direction));
     if (next === this.zoomIndex) return;
     this.zoomIndex = next;
     this.updateProjection();
@@ -146,7 +150,7 @@ export class IsoScene {
 
   canZoom(direction: 1 | -1): boolean {
     const next = this.zoomIndex + direction;
-    return next >= 0 && next < ZOOM_STEPS.length;
+    return next >= 0 && next < this.zoomSteps.length;
   }
 
   resetView(): void {
@@ -296,7 +300,7 @@ export class IsoScene {
   private updateProjection(): void {
     const w = this.container.clientWidth || 1;
     const h = this.container.clientHeight || 1;
-    const viewH = ZOOM_STEPS[this.zoomIndex]!;
+    const viewH = this.zoomSteps[this.zoomIndex]!;
     const viewW = viewH * (w / h);
     const shift = w >= 900 ? (this.opts.shiftX ?? 0) * viewW : 0;
     this.camera.left = -viewW / 2 - shift;
@@ -358,12 +362,14 @@ export class IsoScene {
 
     // Walls (shared material).
     const cage = this.opts.variant === 'colocation';
+    const hall = this.opts.variant === 'hall';
     // Colocation: a low wire-mesh cage around the rented area instead of garage walls.
+    // Own hall: high, light walls (M5).
     const wallMat = cage
       ? new MeshLambertMaterial({ color: PALETTE.cage, transparent: true, opacity: 0.55 })
-      : new MeshLambertMaterial({ color: PALETTE.wall });
-    const H = cage ? 1.1 : 2.6;
-    const T = cage ? 0.05 : 0.15;
+      : new MeshLambertMaterial({ color: hall ? PALETTE.hallWall : PALETTE.wall });
+    const H = cage ? 1.1 : hall ? 4.5 : 2.6;
+    const T = cage ? 0.05 : hall ? 0.3 : 0.15;
     const specs: [number, number, number, number, number][] = [
       [W / 2, -T / 2, W + 2 * T, T, 0], // north
       [W + T / 2, D / 2, T, D, 0], // east
@@ -377,7 +383,7 @@ export class IsoScene {
       this.scene.add(wall);
     }
     // Fuse box on the inside of the north wall; it hides together with the wall.
-    if (!cage) this.walls[0]!.add(this.buildFuseBox(W - 1.5 - W / 2, 1.5 - H / 2, T / 2));
+    if (!cage && !hall) this.walls[0]!.add(this.buildFuseBox(W - 1.5 - W / 2, 1.5 - H / 2, T / 2));
     this.updateWalls();
 
     this.garage = new GarageObjects(
@@ -515,7 +521,7 @@ export class IsoScene {
     el.addEventListener('pointermove', (e) => {
       if (!this.drag) return;
       // Convert screen pixels to metres on the floor plane.
-      const mPerPx = ZOOM_STEPS[this.zoomIndex]! / (this.container.clientHeight || 1);
+      const mPerPx = this.zoomSteps[this.zoomIndex]! / (this.container.clientHeight || 1);
       const dx = (e.clientX - this.drag.x) * mPerPx;
       const dy = ((e.clientY - this.drag.y) * mPerPx) / Math.sin((ELEVATION_DEG * Math.PI) / 180);
       const right = new Vector3(Math.cos(this.azimuth), 0, -Math.sin(this.azimuth));

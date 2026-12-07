@@ -42,6 +42,8 @@ export function yearlyProfit(c: Company): number {
 /** Company value (CONCEPT 5.8): money - debt + hardware + profit_years x yearly profit (not below 0 for profit). */
 export function firmValue(c: Company, cat: Catalog): number {
   const fv = cat.config.economy.firm_value;
+  // Own data centres: plot and building count at 70 % (M5).
+  const property = c.sites.reduce((a, s) => a + (s.invested ?? 0) * 0.7, 0);
   const models = cat.config.models.own
     .filter((m) => c.ownModels?.[m.id])
     .reduce((a, m) => a + m.firm_value, 0);
@@ -49,6 +51,7 @@ export function firmValue(c: Company, cat: Catalog): number {
     c.money -
     debt(c) +
     hardwareValue(c, cat) +
+    property +
     models +
     fv.profit_years * Math.max(0, yearlyProfit(c))
   );

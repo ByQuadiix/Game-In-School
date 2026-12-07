@@ -35,10 +35,32 @@ export function siteSpec(site: Site, cat: Catalog): SiteSpec {
   return { powerKw: powerKw + site.extraPowerKw, coolingKw, pue };
 }
 
-/** Outside temperature of a site: the region for own sites, the provider's room otherwise. */
+/**
+ * Base temperature of a room: own sites follow the region's outside air partly (their own
+ * cooling keeps them closer to the design temperature), colocation uses the provider's room.
+ * [Annahme] 30 % of the difference to 22 °C reaches the room.
+ */
 export function siteAmbientC(site: Site, cat: Catalog): number {
   const def = cat.site(site.type);
-  return def.kind === 'own' ? cat.region(site.regionId).ambient_c : def.thermal.ambient_c;
+  if (def.kind !== 'own') return def.thermal.ambient_c;
+  return def.thermal.ambient_c + (cat.region(site.regionId).ambient_c - 22) * 0.3;
+}
+
+/** Whether the site is built (own data centres take a while). */
+export const siteReady = (site: Site, tick: number) => (site.readyAt ?? 0) <= tick;
+
+/** Tile of the n-th rack in a hall: rows along x with two tiles of aisle in between. */
+export function hallTile(cat: Catalog, siteType: string, index: number): [number, number] {
+  const def = cat.site(siteType);
+  const perRow = def.hall?.racks_per_row ?? Math.max(1, def.size[0] - 4);
+  return [2 + (index % perRow), 2 + Math.floor(index / perRow) * 3];
+}
+
+/** Plot plus building for an own data centre in a region. */
+export function buildCost(cat: Catalog, siteType: string, regionId: string): number {
+  const b = cat.site(siteType).build;
+  if (!b) return 0;
+  return b.cost + cat.region(regionId).land_price * b.land_factor;
 }
 
 /** Reputation bonus for running servers in regions with green power (once per region). */

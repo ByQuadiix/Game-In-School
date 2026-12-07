@@ -60,6 +60,8 @@ export const ACTION_ERROR: Record<ActionError, (p: Params) => string> = {
   unknown_model: () => 'Dieses Modell ist nicht verfügbar.',
   service_locked: () => 'Diesen Dienst kannst du noch nicht anbieten.',
   unknown_contract: () => 'Dieses Angebot gibt es nicht mehr.',
+  site_not_ready: () => 'Das Rechenzentrum wird noch gebaut.',
+  region_locked: (p) => `In diese Region kannst du erst ab Phase ${num(p?.phase)}.`,
   too_many_contracts: (p) => `Mehr als ${num(p?.max)} Verträge gleichzeitig gehen nicht.`,
   model_wrong_service: () => 'Dieses Modell kann diesen Dienst nicht.',
   model_too_big: (p) =>
@@ -135,6 +137,10 @@ export function logText(code: string, p: Params, names: LogNames): string {
       return `${num(p?.count)} × ${names.role(String(p?.role))} entlassen.`;
     case 'site_opened':
       return `Vertrag mit ${names.site(String(p?.siteType))} abgeschlossen (Einrichtung ${num(p?.cost)} €).`;
+    case 'site_construction':
+      return `Bau gestartet: ${names.site(String(p?.siteType))} (${num(p?.cost)} €, ${num(p?.days)} Tage).`;
+    case 'site_built':
+      return `${names.site(String(p?.siteType))} ist fertig gebaut.`;
     case 'site_closed':
       return `${names.site(String(p?.siteType))} gekündigt.`;
     case 'server_arrived':

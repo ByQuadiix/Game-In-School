@@ -9,7 +9,7 @@ import { modMul } from './modifiers.ts';
 import { cancelResearch, queueResearch } from './research.ts';
 import { fitsModel, serverStats, wallPowerW } from './server.ts';
 import { defaultModel, modelAvailable, modelQualityFor, serviceAvailable } from './services.ts';
-import { colocationTile, rackFreeHe, siteSpec } from './site.ts';
+import { buildCost, colocationTile, hallTile, rackFreeHe, siteReady, siteSpec } from './site.ts';
 import { staffCount } from './staff.ts';
 import {
   HOURS_PER_DAY,
@@ -73,6 +73,7 @@ export const Action = z.discriminatedUnion('type', [
     })
     .strict(),
   z.object({ type: z.literal('openSite'), siteType: id }).strict(),
+  z.object({ type: z.literal('buildSite'), siteType: id, regionId: id }).strict(),
   z.object({ type: z.literal('rentRack'), siteId: id }).strict(),
   z.object({ type: z.literal('returnRack'), siteId: id, rackId: id }).strict(),
   z.object({ type: z.literal('closeSite'), siteId: id }).strict(),
@@ -154,6 +155,8 @@ export type ActionError =
   | 'unknown_order'
   | 'service_locked'
   | 'unknown_contract'
+  | 'site_not_ready'
+  | 'region_locked'
   | 'too_many_contracts'
   | 'model_wrong_service';
 
@@ -234,8 +237,10 @@ export function applyAction(
       if (!item) return fail('unknown_item');
       const chassis = cat.componentOf(item.componentId, 'chassis');
       if (!chassis) return fail('not_a_chassis');
-      const rack = company.sites.flatMap((s) => s.racks).find((r) => r.id === action.rackId);
-      if (!rack) return fail('unknown_rack');
+      const rackSite = company.sites.find((s) => s.racks.some((r) => r.id === action.rackId));
+      const rack = rackSite?.racks.find((r) => r.id === action.rackId);
+      if (!rack || !rackSite) return fail('unknown_rack');
+      if (!siteReady(rackSite, state.tick)) return fail('site_not_ready');
       const used = rack.servers.reduce(
         (sum, s) => sum + (cat.componentOf(s.chassis.componentId, 'chassis')?.height_units ?? 0),
         0,
@@ -462,6 +467,7 @@ export function applyAction(
     case 'buyUpgrade': {
       const site = company.sites.find((s) => s.id === action.siteId);
       if (!site) return fail('unknown_site');
+      if (!siteReady(site, state.tick)) return fail('site_not_ready');
       const up = cat.site(site.type).upgrades.find((u) => u.id === action.upgradeId);
       if (!up) return fail('unknown_upgrade');
       if (site.upgrades.includes(up.id) || site.pendingUpgrades.some((p) => p.id === up.id)) {
@@ -524,6 +530,53 @@ export function applyAction(
           params: { role: action.role, count: Math.abs(action.count - now) },
         });
       }
+      return OK;
+    }
+
+    case 'buildSite': {
+      const def = config.sites.sites.find((x) => x.id === action.siteType);
+      const b = def?.build;
+      if (!def || !b) return fail('unknown_site');
+      const region = config.regions.regions.find((r) => r.id === action.regionId);
+      if (!region) return fail('unknown_site');
+      if (b.from_phase > company.phase) return fail('not_available', { phase: b.from_phase });
+      if (region.from_phase > company.phase)
+        return fail('region_locked', { phase: region.from_phase });
+      if (b.requires_research && !company.research.completed.includes(b.requires_research))
+        return fail('research_locked');
+      const cost = buildCost(cat, def.id, region.id);
+      if (company.money < cost) return fail('not_enough_money', { cost });
+      company.money -= cost;
+      company.today.otherCosts += cost;
+      const readyAt = state.tick + Math.round(b.construction_days * HOURS_PER_DAY);
+      const site: Site = {
+        id: newId(state, 'site'),
+        type: def.id,
+        regionId: region.id,
+        temperatureC: def.thermal.ambient_c,
+        loadKw: 0,
+        fuseBlown: false,
+        upgrades: [],
+        pendingUpgrades: [],
+        extraPowerKw: 0,
+        readyAt,
+        invested: cost,
+        racks: [],
+      };
+      for (let i = 0; i < (def.hall?.initial_racks ?? 0); i++) {
+        site.racks.push({
+          id: newId(state, 'rack'),
+          tile: hallTile(cat, def.id, i),
+          heightUnits: def.hall?.rack_height_units ?? 42,
+          servers: [],
+        });
+      }
+      company.sites.push(site);
+      company.log.push({
+        tick: state.tick,
+        code: 'site_construction',
+        params: { siteType: def.id, cost, days: b.construction_days },
+      });
       return OK;
     }
 
@@ -595,6 +648,9 @@ export function applyAction(
         site.racks.some((r) => r.servers.length) ||
         company.transit.some((t) => t.toSiteId === site.id);
       if (busy) return fail('site_not_empty');
+      // An own data centre is sold: half of what plot and building cost (M5).
+      const refund = Math.round((site.invested ?? 0) * 0.5);
+      company.money += refund;
       company.sites = company.sites.filter((x) => x !== site);
       company.log.push({ tick: state.tick, code: 'site_closed', params: { siteType: site.type } });
       return OK;
@@ -606,6 +662,7 @@ export function applyAction(
       if (found.server.on) return fail('server_running');
       const target = company.sites.find((x) => x.racks.some((r) => r.id === action.toRackId));
       if (!target) return fail('unknown_rack');
+      if (!siteReady(target, state.tick)) return fail('site_not_ready');
       const heOf = (x: Server) =>
         cat.componentOf(x.chassis.componentId, 'chassis')?.height_units ?? 0;
       const incoming = company.transit

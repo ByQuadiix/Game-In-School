@@ -79,7 +79,11 @@
   let siteId = $state<string | null>(null);
   const site = $derived(company.sites.find((x) => x.id === siteId) ?? company.sites[0]!);
   const siteVariant = $derived(
-    game.joined!.catalog.site(site.type).kind === 'colocation' ? 'colocation' : 'garage',
+    game.joined!.catalog.site(site.type).kind === 'colocation'
+      ? 'colocation'
+      : game.joined!.catalog.site(site.type).build
+        ? 'hall'
+        : 'garage',
   );
   // A blown fuse anywhere (only own sites have fuses).
   const fuseSite = $derived(company.sites.find((x) => x.fuseBlown) ?? null);
@@ -164,6 +168,7 @@
         'model_released',
         'own_model_ready',
         'contract_offer',
+        'site_built',
         'contract_breach',
         'contract_done',
         'contract_failed',

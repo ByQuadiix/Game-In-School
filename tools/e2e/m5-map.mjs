@@ -58,9 +58,53 @@ try {
   console.log(
     'Standorte:',
     await p.eval(
-      `[...document.querySelectorAll('.sites li')].map((li) => li.innerText.replace(/\s+/g, ' ')).join(' || ')`,
+      `[...document.querySelectorAll('.sites li')].map((li) => li.innerText.replace(/\\s+/g, ' ')).join(' || ')`,
     ),
   );
+
+  step('Eigenes Rechenzentrum S in der Industrieregion bauen');
+  await p.tab('Karte');
+  await sleep(300);
+  await p.eval(
+    `[...document.querySelectorAll('.region')].find((g) => g.getAttribute('aria-label').startsWith('Industrieregion')).dispatchEvent(new MouseEvent('click', { bubbles: true }))`,
+  );
+  await sleep(300);
+  await p.eval(
+    `[...document.querySelectorAll('.providers li')].find((li) => li.innerText.includes('Rechenzentrum S')).querySelector('button').click()`,
+  );
+  await sleep(500);
+  await p.tab('Standort');
+  await sleep(300);
+  console.log(
+    'Standorte:',
+    await p.eval(
+      `[...document.querySelectorAll('.sites li')].map((li) => li.innerText.replace(/\\s+/g, ' ')).join(' || ')`,
+    ),
+  );
+  await p.eval(
+    `[...document.querySelectorAll('.sites li')].find((li) => li.innerText.includes('Rechenzentrum S')).querySelector('button').click()`,
+  );
+  await sleep(800);
+  await p.shot(`${OUT}/m5-2-hall-building.png`);
+  // Let the construction (20 days) finish at 4x.
+  await p.eval(
+    `[...document.querySelectorAll('.speed')].find((b) => b.textContent === '4×').click()`,
+  );
+  for (let i = 0; i < 200 && (await p.eval(`document.body.innerText.includes('Im Bau')`)); i++) {
+    await p.eval(
+      `(() => { const d = document.querySelector('[role=alertdialog]'); if (d) { const bs = d.querySelectorAll('button.option:not([disabled])'); bs[bs.length - 1]?.click(); } })()`,
+    );
+    await p.eval(
+      `[...document.querySelectorAll('.speed')].find((b) => b.textContent === '4×').click()`,
+    );
+    await sleep(1000);
+  }
+  await p.eval(
+    `[...document.querySelectorAll('.speed')].find((b) => b.textContent === 'Pause').click()`,
+  );
+  await sleep(500);
+  console.log('Fertig:', !(await p.eval(`document.body.innerText.includes('Im Bau')`)));
+  await p.shot(`${OUT}/m5-3-hall.png`);
   const errs = p.logs.filter((l) => /EXCEPTION|error|warn/i.test(l) && !/401/.test(l));
   console.log('\nKonsole:', errs.length ? errs : 'keine Fehler');
 } finally {

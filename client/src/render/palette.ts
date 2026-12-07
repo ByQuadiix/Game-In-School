@@ -22,4 +22,5 @@ export const PALETTE = {
   smoke: 0x8a8d94,
   heat: 0xffc49a,
   cage: 0x8f96a3,
+  hallWall: 0xd9dde3,
 } as const;

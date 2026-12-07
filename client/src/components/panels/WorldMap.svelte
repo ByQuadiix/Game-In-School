@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { buildCost } from '@ki-firma/shared/sim';
   import type { Game } from '../../lib/game.svelte.ts';
   import { eur, fmt } from '../../lib/texts.ts';
 
@@ -14,6 +15,7 @@
   const region = $derived(regions.find((r) => r.id === selected) ?? regions[0]!);
   const open = (r: (typeof regions)[number]) => c.phase >= r.from_phase;
   const sitesIn = (id: string) => c.sites.filter((s) => s.regionId === id);
+  const halls = $derived(cat.config.sites.sites.filter((d) => d.build));
   const providersIn = (id: string) =>
     cat.config.sites.sites.filter((d) => d.colocation && (d.region ?? startRegion) === id);
 
@@ -104,6 +106,44 @@
           <li>
             {cat.site(s.type).name}
             <button class="link" onclick={() => onselect(s.id)}>Ansehen</button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+
+    {#if halls.length}
+      <h4>Eigenes Rechenzentrum bauen</h4>
+      <ul class="providers">
+        {#each halls as d (d.id)}
+          {@const b = d.build!}
+          {@const cost = buildCost(cat, d.id, region.id)}
+          {@const needResearch =
+            b.requires_research && !c.research.completed.includes(b.requires_research)}
+          {@const blocked = b.from_phase > c.phase || !open(region)}
+          <li>
+            <div>
+              <strong>{d.name}</strong>
+              <span class="muted small">
+                {d.description} Start mit {d.hall?.initial_racks ?? 0} Racks, bis {fmt(
+                  d.power_capacity_kw,
+                )} kW, Betrieb {eur(d.rent_per_month)} pro Monat. Bauzeit {b.construction_days}
+                Tage. Kosten {eur(cost)} (Gebäude {eur(b.cost)}, Grundstück {eur(cost - b.cost)}).
+              </span>
+            </div>
+            <button
+              class="btn small primary"
+              disabled={blocked || !!needResearch || c.money < cost}
+              title={blocked
+                ? `Erst ab Phase ${Math.max(b.from_phase, region.from_phase)}`
+                : needResearch
+                  ? `Braucht die Forschung ${b.requires_research}`
+                  : c.money < cost
+                    ? 'Nicht genug Geld (Kredit im Reiter Übersicht)'
+                    : ''}
+              onclick={() => game.act({ type: 'buildSite', siteType: d.id, regionId: region.id })}
+            >
+              Bauen ({eur(cost)})
+            </button>
           </li>
         {/each}
       </ul>

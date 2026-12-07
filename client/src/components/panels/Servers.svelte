@@ -109,6 +109,11 @@
 <section class="panel-body">
   <div class="box room">
     <h3>{siteDef.name}</h3>
+    {#if (site.readyAt ?? 0) > view.tick}
+      <p class="warn-text">
+        Im Bau, fertig {gameTime(site.readyAt!)}. Erst dann kannst du Server einbauen und ausbauen.
+      </p>
+    {/if}
     <dl class="facts">
       <dt>Strom jetzt</dt>
       <dd>{fmt(site.loadKw, 2)} kW von {fmt(spec.powerKw, 1)} kW</dd>
@@ -122,7 +127,16 @@
       </dd>
       <dt>Kühlung</dt>
       <dd>{fmt(spec.coolingKw, 1)} kW</dd>
-      {#each racks as r (r.rack.id)}
+      {#if racks.length > 4 && !colo}
+        <!-- Halls: one line instead of dozens of racks. -->
+        <dt>Racks</dt>
+        <dd>
+          {racks.length} Racks, {racks.filter((r) => r.used > 0).length} belegt, {fmt(
+            racks.reduce((a, r) => a + r.used, 0),
+          )} von {fmt(racks.reduce((a, r) => a + r.rack.heightUnits, 0))} HE
+        </dd>
+      {/if}
+      {#each racks.length > 4 && !colo ? [] : racks as r (r.rack.id)}
         <dt>Rack {r.no}</dt>
         <dd>
           {r.used} von {r.rack.heightUnits} HE belegt

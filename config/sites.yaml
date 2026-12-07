@@ -218,3 +218,263 @@ sites:
       rack_power_kw: 8
       rack_rent_per_month: 850
       max_racks: 12
+
+  # Own data centres (M5, phase 3, decision 2026-12-07: fixed sizes S/M/L with upgrades).
+  # Cost = build cost + plot (region land_price x land_factor). rent_per_month = running costs.
+  # Racks are placed in rows by the game (hall.racks_per_row); "add_racks" upgrades add a row.
+
+  - id: dc_s
+    name: Rechenzentrum S
+    kind: own
+    description: Kleine Halle für bis zu drei Rack-Reihen. Der Einstieg ins eigene Rechenzentrum.
+    size: [14, 12]
+    rent_per_month: 3000
+    power_capacity_kw: 80
+    cooling_capacity_kw: 60
+    pue: 1.45
+    # A tripped main breaker (overload) costs an electrician.
+    fuse_replacement_cost: 500
+    build:
+      cost: 350000
+      land_factor: 1
+      construction_days: 20
+      from_phase: 3
+      requires_research: R5
+    hall:
+      racks_per_row: 10
+      initial_racks: 10
+      rack_height_units: 42
+    upgrades:
+      - id: power_2
+        name: Zweite Stromtrasse (160 kW)
+        description: Ein zweiter Anschluss an das Mittelspannungsnetz.
+        cost: 52500
+        install_hours: 120
+        set: { power_capacity_kw: 160 }
+      - id: cooling_2
+        name: Zusätzliche Kühlanlage (160 kW)
+        description: Weitere Kühlgeräte auf dem Dach.
+        cost: 42000
+        install_hours: 96
+        set: { cooling_capacity_kw: 160 }
+      - id: row_2
+        name: Rack-Reihe 2 (10 Racks)
+        description: Doppelboden, Stromschienen und 10 leere Racks à 42 HE.
+        cost: 25000
+        install_hours: 72
+        add_racks: 10
+      - id: row_3
+        name: Rack-Reihe 3 (10 Racks)
+        description: Doppelboden, Stromschienen und 10 leere Racks à 42 HE.
+        cost: 25000
+        install_hours: 72
+        requires_upgrade: row_2
+        add_racks: 10
+      - id: free_cooling
+        name: Freie Kühlung
+        description: Kühlt mit Außenluft, wenn es draußen kalt genug ist. PUE −0,1.
+        cost: 35000
+        install_hours: 120
+        requires_research: R2
+        set: { pue: 1.35 }
+      - id: ups
+        name: USV-Anlage
+        description: Batterien für alle Racks. Überbrückt kurze Stromausfälle.
+        cost: 21000
+        install_hours: 48
+        requires_research: R1
+      - id: diesel
+        name: Notstrom-Diesel
+        description: Generatoren für lange Stromausfälle.
+        cost: 28000
+        install_hours: 72
+        requires_research: R3
+    thermal:
+      ambient_c: 22
+      heat_c_per_kw: 0.04
+      overload_c_per_kw: 0.4
+      approach_per_hour: 0.3
+      throttle_c: 30
+      throttle_ce_mul: 0.7
+      critical_c: 40
+      shutdown_c: 50
+
+  - id: dc_m
+    name: Rechenzentrum M
+    kind: own
+    description: Mittlere Halle mit vier Rack-Reihen und effizienterer Technik.
+    size: [22, 15]
+    rent_per_month: 8000
+    power_capacity_kw: 250
+    cooling_capacity_kw: 180
+    pue: 1.35
+    # A tripped main breaker (overload) costs an electrician.
+    fuse_replacement_cost: 500
+    build:
+      cost: 900000
+      land_factor: 2
+      construction_days: 35
+      from_phase: 3
+      requires_research: R5
+    hall:
+      racks_per_row: 18
+      initial_racks: 18
+      rack_height_units: 42
+    upgrades:
+      - id: power_2
+        name: Zweite Stromtrasse (500 kW)
+        description: Ein zweiter Anschluss an das Mittelspannungsnetz.
+        cost: 135000
+        install_hours: 120
+        set: { power_capacity_kw: 500 }
+      - id: cooling_2
+        name: Zusätzliche Kühlanlage (500 kW)
+        description: Weitere Kühlgeräte auf dem Dach.
+        cost: 108000
+        install_hours: 96
+        set: { cooling_capacity_kw: 500 }
+      - id: row_2
+        name: Rack-Reihe 2 (18 Racks)
+        description: Doppelboden, Stromschienen und 18 leere Racks à 42 HE.
+        cost: 45000
+        install_hours: 72
+        add_racks: 18
+      - id: row_3
+        name: Rack-Reihe 3 (18 Racks)
+        description: Doppelboden, Stromschienen und 18 leere Racks à 42 HE.
+        cost: 45000
+        install_hours: 72
+        requires_upgrade: row_2
+        add_racks: 18
+      - id: row_4
+        name: Rack-Reihe 4 (18 Racks)
+        description: Doppelboden, Stromschienen und 18 leere Racks à 42 HE.
+        cost: 45000
+        install_hours: 72
+        requires_upgrade: row_3
+        add_racks: 18
+      - id: free_cooling
+        name: Freie Kühlung
+        description: Kühlt mit Außenluft, wenn es draußen kalt genug ist. PUE −0,1.
+        cost: 90000
+        install_hours: 120
+        requires_research: R2
+        set: { pue: 1.25 }
+      - id: ups
+        name: USV-Anlage
+        description: Batterien für alle Racks. Überbrückt kurze Stromausfälle.
+        cost: 54000
+        install_hours: 48
+        requires_research: R1
+      - id: diesel
+        name: Notstrom-Diesel
+        description: Generatoren für lange Stromausfälle.
+        cost: 72000
+        install_hours: 72
+        requires_research: R3
+    thermal:
+      ambient_c: 22
+      heat_c_per_kw: 0.04
+      overload_c_per_kw: 0.4
+      approach_per_hour: 0.3
+      throttle_c: 30
+      throttle_ce_mul: 0.7
+      critical_c: 40
+      shutdown_c: 50
+
+  - id: dc_l
+    name: Rechenzentrum L
+    kind: own
+    description: Große Halle mit sechs Rack-Reihen. Teuer, aber sehr effizient.
+    size: [30, 21]
+    rent_per_month: 20000
+    power_capacity_kw: 700
+    cooling_capacity_kw: 500
+    pue: 1.3
+    # A tripped main breaker (overload) costs an electrician.
+    fuse_replacement_cost: 500
+    build:
+      cost: 2500000
+      land_factor: 4
+      construction_days: 50
+      from_phase: 3
+      requires_research: R5
+    hall:
+      racks_per_row: 26
+      initial_racks: 26
+      rack_height_units: 42
+    upgrades:
+      - id: power_2
+        name: Zweite Stromtrasse (1400 kW)
+        description: Ein zweiter Anschluss an das Mittelspannungsnetz.
+        cost: 375000
+        install_hours: 120
+        set: { power_capacity_kw: 1400 }
+      - id: cooling_2
+        name: Zusätzliche Kühlanlage (1400 kW)
+        description: Weitere Kühlgeräte auf dem Dach.
+        cost: 300000
+        install_hours: 96
+        set: { cooling_capacity_kw: 1400 }
+      - id: row_2
+        name: Rack-Reihe 2 (26 Racks)
+        description: Doppelboden, Stromschienen und 26 leere Racks à 42 HE.
+        cost: 65000
+        install_hours: 72
+        add_racks: 26
+      - id: row_3
+        name: Rack-Reihe 3 (26 Racks)
+        description: Doppelboden, Stromschienen und 26 leere Racks à 42 HE.
+        cost: 65000
+        install_hours: 72
+        requires_upgrade: row_2
+        add_racks: 26
+      - id: row_4
+        name: Rack-Reihe 4 (26 Racks)
+        description: Doppelboden, Stromschienen und 26 leere Racks à 42 HE.
+        cost: 65000
+        install_hours: 72
+        requires_upgrade: row_3
+        add_racks: 26
+      - id: row_5
+        name: Rack-Reihe 5 (26 Racks)
+        description: Doppelboden, Stromschienen und 26 leere Racks à 42 HE.
+        cost: 65000
+        install_hours: 72
+        requires_upgrade: row_4
+        add_racks: 26
+      - id: row_6
+        name: Rack-Reihe 6 (26 Racks)
+        description: Doppelboden, Stromschienen und 26 leere Racks à 42 HE.
+        cost: 65000
+        install_hours: 72
+        requires_upgrade: row_5
+        add_racks: 26
+      - id: free_cooling
+        name: Freie Kühlung
+        description: Kühlt mit Außenluft, wenn es draußen kalt genug ist. PUE −0,1.
+        cost: 250000
+        install_hours: 120
+        requires_research: R2
+        set: { pue: 1.2 }
+      - id: ups
+        name: USV-Anlage
+        description: Batterien für alle Racks. Überbrückt kurze Stromausfälle.
+        cost: 150000
+        install_hours: 48
+        requires_research: R1
+      - id: diesel
+        name: Notstrom-Diesel
+        description: Generatoren für lange Stromausfälle.
+        cost: 200000
+        install_hours: 72
+        requires_research: R3
+    thermal:
+      ambient_c: 22
+      heat_c_per_kw: 0.04
+      overload_c_per_kw: 0.4
+      approach_per_hour: 0.3
+      throttle_c: 30
+      throttle_ce_mul: 0.7
+      critical_c: 40
+      shutdown_c: 50

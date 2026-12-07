@@ -43,13 +43,18 @@
             <span class="muted">
               {cat.region(site.regionId).name}, {def.kind === 'colocation'
                 ? 'Colocation'
-                : 'Eigener Raum'}, {site.racks.length}
+                : def.build
+                  ? 'Eigenes Rechenzentrum'
+                  : 'Eigener Raum'}, {site.racks.length}
               {site.racks.length === 1 ? 'Rack' : 'Racks'}, {serverCount(site.id)} Server, Strom {fmt(
                 spec.powerKw,
                 1,
               )} kW, Miete {eur(siteRentPerMonth(site, cat))}/Monat
             </span>
           </div>
+          {#if (site.readyAt ?? 0) > view.tick}
+            <p class="warn-text small">Im Bau, fertig {gameTime(site.readyAt!)}</p>
+          {/if}
           <div class="actions">
             {#if site.id !== current}
               <button class="btn small primary" onclick={() => onselect(site.id)}>Ansehen</button>
@@ -61,7 +66,9 @@
                 class="btn small danger"
                 onclick={() => game.act({ type: 'closeSite', siteId: site.id })}
               >
-                Kündigen
+                {def.build
+                  ? `Verkaufen (${eur(Math.round((site.invested ?? 0) * 0.5))})`
+                  : 'Kündigen'}
               </button>
             {/if}
           </div>
