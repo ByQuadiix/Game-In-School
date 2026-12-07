@@ -115,3 +115,53 @@ components:
     power_w: 35
     price: 240
     lead_time_hours: 48
+
+  # ---- Phase 3 (M5): big servers for big models ----
+  - id: gpu_nb48
+    type: gpu
+    name: Nebelbank NB-48
+    ce: 150
+    vram_gb: 48
+    power_w: 600
+    price: 4200
+    mtbf_days: 720
+    stock: 6
+    restock_per_day: 1
+    lead_time_hours: 96
+    available_from_phase: 3
+  - id: cpu_k32
+    type: cpu
+    name: Kernwerk K32
+    cores: 32
+    power_w: 220
+    price: 1300
+    lead_time_hours: 48
+    available_from_phase: 3
+  - id: ram_64
+    type: ram
+    name: Speicherriegel 64 GB
+    gb: 64
+    power_w: 9
+    price: 220
+    lead_time_hours: 48
+    available_from_phase: 3
+  - id: psu_4000
+    type: psu
+    name: Netzteil 4000 W (94 %)
+    max_w: 4000
+    efficiency: 0.94
+    price: 1300
+    lead_time_hours: 48
+    available_from_phase: 3
+  - id: chassis_8gpu
+    type: chassis
+    name: Rackserver 8 GPU (4 HE)
+    height_units: 4
+    gpu_slots: 8
+    ram_slots: 16
+    power_w: 80
+    price: 2500
+    stock: 10
+    restock_per_day: 2
+    lead_time_hours: 72
+    available_from_phase: 3

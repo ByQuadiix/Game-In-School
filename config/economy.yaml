@@ -28,8 +28,10 @@ server_rules:
 market:
   price_volatility_per_day: 0.03 # random walk step
   price_min_mul: 0.85
-  price_max_mul: 1.25
+  price_max_mul: 1.8
   price_reversion_per_day: 0.1 # pull back towards the base price
+  # Scarcity (M5): an empty dealer stock pulls the price up to (1 + this) x base price.
+  scarcity_price_mul: 0.5
 
 # Research in phase 1: only the founder researches (CONCEPT 5.9). [Annahme]
 research:

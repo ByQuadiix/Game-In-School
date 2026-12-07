@@ -34,6 +34,8 @@ export interface Market {
   demand: Record<string, number>;
   /** Extra reference quality per service from released open-weight models (event #16). */
   qualityShift?: Record<string, number>;
+  /** World-wide supply shock (event #12): until this tick, slower restock and longer delivery. */
+  shock?: { until: number; lead_mul: number; restock_mul: number; price_mul: number };
 }
 
 export type Controller =

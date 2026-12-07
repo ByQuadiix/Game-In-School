@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Component } from '@ki-firma/shared/config-schema';
   import type { Game } from '../../lib/game.svelte.ts';
+  import { leadTime as deliveryHours, modMul } from '@ki-firma/shared/sim';
   import { COMPONENT_TYPE, eur, fmt, gameTime } from '../../lib/texts.ts';
 
   let { game }: { game: Game } = $props();
@@ -70,7 +71,15 @@
   const kitPrice = (b: { chassis: string; parts: string[] }) =>
     kit(b).reduce((a, id) => a + (view.market.hardware[id]?.price ?? cat.component(id).price), 0);
   const leadTime = (b: { chassis: string; parts: string[] }) =>
-    Math.max(...kit(b).map((id) => cat.component(id).lead_time_hours));
+    Math.max(
+      ...kit(b).map((id) =>
+        deliveryHours(
+          { market: view.market, tick: view.tick } as never,
+          company,
+          cat.component(id).lead_time_hours,
+        ),
+      ),
+    );
   const siteName = (id: string) => {
     const st = company.sites.find((x) => x.id === id);
     return st ? cat.site(st.type).name : '–';
@@ -220,6 +229,12 @@
     </div>
   {/if}
 
+  {#if view.market.shock && view.market.shock.until > view.tick}
+    <p class="note warn-text">
+      Lieferengpass bis {gameTime(view.market.shock.until)}: längere Lieferzeiten, kaum Nachschub,
+      höhere Preise.
+    </p>
+  {/if}
   <p class="muted">
     Kontostand: <strong>{eur(view.company.money)}</strong>. Gekaufte Teile kommen nach der
     Lieferzeit ins Lager.
@@ -235,11 +250,18 @@
             <strong>{c.name}</strong>
             <span class="muted">{spec(c)}</span>
             <span class="muted">
-              Lager Händler: {m?.stock ?? 0}, Lieferzeit {c.lead_time_hours} h
+              Lager Händler: {m?.stock ?? 0}, Lieferzeit {deliveryHours(
+                { market: view.market, tick: view.tick } as never,
+                company,
+                c.lead_time_hours,
+              )} h{#if (m?.price ?? c.price) > c.price * 1.1}, <strong>knapp</strong> (Grundpreis
+                {eur(c.price)}){/if}{#if c.available_from_phase > company.phase}, ab Phase {c.available_from_phase}{/if}
             </span>
           </div>
           <div class="buy">
-            <span class="price">{eur(m?.price ?? c.price, 2)}</span>
+            <span class="price">
+              {eur((m?.price ?? c.price) * modMul(company, 'hardware_price'), 2)}
+            </span>
             <label class="visually-hidden" for="q-{c.id}">Anzahl {c.name}</label>
             <input
               id="q-{c.id}"
@@ -253,7 +275,7 @@
             <button
               class="btn small primary"
               onclick={() => buy(c)}
-              disabled={busy === c.id || !m?.stock}
+              disabled={busy === c.id || !m?.stock || c.available_from_phase > company.phase}
             >
               Kaufen
             </button>

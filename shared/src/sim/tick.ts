@@ -121,11 +121,19 @@ function marketDaily(state: WorldState, cat: Catalog): void {
       state.market.hardware[def.id] = { price: def.price, stock: def.stock };
       continue;
     }
-    entry.stock = Math.min(def.stock, entry.stock + Math.round(def.restock_per_day));
+    const shock =
+      state.market.shock && state.market.shock.until > state.tick ? state.market.shock : null;
+    const restock = def.restock_per_day * (shock?.restock_mul ?? 1);
+    entry.stock = Math.min(def.stock, entry.stock + Math.round(restock));
+    // Prices drift towards the base price, pulled up when the stock is low (M5: scarcity,
+    // e.g. when bots buy a lot) and during a supply shock (event #12).
+    const target =
+      (1 + m.scarcity_price_mul * (1 - entry.stock / Math.max(1, def.stock))) *
+      (shock?.price_mul ?? 1);
     let mul = entry.price / def.price;
     mul +=
       m.price_volatility_per_day * (rngNext(state.rng) * 2 - 1) +
-      (1 - mul) * m.price_reversion_per_day;
+      (target - mul) * m.price_reversion_per_day;
     mul = Math.min(m.price_max_mul, Math.max(m.price_min_mul, mul));
     entry.price = Math.round(def.price * mul * 100) / 100;
   }
@@ -409,7 +417,10 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
         });
         alerts.push({ companyId: c.id, code: 'fuse_blown' });
       }
-      powerCost += site.loadKw * cat.region(site.regionId).power_price_per_kwh;
+      powerCost +=
+        site.loadKw *
+        cat.region(site.regionId).power_price_per_kwh *
+        modMul(c, 'site_power_price', site.id);
       // Running costs of an own data centre start when it is built.
       if (siteReady(site, state.tick))
         rent += siteRentPerMonth(site, cat) / (eco.days_per_month * HOURS_PER_DAY);

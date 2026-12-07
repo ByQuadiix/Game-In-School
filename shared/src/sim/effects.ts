@@ -165,6 +165,15 @@ export function applyEffects(effects: Effect[], ctx: EffectContext): void {
         });
         break;
       }
+      case 'market_shock':
+        // World-wide: every company feels it (event #12 GPU shortage).
+        state.market.shock = {
+          until: state.tick + Math.round(e.days * 24),
+          lead_mul: e.lead_mul,
+          restock_mul: e.restock_mul,
+          price_mul: e.price_mul,
+        };
+        break;
       case 'build_delay': {
         // Technicians need longer: the order pauses (more technicians do not help here).
         const o = c.buildOrders.find((x) => x.id === ctx.orderId);

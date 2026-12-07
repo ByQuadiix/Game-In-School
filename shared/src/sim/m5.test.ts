@@ -213,3 +213,54 @@ describe('latency (customers in regions)', () => {
     expect(latencyFactor(c, cat, 'chat', s.tick)).toBeGreaterThan(1);
   });
 });
+
+describe('hardware market (M5)', () => {
+  it('an empty dealer stock drives the price up; a full one brings it back', () => {
+    const { s, cid, c } = world(3);
+    c.money = 1_000_000;
+    const base0 = base.hardware.components.find((x) => x.id === 'gpu_nb48')!;
+    act(s, cid, { type: 'buyComponent', componentId: 'gpu_nb48', quantity: base0.stock });
+    expect(s.market.hardware.gpu_nb48!.stock).toBe(0);
+    // Keep it empty for two weeks (buy what is restocked every day).
+    for (let d = 0; d < 14; d++) {
+      run(s, 24);
+      const st = s.market.hardware.gpu_nb48!.stock;
+      if (st) act(s, cid, { type: 'buyComponent', componentId: 'gpu_nb48', quantity: st });
+    }
+    expect(s.market.hardware.gpu_nb48!.price).toBeGreaterThan(base0.price * 1.2);
+  });
+
+  it('#12 GPU shortage: three times the delivery time for everybody, unless you pay', () => {
+    const { s, cid, c } = world(3);
+    expect(forceEvent(s, c, cat, 'gpu_shortage')).toBe(true);
+    act(s, cid, {
+      type: 'chooseEventOption',
+      instanceId: c.events.active!.instanceId,
+      optionId: 'wait',
+    });
+    act(s, cid, { type: 'buyComponent', componentId: 'cpu_k8', quantity: 1 });
+    const lead = base.hardware.components.find((x) => x.id === 'cpu_k8')!.lead_time_hours;
+    expect(c.deliveries.at(-1)!.arrivesAt - s.tick).toBe(lead * 3);
+    run(s, 31 * 24);
+    act(s, cid, { type: 'buyComponent', componentId: 'cpu_k8', quantity: 1 });
+    expect(c.deliveries.at(-1)!.arrivesAt - s.tick).toBe(lead);
+  });
+
+  it('#13 power price spike: the spot price makes power 2.5x as expensive in that site', () => {
+    const { s, cid, c } = withServer(2);
+    run(s, 24 - (s.tick % 24));
+    run(s, 24);
+    const before = c.history.at(-1)!.powerCost;
+    forceEvent(s, c, cat, 'power_price_spike');
+    act(s, cid, {
+      type: 'chooseEventOption',
+      instanceId: c.events.active!.instanceId,
+      optionId: 'spot',
+    });
+    expect(
+      act(s, cid, { type: 'chooseEventOption', instanceId: 'x', optionId: 'shift' }),
+    ).toMatchObject({ code: 'no_event' });
+    run(s, 24);
+    expect(c.history.at(-1)!.powerCost / before).toBeGreaterThan(2.2);
+  });
+});

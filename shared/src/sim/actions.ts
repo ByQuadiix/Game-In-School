@@ -160,6 +160,13 @@ export type ActionError =
   | 'too_many_contracts'
   | 'model_wrong_service';
 
+/** Delivery time in hours: supply shock (event #12) and the company's own deals. */
+export function leadTime(state: WorldState, c: Company, hours: number): number {
+  const shock =
+    state.market.shock && state.market.shock.until > state.tick ? state.market.shock : null;
+  return Math.max(1, Math.round(hours * (shock?.lead_mul ?? 1) * modMul(c, 'lead_time')));
+}
+
 const fail = (code: ActionError, params?: Record<string, string | number>): ActionResult =>
   params ? { ok: false, code, params } : { ok: false, code };
 const OK: ActionResult = { ok: true };
@@ -218,7 +225,8 @@ export function applyAction(
         return fail('not_available', { phase: def.available_from_phase });
       }
       if (market.stock < action.quantity) return fail('out_of_stock', { stock: market.stock });
-      const cost = Math.round(market.price * action.quantity * 100) / 100;
+      const cost =
+        Math.round(market.price * modMul(company, 'hardware_price') * action.quantity * 100) / 100;
       if (company.money < cost) return fail('not_enough_money', { cost });
       company.money -= cost;
       company.today.purchases += cost;
@@ -226,7 +234,7 @@ export function applyAction(
       for (let i = 0; i < action.quantity; i++) {
         company.deliveries.push({
           item: { id: newId(state, 'i'), componentId: def.id, ageTicks: 0 },
-          arrivesAt: state.tick + def.lead_time_hours,
+          arrivesAt: state.tick + leadTime(state, company, def.lead_time_hours),
         });
       }
       return OK;
@@ -727,7 +735,7 @@ export function applyAction(
           return fail('not_available', { phase: def.available_from_phase });
         if (market.stock < qty)
           return fail('out_of_stock', { stock: market.stock, componentId: cid });
-        cost += market.price * qty;
+        cost += market.price * modMul(company, 'hardware_price') * qty;
       }
       cost = Math.round(cost * 100) / 100;
       if (company.money < cost) return fail('not_enough_money', { cost });
@@ -740,7 +748,7 @@ export function applyAction(
         for (let i = 0; i < qty; i++) {
           company.deliveries.push({
             item: { id: newId(state, 'i'), componentId: cid, ageTicks: 0 },
-            arrivesAt: state.tick + def.lead_time_hours,
+            arrivesAt: state.tick + leadTime(state, company, def.lead_time_hours),
             orderId,
           });
         }

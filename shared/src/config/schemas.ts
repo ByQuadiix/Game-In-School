@@ -31,6 +31,7 @@ export const EconomyConfig = z
         price_min_mul: pos,
         price_max_mul: pos,
         price_reversion_per_day: share,
+        scarcity_price_mul: nonneg.default(0.5),
       })
       .strict(),
     research: z.object({ founder_fp_per_hour: nonneg, data_points_per_mtok: nonneg }).strict(),
@@ -247,6 +248,9 @@ export const MODIFIER_TARGETS = [
   'site_ce', // compute in one site (mul)
   'site_heat_c', // extra room temperature in one site (add)
   'data_points', // training data per served unit (mul)
+  'hardware_price', // what the company pays for hardware (mul)
+  'lead_time', // delivery time of hardware for the company (mul)
+  'site_power_price', // power price in one site (mul)
 ] as const;
 export type ModifierTarget = (typeof MODIFIER_TARGETS)[number];
 
@@ -277,6 +281,13 @@ export type Effect =
     }
   | { type: 'staff'; role: StaffRole; add: number }
   | { type: 'rival_campaign'; price_mul: number; hours: number }
+  | {
+      type: 'market_shock';
+      days: number;
+      lead_mul: number;
+      restock_mul: number;
+      price_mul: number;
+    }
   | { type: 'replace_part'; hours: number; price_mul: number };
 
 export const Effect: z.ZodType<Effect> = z.lazy(() =>
@@ -326,6 +337,15 @@ export const Effect: z.ZodType<Effect> = z.lazy(() =>
       .object({ type: z.literal('staff'), role: z.enum(STAFF_ROLES), add: z.number().int() })
       .strict(),
     z.object({ type: z.literal('rival_campaign'), price_mul: pos, hours: pos }).strict(),
+    z
+      .object({
+        type: z.literal('market_shock'),
+        days: pos,
+        lead_mul: pos,
+        restock_mul: nonneg,
+        price_mul: pos,
+      })
+      .strict(),
     z.object({ type: z.literal('replace_part'), hours: pos, price_mul: nonneg }).strict(),
   ]),
 );

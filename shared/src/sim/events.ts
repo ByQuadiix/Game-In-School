@@ -50,6 +50,16 @@ export function eventVars(
         return c.staff.technician ?? 0;
       case 'company.phase':
         return c.phase;
+      case 'company.sites':
+        return c.sites.length;
+      case 'market.gpu_scarcity': {
+        // 0 = all GPU dealers full, 1 = all empty.
+        const gpus = cat.config.hardware.components.filter((x) => x.type === 'gpu');
+        const empty = gpus.map(
+          (g) => 1 - (state.market.hardware[g.id]?.stock ?? g.stock) / Math.max(1, g.stock),
+        );
+        return empty.reduce((a, b) => a + b, 0) / Math.max(1, empty.length);
+      }
       case 'company.bots':
         return Object.values(state.companies).filter(
           (o) => o.controller.kind === 'bot' && o.status === 'active',
