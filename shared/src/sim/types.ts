@@ -1,8 +1,8 @@
-import type { ModifierTarget, ServiceId } from '../config/schemas.ts';
+import type { ModifierTarget, ServiceId, VictoryKind } from '../config/schemas.ts';
 import type { RngState } from './rng.ts';
 
 /** Bump when the stored WorldState shape changes; add a migration in migrate.ts. */
-export const SCHEMA_VERSION = 12;
+export const SCHEMA_VERSION = 13;
 
 export type Speed = 0 | 1 | 2 | 4;
 export const SPEEDS: readonly Speed[] = [0, 1, 2, 4];
@@ -14,6 +14,8 @@ export interface WorldSettings {
   seed: number;
   mode: 'private' | 'shared';
   botCount: number;
+  /** Chosen victory conditions (M6); "endless" = none, only the leaderboard. */
+  victory: VictoryKind[];
 }
 
 export interface WorldState {
@@ -292,6 +294,10 @@ export interface Company {
   /** Consecutive days that ended with money below zero. */
   negativeDays: number;
   bailoutUsed: boolean;
+  /** Victory (M6): which condition, when, and whether the player has seen the screen. */
+  victory?: { kind: VictoryKind; tick: number; seen: boolean } | null;
+  /** Days in a row with a market share above the market-leader threshold. */
+  leadDays?: number;
   /** Reached milestones, e.g. "garage_full" (phase 1 done, CONCEPT 5.10). */
   milestones: string[];
   /** Usage data for training (CONCEPT 5.3). */

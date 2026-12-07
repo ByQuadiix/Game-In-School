@@ -19,6 +19,8 @@ export interface PlayerView {
     prices: Record<string, number>;
     reputation: number;
     shares: Record<string, number>;
+    /** Insolvent companies are out of the market (public, M6 monopoly progress). */
+    status: 'active' | 'bankrupt';
   }[];
 }
 
@@ -40,6 +42,7 @@ export function playerView(state: WorldState, companyId: string): PlayerView {
         prices: c.prices,
         reputation: Math.round(c.reputation),
         shares: c.shares,
+        status: c.status,
       })),
   });
 }

@@ -1,6 +1,7 @@
 import type { GameConfig, ServiceId } from '../config/schemas.ts';
 import { siteMaxPowerW } from './actions.ts';
 import { assembleOrders } from './builds.ts';
+import { victoryEndOfDay } from './victory.ts';
 import { catalog, type Catalog } from './catalog.ts';
 import {
   contractFees,
@@ -207,7 +208,8 @@ export interface TickAlert {
     | 'money_negative'
     | 'bankruptcy_warning'
     | 'bankrupt'
-    | 'bailout';
+    | 'bailout'
+    | 'victory';
 }
 
 export interface TickResult {
@@ -571,6 +573,7 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
         c.history.splice(0, c.history.length - MAX_HISTORY_DAYS);
       c.today = emptyDay(day + 1, c.money, c.reputation);
     }
+    for (const id of victoryEndOfDay(state, cat)) alerts.push({ companyId: id, code: 'victory' });
   }
 
   state.tick++;

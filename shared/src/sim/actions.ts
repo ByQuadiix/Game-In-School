@@ -99,6 +99,7 @@ export const Action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('acceptContract'), offerId: id }).strict(),
   z.object({ type: z.literal('declineContract'), offerId: id }).strict(),
   z.object({ type: z.literal('cancelContract'), contractId: id }).strict(),
+  z.object({ type: z.literal('acknowledgeVictory') }).strict(),
 ]);
 export type Action = z.infer<typeof Action>;
 
@@ -830,5 +831,10 @@ export function applyAction(
       });
       return OK;
     }
+
+    case 'acknowledgeVictory':
+      // The player has seen the victory screen and plays on (endless mode).
+      if (company.victory) company.victory.seen = true;
+      return OK;
   }
 }

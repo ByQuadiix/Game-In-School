@@ -642,7 +642,7 @@ events:
           - { type: modifier, target: site_heat_c, op: add, value: 8, duration_hours: 168 }
 
   - id: data_residency
-    title: "Neues Gesetz: Datenstandort-Pflicht"
+    title: 'Neues Gesetz: Datenstandort-Pflicht'
     text: >-
       Das Heimatland verlangt, dass Daten seiner Bürger und Firmen im Land verarbeitet werden. Wer
       dort keine Server betreibt, verliert diese Kunden für ein halbes Jahr.
@@ -668,7 +668,13 @@ events:
           - type: chance
             p: 0.5
             then:
-              - { type: modifier, target: attractiveness, op: mul, value: 0.7, duration_hours: 4320 }
+              - {
+                  type: modifier,
+                  target: attractiveness,
+                  op: mul,
+                  value: 0.7,
+                  duration_hours: 4320,
+                }
       - id: give_up
         label: Diese Kunden aufgeben
         description: Ein halbes Jahr lang 30 % weniger Anziehungskraft auf Kunden.

@@ -1,4 +1,4 @@
-import type { GameConfig } from '@ki-firma/shared/config-schema';
+import type { GameConfig, VictoryKind } from '@ki-firma/shared/config-schema';
 import { createWorld, migrateState, SCHEMA_VERSION, type WorldState } from '@ki-firma/shared/sim';
 import { and, desc, eq, inArray, notInArray } from 'drizzle-orm';
 import { randomBytes, randomInt } from 'node:crypto';
@@ -86,6 +86,7 @@ export class WorldStore {
     companyName: string,
     difficulty: string,
     botCount = config.bots.count,
+    victory: VictoryKind[] = ['endless'],
   ): string {
     const id = randomBytes(8).toString('hex');
     const seed = randomInt(0, 2 ** 31);
@@ -98,6 +99,7 @@ export class WorldStore {
     const state = createWorld(config, {
       seed,
       difficulty,
+      victory,
       companies: [
         { name: companyName, controller: { kind: 'human', accountId } },
         ...bots.map((b) => ({
@@ -116,7 +118,7 @@ export class WorldStore {
           mode: 'private',
           difficulty,
           botCount: bots.length,
-          victoryConditions: '[]',
+          victoryConditions: JSON.stringify(victory),
           configHash,
           seed,
           gameTick: 0,

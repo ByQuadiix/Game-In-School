@@ -1,4 +1,4 @@
-import type { GameConfig } from '../config/schemas.ts';
+import type { GameConfig, VictoryKind } from '../config/schemas.ts';
 import { marketKey } from './services.ts';
 import { catalog } from './catalog.ts';
 import { seedRng } from './rng.ts';
@@ -19,6 +19,8 @@ export interface NewWorld {
   seed: number;
   difficulty: string;
   mode?: 'private' | 'shared';
+  /** Victory conditions (M6); default: endless. */
+  victory?: VictoryKind[];
   companies: NewCompany[];
 }
 
@@ -60,6 +62,7 @@ export function createWorld(config: GameConfig, opts: NewWorld): WorldState {
       seed: opts.seed,
       mode: opts.mode ?? 'private',
       botCount: opts.companies.filter((c) => c.controller.kind === 'bot').length,
+      victory: opts.victory?.length ? [...new Set(opts.victory)] : ['endless'],
     },
     market: {
       hardware: Object.fromEntries(

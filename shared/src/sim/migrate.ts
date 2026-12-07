@@ -111,6 +111,11 @@ export function migrateState(raw: unknown): WorldState {
     for (const c of Object.values(s.companies)) c.contracts ??= { offers: [], active: [] };
     v = 12;
   }
+  if (v === 12) {
+    // v13: victory conditions; old worlds are endless games.
+    s.settings.victory ??= ['endless'];
+    v = 13;
+  }
   s.schemaVersion = v;
   return s;
 }

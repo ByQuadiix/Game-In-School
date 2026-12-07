@@ -198,13 +198,19 @@ export async function buildGameApp(
       body.companyName,
       body.difficulty,
       botCount,
+      body.victory ?? ['endless'],
     );
     ctx.audit({
       actor: { type: 'account', id: account.id, name: account.username },
       action: existing ? 'world_replaced' : 'world_created',
       target: `${body.companyName} (Slot ${slot})`,
       ip: clientIp(req),
-      detail: { worldId, difficulty: body.difficulty, botCount },
+      detail: {
+        worldId,
+        difficulty: body.difficulty,
+        botCount,
+        victory: body.victory ?? ['endless'],
+      },
     });
     return slotsResponse(account.id);
   });

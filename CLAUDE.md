@@ -513,6 +513,14 @@ A3 eigene Rechenzentren (f9f8ecc), A4 Latenz (9524a6a). Browser-Test `tools/e2e/
   außerhalb des Spiels kaum erreichbar). Technologie ohne Video (Chat, Code, Bild).
 - Alte Spielstände bekommen „Endlos“. Branch `m6-siege`, Push nach jedem Schritt, kein PR.
 
+**Stand Teil A (fertig, 2026-12-07):** Siegbedingungen (`shared/src/sim/victory.ts`, Prüfung am
+Tagesende nur für menschliche Firmen), Auswahl im Neues-Spiel-Dialog (Default Marktführer +
+Technologie), Kasten „Ziele“ in der Übersicht, Sieg-Bildschirm mit Aktion `acknowledgeVictory`,
+danach Endlos-Modus. Schema v13 (`settings.victory`, alte Welten „Endlos“). Konkurrenz in der
+Spieleransicht enthält jetzt `status` (insolvent, öffentlich). [Annahme] Marktführer 40 % für
+360 Tage, Technologie 90 % des Forschungsbaums (`economy.yaml` `victory`), Werte in Teil B prüfen.
+143 Tests, `play.mjs` und Ziele-Kasten im Browser geprüft. **Weiter mit Teil B.**
+
 **Vor jedem Meilenstein:** kurz den Plan mit dem User abstimmen, wenn etwas vom Konzept abweicht.
 
 ---

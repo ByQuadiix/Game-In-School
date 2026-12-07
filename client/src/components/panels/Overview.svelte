@@ -1,8 +1,15 @@
 <script lang="ts">
-  import { debt, loanHeadroom, loanRate, type DayStats } from '@ki-firma/shared/sim';
+  import {
+    debt,
+    loanHeadroom,
+    loanRate,
+    victoryProgress,
+    type DayStats,
+    type WorldState,
+  } from '@ki-firma/shared/sim';
   import { CHART, type Series } from '../../lib/chart.ts';
   import type { Game } from '../../lib/game.svelte.ts';
-  import { eur, fmt } from '../../lib/texts.ts';
+  import { eur, fmt, VICTORY_NAME } from '../../lib/texts.ts';
   import Chart from '../Chart.svelte';
 
   let { game }: { game: Game } = $props();
@@ -60,6 +67,32 @@
   const table = $derived([...c.history.slice(-14)].reverse());
 
   const cat = $derived(game.joined!.catalog);
+  const goals = $derived(
+    victoryProgress(
+      {
+        tick: view.tick,
+        settings: view.settings,
+        companies: {
+          [c.id]: c,
+          // Competitors: public facts are enough for the bots-out count (bankrupt = no capacity).
+          ...Object.fromEntries(
+            view.competitors.map((o) => [
+              o.id,
+              {
+                id: o.id,
+                controller: { kind: o.bot ? 'bot' : 'human' },
+                status: o.status ?? 'active',
+                sites: [],
+                modifiers: [],
+              },
+            ]),
+          ),
+        },
+      } as unknown as WorldState,
+      c,
+      cat,
+    ),
+  );
   const owed = $derived(debt(c));
   const headroom = $derived(loanHeadroom(c, cat));
   const rate = $derived(loanRate(c, cat));
@@ -73,6 +106,42 @@
 </script>
 
 <section class="panel-body">
+  {#if goals.length}
+    <div class="box">
+      <h3>Ziele</h3>
+      {#if c.victory}
+        <p class="ok-text">
+          Gewonnen: {VICTORY_NAME[c.victory.kind]} (Tag {fmt(Math.floor(c.victory.tick / 24) + 1)}).
+          Du spielst im Endlos-Modus weiter.
+        </p>
+      {/if}
+      <ul class="goals">
+        {#each goals as g (g.kind)}
+          <li>
+            <div class="goal-head">
+              <strong>{VICTORY_NAME[g.kind]}</strong>
+              <span class="muted small">{fmt(g.progress * 100)} %</span>
+            </div>
+            <span class="bar"><span style:width="{Math.min(100, g.progress * 100)}%"></span></span>
+            <span class="muted small">
+              {#if g.kind === 'market_leader'}
+                Marktanteil {fmt((g.detail.share ?? 0) * 100, 1)} % (nötig {fmt(
+                  (g.detail.need ?? 0) * 100,
+                )} %), {fmt(g.detail.days ?? 0)} von {fmt(g.detail.needDays ?? 0)} Tagen am Stück
+              {:else if g.kind === 'monopoly'}
+                {fmt(g.detail.gone ?? 0)} von {fmt(g.detail.bots ?? 0)} Bots aus dem Markt
+              {:else}
+                Beste Qualität in {fmt(g.detail.best ?? 0)} von {fmt(g.detail.services ?? 0)} Diensten,
+                {fmt((g.detail.researched ?? 0) * 100)} % erforscht (nötig {fmt(
+                  (g.detail.needResearch ?? 0) * 100,
+                )} %)
+              {/if}
+            </span>
+          </li>
+        {/each}
+      </ul>
+    </div>
+  {/if}
   <div class="box">
     <h3>Heute</h3>
     <dl class="facts">
@@ -182,6 +251,37 @@
 </section>
 
 <style>
+  .goals {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--s3);
+  }
+  .goals li {
+    display: grid;
+    gap: var(--s1);
+  }
+  .goal-head {
+    display: flex;
+    justify-content: space-between;
+  }
+  .goals .bar {
+    display: block;
+    height: 6px;
+    background: var(--panel-edge);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .goals .bar span {
+    display: block;
+    height: 100%;
+    background: var(--led);
+  }
+  .ok-text {
+    color: var(--ok);
+    font-weight: 600;
+  }
   .facts {
     display: grid;
     grid-template-columns: max-content 1fr;

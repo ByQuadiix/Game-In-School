@@ -66,6 +66,14 @@ export const EconomyConfig = z
       .object({ reliability_weight: share, quality_weight: share, adjust_per_day: share })
       .strict(),
     reliability_window_hours: pos,
+    /** Victory conditions (M6, CONCEPT 5.14). */
+    victory: z
+      .object({
+        market_leader: z.object({ share: share, days: pos }).strict(),
+        technology: z.object({ research_share: share }).strict(),
+      })
+      .strict()
+      .default({ market_leader: { share: 0.4, days: 360 }, technology: { research_share: 0.9 } }),
     /** Latency (M5): attractiveness drops by up to max_penalty at full_distance (map units). */
     latency: z
       .object({ max_penalty: share, full_distance: pos })
@@ -600,6 +608,9 @@ export const RegionsConfig = z
       .min(1),
   })
   .strict();
+
+export const VICTORY_KINDS = ['market_leader', 'monopoly', 'technology', 'endless'] as const;
+export type VictoryKind = (typeof VICTORY_KINDS)[number];
 
 export const STAFF_ROLES = ['researcher', 'technician', 'sales', 'support', 'security'] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];

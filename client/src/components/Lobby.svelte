@@ -18,6 +18,18 @@
   let companyName = $state('');
   let difficulty = $state('normal');
   let botCount = $state(2);
+  type Victory = 'market_leader' | 'monopoly' | 'technology' | 'endless';
+  const VICTORIES: { id: Victory; name: string; hint: string }[] = [
+    { id: 'market_leader', name: 'Marktführer', hint: 'lange den größten Marktanteil halten' },
+    { id: 'monopoly', name: 'Monopol', hint: 'alle Bots verdrängen' },
+    {
+      id: 'technology',
+      name: 'Technologie',
+      hint: 'beste Modelle in allen Diensten, fast alles erforscht',
+    },
+    { id: 'endless', name: 'Endlos', hint: 'kein Ziel, nur die Bestenliste' },
+  ];
+  let victory = $state<Victory[]>(['market_leader', 'technology']);
   let confirm = $state('');
   let formError = $state<string | null>(null);
   let busy = $state(false);
@@ -53,6 +65,10 @@
       formError = `Der Firmenname braucht mindestens ${COMPANY_NAME_MIN} Zeichen.`;
       return;
     }
+    if (!victory.length) {
+      formError = 'Wähle mindestens ein Ziel (oder „Endlos“).';
+      return;
+    }
     if (replacing && confirm !== replacing) {
       formError = `Tippe „${replacing}“ ein, um diesen Spielstand zu ersetzen.`;
       return;
@@ -63,6 +79,7 @@
         companyName: name,
         difficulty,
         botCount,
+        victory,
         ...(replacing && { replaceConfirm: confirm }),
       });
       form = null;
@@ -215,6 +232,20 @@
                   </div>
                   <p class="hint">
                     Computer-Firmen, die nach denselben Regeln spielen. Mehr Bots, mehr Konkurrenz.
+                  </p>
+                </fieldset>
+                <fieldset class="field">
+                  <legend>Ziel des Spiels</legend>
+                  <div class="choices">
+                    {#each VICTORIES as v (v.id)}
+                      <label class="choice" title={v.hint}>
+                        <input type="checkbox" value={v.id} bind:group={victory} />
+                        {v.name}
+                      </label>
+                    {/each}
+                  </div>
+                  <p class="hint">
+                    Wer ein gewähltes Ziel zuerst erreicht, gewinnt. Danach kannst du weiterspielen.
                   </p>
                 </fieldset>
                 {#if s.world}

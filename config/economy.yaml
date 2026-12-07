@@ -91,3 +91,12 @@ reliability_window_hours: 24
 latency:
   max_penalty: 0.3
   full_distance: 50
+
+# Victory conditions (CONCEPT 5.14, M6). Chosen when the game is created (at least one).
+# market_leader: overall market share (value-weighted, all customer groups) of at least `share`
+# for `days` game days in a row. [Annahme] 0.4 instead of the concept's 0.6: a large part of the
+# market stays with providers outside the game; balanced in M6 part B.
+# technology: best quality in every service (chat, code, image) and this share of the research tree.
+victory:
+  market_leader: { share: 0.4, days: 360 }
+  technology: { research_share: 0.9 }

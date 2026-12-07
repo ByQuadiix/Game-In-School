@@ -2,7 +2,7 @@
   import type { MeResponse } from '@ki-firma/shared';
   import type { Speed } from '@ki-firma/shared/sim';
   import type { Game } from '../lib/game.svelte.ts';
-  import { eur, gameTime, logNames, logText, PHASE_NAME } from '../lib/texts.ts';
+  import { eur, gameTime, logNames, logText, PHASE_NAME, VICTORY_NAME } from '../lib/texts.ts';
   import EventDialog from './EventDialog.svelte';
   import Onboarding from './Onboarding.svelte';
   import Research from './panels/Research.svelte';
@@ -168,6 +168,7 @@
         'model_released',
         'own_model_ready',
         'contract_offer',
+        'victory',
         'site_built',
         'contract_breach',
         'contract_done',
@@ -362,7 +363,25 @@
         </div>
       {/if}
 
-      {#if company.status === 'bankrupt'}
+      {#if company.victory && !company.victory.seen}
+        <div class="gameover" role="alertdialog" aria-labelledby="win-title">
+          <div class="panel go-box win">
+            <h2 id="win-title">Gewonnen!</h2>
+            <p>
+              {company.name} hat das Ziel <strong>{VICTORY_NAME[company.victory.kind]}</strong> an
+              Tag {Math.floor(company.victory.tick / 24) + 1} erreicht. Firmenwert: {eur(
+                company.firmValue,
+              )}.
+            </p>
+            <p class="muted">
+              Du kannst im Endlos-Modus weiterspielen und deine Firma weiter ausbauen.
+            </p>
+            <button class="btn primary" onclick={() => game.act({ type: 'acknowledgeVictory' })}>
+              Weiterspielen
+            </button>
+          </div>
+        </div>
+      {:else if company.status === 'bankrupt'}
         <div class="gameover" role="alertdialog" aria-labelledby="go-title">
           <div class="panel go-box">
             <h2 id="go-title">Insolvenz</h2>
@@ -760,6 +779,9 @@ Pixelratio {scene?.renderer.getPixelRatio().toFixed(2)}</pre>
     place-items: center;
     background: rgb(34 38 46 / 0.45);
     z-index: 30;
+  }
+  .go-box.win {
+    border-top-color: var(--ok);
   }
   .go-box {
     display: grid;

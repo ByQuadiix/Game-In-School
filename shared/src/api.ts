@@ -113,6 +113,12 @@ export const NewGameRequest = z
     difficulty: z.string().min(1).max(30),
     /** Number of bots; the server checks it against bots.yaml (min/max). */
     botCount: z.number().int().min(0).max(5).optional(),
+    /** Victory conditions (M6); default: endless. */
+    victory: z
+      .array(z.enum(['market_leader', 'monopoly', 'technology', 'endless']))
+      .min(1)
+      .max(4)
+      .optional(),
     /** Required when the slot is taken: the current company name, typed by the player. */
     replaceConfirm: z.string().max(60).optional(),
   })

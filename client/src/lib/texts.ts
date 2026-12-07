@@ -169,6 +169,8 @@ export function logText(code: string, p: Params, names: LogNames): string {
       return `Training für ${p?.customer} nicht rechtzeitig fertig. Strafe ${num(p?.penalty)} €.`;
     case 'contract_cancelled':
       return `Vertrag mit ${p?.customer} gekündigt (${num(p?.fee)} €).`;
+    case 'victory':
+      return `Sieg: ${VICTORY_NAME[String(p?.kind)] ?? p?.kind}! Du kannst weiterspielen.`;
     case 'own_model_ready':
       return `Training fertig: ${p?.name} erreicht Qualität ${num(p?.quality)}. Wähle es im Reiter „Server“.`;
     case 'model_released':
@@ -256,6 +258,13 @@ export const TIPS: string[] = [
   'Kunden merken, wenn deine Server überlastet sind: Anfragen bleiben liegen. Das senkt die Zuverlässigkeit und mit der Zeit deinen Ruf.',
   'Rechenzentren messen ihre Zuverlässigkeit in „Neunen“: 99,9 % Verfügbarkeit heißt höchstens etwa 9 Stunden Ausfall im Jahr.',
 ];
+
+export const VICTORY_NAME: Record<string, string> = {
+  market_leader: 'Marktführer',
+  monopoly: 'Monopol',
+  technology: 'Technologie',
+  endless: 'Endlos',
+};
 
 export const PHASE_NAME: Record<number, string> = {
   1: 'Garage',
