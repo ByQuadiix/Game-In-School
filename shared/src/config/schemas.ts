@@ -65,6 +65,11 @@ export const EconomyConfig = z
       .object({ reliability_weight: share, quality_weight: share, adjust_per_day: share })
       .strict(),
     reliability_window_hours: pos,
+    /** Latency (M5): attractiveness drops by up to max_penalty at full_distance (map units). */
+    latency: z
+      .object({ max_penalty: share, full_distance: pos })
+      .strict()
+      .default({ max_penalty: 0.2, full_distance: 70 }),
   })
   .strict();
 

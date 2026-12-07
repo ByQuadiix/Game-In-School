@@ -1,5 +1,6 @@
 <script lang="ts">
   import {
+    latencyFactor,
     marketKey,
     modAdd,
     modelName,
@@ -127,6 +128,17 @@
             <dd class:warn={h.utilization > 0.95}>{pct(h.utilization)}</dd>
             <dt>Umsatz</dt>
             <dd>{eur(h.revenue, 2)} pro Stunde</dd>
+            {#if c.phase >= 3}
+              {@const lat = latencyFactor(c, cat, svc.id, view.tick)}
+              <dt>Nähe zu Kunden</dt>
+              <dd class:warn={lat < 0.97}>
+                {fmt(lat * 100)} %{lat > 1.005
+                  ? ' (Standorte nah an vielen Kunden)'
+                  : lat < 0.995
+                    ? ' (Standorte weit weg, weniger attraktiv)'
+                    : ''}
+              </dd>
+            {/if}
           </dl>
         {/if}
       {/if}

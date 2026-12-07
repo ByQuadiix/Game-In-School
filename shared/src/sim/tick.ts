@@ -30,6 +30,7 @@ import { paySalaries, salesShiftMul, supportReputation } from './staff.ts';
 import { rngNext } from './rng.ts';
 import { serverCapacity, serverStats, wallPowerW } from './server.ts';
 import {
+  latencyFactor,
   marketKey,
   serverService,
   serviceAvailable,
@@ -280,6 +281,15 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
   //    inertia, won demand.
   const won = new Map(companies.map((c) => [c.id, {} as Record<string, number>]));
   const quality = new Map(companies.map((c) => [c.id, serviceQualities(c, cat, state.tick)]));
+  // Latency per company and service (M5): how close the servers are to the customers.
+  const latency = new Map(
+    companies.map((c) => [
+      c.id,
+      Object.fromEntries(
+        cat.config.customers.services.map((s) => [s.id, latencyFactor(c, cat, s.id, state.tick)]),
+      ) as Record<string, number>,
+    ]),
+  );
   let totalDemand = 0;
   cat.segments.forEach((seg, si) => {
     for (const svc of Object.keys(seg.demand)) {
@@ -303,7 +313,8 @@ export function tick(state: WorldState, config: GameConfig): TickResult {
           (effectivePrice(c, cat, svc) / refPrice) ** -ex.price *
           Math.max(0.01, c.reliability) ** ex.reliability *
           (Math.max(1, c.reputation) / 50) ** ex.reputation *
-          modMul(c, 'attractiveness')
+          modMul(c, 'attractiveness') *
+          latency.get(c.id)![svc]!
         );
       });
       const sum = seg.reference.weight + attr.reduce((a, b) => a + b, 0);

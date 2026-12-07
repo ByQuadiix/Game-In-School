@@ -115,3 +115,41 @@ export function modelChoices(
   }
   return out;
 }
+
+/** Distance between two regions on the world map. */
+function regionDistance(cat: Catalog, a: string, b: string): number {
+  const ra = cat.region(a).map;
+  const rb = cat.region(b).map;
+  return Math.hypot(ra[0] - rb[0], ra[1] - rb[1]);
+}
+
+/** Customer-weighted latency factor for customers served from these regions (raw). */
+function rawLatency(cat: Catalog, regions: string[]): number {
+  const l = cat.config.economy.latency;
+  let f = 0;
+  for (const r of cat.config.regions.regions) {
+    const d = Math.min(...regions.map((x) => regionDistance(cat, r.id, x)));
+    f += r.customer_share * (1 - l.max_penalty * Math.min(1, d / l.full_distance));
+  }
+  return f;
+}
+
+/**
+ * Latency factor for a service (M5): how close the company's running servers for that service
+ * are to the customers, relative to a company that only runs in the start region (= 1).
+ */
+export function latencyFactor(c: Company, cat: Catalog, service: string, tick: number): number {
+  const regions = new Set<string>();
+  for (const site of c.sites)
+    for (const rack of site.racks)
+      for (const s of rack.servers)
+        if (s.on && s.downUntil <= tick && serverService(s, cat) === service)
+          regions.add(site.regionId);
+  if (!regions.size) return 1;
+  return rawLatency(cat, [...regions]) / rawLatency(cat, [cat.config.economy.start.region]);
+}
+
+/** Map distance in words (UI). */
+export function distanceTo(cat: Catalog, from: string, regions: string[]): number {
+  return regions.length ? Math.min(...regions.map((x) => regionDistance(cat, from, x))) : Infinity;
+}

@@ -195,3 +195,21 @@ describe('own data centre', () => {
     expect(c.money - before).toBe(Math.round(dc.invested! * 0.5));
   });
 });
+
+describe('latency (customers in regions)', () => {
+  it('is 1 for the start region, better near many customers, worse far away', async () => {
+    const { latencyFactor } = await import('./services.ts');
+    const { s, c } = withServer(3);
+    expect(latencyFactor(c, cat, 'chat', s.tick)).toBeCloseTo(1, 9);
+    expect(latencyFactor(c, cat, 'code', s.tick)).toBe(1); // no server for code
+    c.sites[0]!.regionId = 'nordland';
+    const far = latencyFactor(c, cat, 'chat', s.tick);
+    expect(far).toBeLessThan(0.92); // remote: ~10 % less attractive
+    expect(far).toBeGreaterThan(0.8);
+    // A second site in the Hafenmetropole (25 % of the customers) helps.
+    c.sites[0]!.regionId = 'heimatland';
+    const garage = c.sites[0]!;
+    c.sites.push({ ...structuredClone(garage), id: 'site_x', regionId: 'hafenmetropole' });
+    expect(latencyFactor(c, cat, 'chat', s.tick)).toBeGreaterThan(1);
+  });
+});

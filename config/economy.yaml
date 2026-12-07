@@ -79,3 +79,13 @@ reputation:
 
 # Moving average of reliability (served / won demand) over roughly this many hours.
 reliability_window_hours: 24
+
+# Latency (M5, decision 2026-12-07: noticeable, not dominant). Customers sit in the regions
+# (regions.yaml customer_share). For each region, the distance on the map to the nearest own site
+# that runs the service lowers attractiveness by up to max_penalty at full_distance. Normalised so
+# that a company with sites only in the start region has factor 1 (phases 1-2 unchanged).
+# Result: a company only in a remote region (Nordland, Wüstenstaat, Inselrepublik, Bergtal) is
+# ~10-11 % less attractive, Hafenmetropole -4 %, Industrieregion -7 %; several regions add up.
+latency:
+  max_penalty: 0.3
+  full_distance: 50

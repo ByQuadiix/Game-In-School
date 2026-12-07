@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { buildCost } from '@ki-firma/shared/sim';
+  import { buildCost, distanceTo } from '@ki-firma/shared/sim';
   import type { Game } from '../../lib/game.svelte.ts';
   import { eur, fmt } from '../../lib/texts.ts';
 
@@ -15,6 +15,17 @@
   const region = $derived(regions.find((r) => r.id === selected) ?? regions[0]!);
   const open = (r: (typeof regions)[number]) => c.phase >= r.from_phase;
   const sitesIn = (id: string) => c.sites.filter((s) => s.regionId === id);
+  /** Distance from the region to the nearest own site (latency, M5). */
+  function distanceText(id: string): string {
+    const d = distanceTo(
+      cat,
+      id,
+      c.sites.map((s) => s.regionId),
+    );
+    if (!isFinite(d) || d < 1) return 'du hast hier einen Standort';
+    const words = d < 25 ? 'nah' : d < 50 ? 'mittel' : 'weit';
+    return `${words} von deinem nächsten Standort (Kunden hier etwas ${d < 25 ? 'gut' : 'schlechter'} erreichbar)`;
+  }
   const halls = $derived(cat.config.sites.sites.filter((d) => d.build));
   const providersIn = (id: string) =>
     cat.config.sites.sites.filter((d) => d.colocation && (d.region ?? startRegion) === id);
@@ -90,6 +101,8 @@
       <dd>{grid(region.grid_risk)}</dd>
       <dt>Kunden hier</dt>
       <dd>{fmt(region.customer_share * 100)} % aller Kunden</dd>
+      <dt>Entfernung</dt>
+      <dd>{distanceText(region.id)}</dd>
       {#if region.reputation_bonus}
         <dt>Grüner Strom</dt>
         <dd>Ruf +{fmt(region.reputation_bonus)}, solange hier Server laufen</dd>

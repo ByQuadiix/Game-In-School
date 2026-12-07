@@ -208,7 +208,7 @@ sites:
     name: Bergwerk DC
     kind: colocation
     region: bergtal
-    description: "Im alten Stollen: kühl, sicher, sehr stabiles Netz."
+    description: 'Im alten Stollen: kühl, sicher, sehr stabiles Netz.'
     pue: 1.2
     colocation:
       setup_fee: 18000
