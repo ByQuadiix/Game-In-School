@@ -112,7 +112,7 @@ own:
     ce_per_unit: 55
     firm_value: 40000
   - id: own_30b
-    name: "{company} 30B"
+    name: '{company} 30B'
     kind: text
     quality_min: 58
     quality_max: 67

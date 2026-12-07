@@ -5,9 +5,9 @@ import { debt, loanHeadroom } from './finance.ts';
 import { modMul } from './modifiers.ts';
 import { researchState } from './research.ts';
 import { rngNext } from './rng.ts';
-import { serverStats, wallPowerW } from './server.ts';
+import { serverCapacity, serverStats, wallPowerW } from './server.ts';
 import { modelAvailable, modelQualityFor, serverService, serviceAvailable } from './services.ts';
-import { siteSpec } from './site.ts';
+import { buildCost, siteReady, siteSpec } from './site.ts';
 import { HOURS_PER_DAY, type Company, type Server, type Site, type WorldState } from './types.ts';
 
 type Personality = GameConfig['bots']['personalities'][number];
@@ -37,8 +37,23 @@ const heOf = (cat: Catalog, s: Server) =>
 const limitW = (site: Site, cat: Catalog) => siteSpec(site, cat).powerKw * 1000 * 0.95;
 
 /** The service that is furthest below the personality's wanted mix (by capacity). */
-function neededService(c: Company, cat: Catalog, p: Personality): ServiceId | null {
-  const wanted = Object.entries(p.services).filter(
+function neededService(
+  state: WorldState,
+  c: Company,
+  cat: Catalog,
+  p: Personality,
+): ServiceId | null {
+  // Kopierwerk copies the service mix of the strongest competitor.
+  let mix: Partial<Record<string, number>> = p.services;
+  if (p.copycat) {
+    const leader = Object.values(state.companies)
+      .filter((o) => o.id !== c.id)
+      .reduce<Company | null>((a, o) => (!a || o.firmValue > a.firmValue ? o : a), null);
+    const caps = leader?.lastHour.byService ?? {};
+    const sum = Object.values(caps).reduce((a, v) => a + v.capacity, 0);
+    if (sum > 0) mix = Object.fromEntries(Object.entries(caps).map(([k, v]) => [k, v.capacity]));
+  }
+  const wanted = Object.entries(mix).filter(
     ([svc, w]) => (w ?? 0) > 0 && serviceAvailable(cat, c, svc),
   ) as [ServiceId, number][];
   if (!wanted.length) return 'chat';
@@ -66,15 +81,37 @@ function preferredModel(
   s: Server,
   svc: string,
 ): string | null {
-  const vram = serverStats(s, cat).vramGb;
+  const options = modelOptions(state, c, cat, p, s, svc);
+  if (!options.length) return null;
+  // Short of capacity for this service: throughput counts as much as quality
+  // (a big model needs several times the compute per token). Otherwise: the favourite.
+  const h = c.lastHour.byService[svc];
+  if (h && h.capacity > 0 && h.utilization > 0.9)
+    return options.reduce((a, b) => (b.score > a.score ? b : a)).id;
+  return options[0]!.id;
+}
+
+/** Models of the personality's list the server can run, with capacity and a value score. */
+function modelOptions(
+  state: WorldState,
+  c: Company,
+  cat: Catalog,
+  p: Personality,
+  s: Server,
+  svc: string,
+): { id: string; cap: number; score: number }[] {
+  const stats = serverStats(s, cat);
   const mul = modMul(c, 'vram_need');
+  const out: { id: string; cap: number; score: number }[] = [];
   for (const id of p.models) {
     const m = cat.model(id);
     if (!m || !modelAvailable(m, c, state.tick, cat)) continue;
-    if (modelQualityFor(cat, m, svc, c) <= 0 || vram < m.vram_gb * mul) continue;
-    return id;
+    const q = modelQualityFor(cat, m, svc, c);
+    if (q <= 0 || stats.vramGb < m.vram_gb * mul) continue;
+    const cap = serverCapacity({ ...s, on: true, modelId: id }, stats, cat, modMul(c, 'ce'), mul);
+    out.push({ id, cap, score: cap * (q / 50) ** 1.5 });
   }
-  return null;
+  return out;
 }
 
 /** The bot's turn (every bot_decision_interval_hours). Same actions as a player (CONCEPT 8.1). */
@@ -142,7 +179,7 @@ export function companyStep(
         act({ type: 'installPart', serverId: server.id, itemId: item.id });
       if (serverStats(server, cat).problems.length) continue;
       if (!server.modelId) {
-        const svc = neededService(c, cat, p);
+        const svc = neededService(state, c, cat, p);
         const model = svc ? preferredModel(state, c, cat, p, server, svc) : null;
         if (svc && model)
           act({ type: 'assignModel', serverId: server.id, modelId: model, service: svc });
@@ -151,13 +188,25 @@ export function companyStep(
         act({ type: 'setServerPower', serverId: server.id, on: true });
     }
   }
-  // Better models (a new release, an own model): switch one server per turn.
+  // Better models (a new release, an own model): switch one server per turn, but only while
+  // the service keeps 20 % more capacity than its customers need (big models are slower).
   for (const server of allServers()) {
     if (!server.modelId) continue;
     const svc = serverService(server, cat) ?? 'chat';
-    const best = preferredModel(state, c, cat, p, server, svc);
-    if (best && p.models.indexOf(best) < p.models.indexOf(server.modelId)) {
-      act({ type: 'assignModel', serverId: server.id, modelId: best, service: svc });
+    const options = modelOptions(state, c, cat, p, server, svc);
+    const best = options[0];
+    const current = options.find((o) => o.id === server.modelId);
+    if (!best || !current || p.models.indexOf(best.id) >= p.models.indexOf(server.modelId))
+      continue;
+    const h = c.lastHour.byService[svc];
+    const after = (h?.capacity ?? 0) - current.cap + best.cap;
+    // Compare with the demand at the daily peak, not with the quiet night hours.
+    const { amplitude, peak_hour } = cat.config.customers.daily_cycle;
+    const hour = (state.tick - 1 + HOURS_PER_DAY) % HOURS_PER_DAY;
+    const cycle = 1 + amplitude * Math.cos((2 * Math.PI * (hour - peak_hour)) / HOURS_PER_DAY);
+    const peakWon = ((h?.won ?? 0) / cycle) * (1 + amplitude);
+    if (after >= peakWon * 1.2) {
+      act({ type: 'assignModel', serverId: server.id, modelId: best.id, service: svc });
       break;
     }
   }
@@ -185,13 +234,18 @@ export function companyStep(
       cat.segments.find((s) => svc.id in s.reference.price)?.reference.price[svc.id] ??
       svc.default_price;
     const current = c.prices[svc.id] ?? svc.default_price;
-    let target =
-      p.follow_competitors && seen.length
+    // Kopierwerk follows the strongest competitor (highest company value) instead of the cheapest.
+    const leader = p.copycat
+      ? others.reduce<Company | null>((a, o) => (!a || o.firmValue > a.firmValue ? o : a), null)
+      : null;
+    let target = leader
+      ? observedPrice(leader, state.tick - delay, svc.id) * p.undercut
+      : p.follow_competitors && seen.length
         ? Math.min(...seen) * p.undercut
         : reference * p.base_price_mul;
     const mine = c.lastHour.byService[svc.id];
     if (c.reliability < 0.8 && (mine?.utilization ?? 0) > 0.95)
-      target = Math.max(target, current * 1.1); // overloaded
+      target = Math.max(target, Math.min(current * 1.1, reference * 1.5)); // overloaded
     target *= 1 + noise * (rngNext(state.rng) * 2 - 1);
     // Unit cost is measured per million tokens; 1000 images need ~3x the compute (60 vs 18 CE).
     const costFloor = unitCost * o.floorMul * (svc.id === 'image' ? 3 : 1);
@@ -267,12 +321,20 @@ export function companyStep(
       : 1;
   if (servers.length > 0 && busy < p.expand_at_utilization) return;
 
-  const gpuStock = state.market.hardware[p.gpu]?.stock ?? 0;
-  const gpu = gpuStock >= 2 ? p.gpu : p.gpu_fallback;
+  // Phase 3: big 4-GPU servers (for big models), if the personality wants them.
+  const big = c.phase >= 3 && !!p.expansion?.gpu;
+  const wantGpu = big ? p.expansion!.gpu! : p.gpu;
+  const gpuStock = state.market.hardware[wantGpu]?.stock ?? 0;
+  const gpu = gpuStock >= (big ? 4 : 2) ? wantGpu : p.gpu_fallback;
   const gpuDef = cat.componentOf(gpu, 'gpu');
-  const psu = gpuDef && gpuDef.power_w > 260 ? 'psu_1200' : 'psu_750';
-  const perServerW = (gpuDef ? 2 * gpuDef.power_w + 200 : 850) / 0.85;
-  const parts = PARTS(gpu, psu);
+  const bigServer = big && gpu === wantGpu;
+  const psu = bigServer ? 'psu_4000' : gpuDef && gpuDef.power_w > 260 ? 'psu_1200' : 'psu_750';
+  const perServerW = bigServer
+    ? (4 * (gpuDef?.power_w ?? 600) + 350) / 0.94
+    : (gpuDef ? 2 * gpuDef.power_w + 200 : 850) / 0.85;
+  const parts = bigServer
+    ? ['chassis_8gpu', gpu, gpu, gpu, gpu, 'cpu_k32', 'ram_64', 'ram_64', 'ssd_2', psu]
+    : PARTS(gpu, psu);
   const cost = parts.reduce((sum, id) => sum + (state.market.hardware[id]?.price ?? Infinity), 0);
   const buyServer = () => {
     if (c.money < cost + p.cash_reserve) return;
@@ -281,6 +343,55 @@ export function companyStep(
   const hasRoom = (site: Site) =>
     site.racks.some((r) => r.heightUnits - r.servers.reduce((a, x) => a + heOf(cat, x), 0) >= 2) &&
     siteMaxPowerW(site, cat) + perServerW * siteSpec(site, cat).pue <= limitW(site, cat);
+
+  // 0) Phase 3: an own hall in the personality's region (M5). Build it (with a loan for those
+  //    who like debt), then fill it row by row; more power and cooling when needed.
+  if (c.phase >= 3 && p.expansion) {
+    const halls = c.sites.filter((st) => cat.site(st.type).build);
+    if (halls.some((h) => !siteReady(h, state.tick))) return; // wait for the builders
+    const roomy = halls.find((h) => hasRoom(h));
+    if (roomy) return buyServer();
+    for (const h of halls) {
+      const def = cat.site(h.type);
+      const want = (id: string) =>
+        def.upgrades.find(
+          (u) =>
+            u.id === id &&
+            !h.upgrades.includes(u.id) &&
+            !h.pendingUpgrades.some((x) => x.id === u.id) &&
+            (!u.requires_upgrade || h.upgrades.includes(u.requires_upgrade)) &&
+            (!u.requires_research || c.research.completed.includes(u.requires_research)),
+        );
+      const hot = h.temperatureC >= def.thermal.throttle_c - 2;
+      const powerFull = siteMaxPowerW(h, cat) + perServerW * siteSpec(h, cat).pue > limitW(h, cat);
+      const rows = def.upgrades.filter((u) => u.add_racks).map((u) => u.id);
+      const next =
+        (hot && want('cooling_2')) ||
+        (powerFull && want('power_2')) ||
+        (!powerFull && rows.map(want).find(Boolean)) ||
+        want('free_cooling');
+      if (next && c.money >= next.cost + p.cash_reserve) {
+        act({ type: 'buyUpgrade', siteId: h.id, upgradeId: next.id });
+        return;
+      }
+      if (next) return; // save up for it
+    }
+    if (halls.length < (p.expansion.max_halls ?? 1)) {
+      const type = halls.length ? (p.expansion.next_hall ?? p.expansion.hall) : p.expansion.hall;
+      const price = buildCost(cat, type, p.expansion.region);
+      const need = price + p.cash_reserve * 2;
+      if (c.money < need && p.expansion.loan_share > 0) {
+        const amount = Math.floor(
+          Math.min(need - c.money, loanHeadroom(c, cat) * p.expansion.loan_share),
+        );
+        if (amount >= 1000) act({ type: 'takeLoan', amount });
+      }
+      if (c.money >= price + p.cash_reserve) {
+        act({ type: 'buildSite', siteType: type, regionId: p.expansion.region });
+        return;
+      }
+    }
+  }
 
   // a) A colocation site with room: build there.
   const colo = c.sites.find((st) => cat.site(st.type).kind === 'colocation');

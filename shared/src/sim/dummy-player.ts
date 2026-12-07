@@ -47,8 +47,27 @@ function reference(opts: DummyOptions): Personality {
     cash_reserve: opts.reserve * 3,
     gpu: 'gpu_vx16',
     gpu_fallback: 'gpu_vx8_used',
-    research: [...RESEARCH_ORDER, 'B0', 'M2', 'E4', 'B1', 'M3', 'R2', 'E3', 'M7', 'B3', 'R8'],
+    research: [
+      ...RESEARCH_ORDER,
+      'B0',
+      'M2',
+      'E4',
+      'B1',
+      'M3',
+      'R2',
+      'E3',
+      'M7',
+      'B3',
+      'R8',
+      'R5',
+      'R3',
+      'B2',
+      'M4',
+      'R7',
+    ],
     models: [
+      'own_30b',
+      'monolith_70b',
       'own_7b',
       'fjord_coder_14b',
       'fjord_14b',
@@ -59,6 +78,16 @@ function reference(opts: DummyOptions): Personality {
     services: { chat: 0.6, code: 0.3, image: 0.1 },
     staff: { researcher: 2, technician: 1, sales: 1, support: 1 },
     colocation: 'colo_hafen',
+    copycat: false,
+    // Phase 3: a hall S in the Industrieregion (cheap power, customers near), later an M.
+    expansion: {
+      hall: 'dc_s',
+      next_hall: 'dc_m',
+      region: 'industrieregion',
+      max_halls: 2,
+      loan_share: 0.5,
+      gpu: 'gpu_nb48',
+    },
   };
 }
 

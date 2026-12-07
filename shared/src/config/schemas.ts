@@ -696,6 +696,21 @@ export const BotsConfig = z
             services: z.partialRecord(serviceId, nonneg).default({ chat: 1 }),
             staff: z.partialRecord(z.enum(STAFF_ROLES), z.number().int().min(0)).default({}),
             colocation: id,
+            /** Phase 3 (M5): own hall(s) in a region; loan_share of the credit line may go into it. */
+            expansion: z
+              .object({
+                hall: id,
+                region: id,
+                next_hall: id.optional(),
+                max_halls: z.number().int().min(1).default(1),
+                loan_share: share.default(0),
+                /** GPU for big 4-GPU servers in phase 3 (none: keep the normal servers). */
+                gpu: id.optional(),
+              })
+              .strict()
+              .optional(),
+            /** Kopierwerk: follows the price and service mix of the strongest competitor. */
+            copycat: z.boolean().default(false),
           })
           .strict(),
       )
@@ -896,6 +911,15 @@ export function crossCheck(c: GameConfig): string[] {
       if (!modelIds.has(m)) problems.push(`bots.yaml: ${b.id}: unbekanntes Modell „${m}“`);
     if (!c.sites.sites.find((s) => s.id === b.colocation)?.colocation)
       problems.push(`bots.yaml: ${b.id}: „${b.colocation}“ ist kein Colocation-Anbieter`);
+    if (b.expansion) {
+      for (const h of [b.expansion.hall, b.expansion.next_hall].filter(Boolean) as string[])
+        if (!c.sites.sites.find((s) => s.id === h)?.build)
+          problems.push(`bots.yaml: ${b.id}: „${h}“ ist keine baubare Halle`);
+      if (!c.regions.regions.some((r) => r.id === b.expansion!.region))
+        problems.push(`bots.yaml: ${b.id}: unbekannte Region „${b.expansion.region}“`);
+      if (b.expansion.gpu && comps.get(b.expansion.gpu)?.type !== 'gpu')
+        problems.push(`bots.yaml: ${b.id}: „${b.expansion.gpu}“ ist keine Grafikkarte`);
+    }
   }
   if (c.economy.market.price_min_mul > c.economy.market.price_max_mul) {
     problems.push('economy.yaml: market.price_min_mul ist größer als price_max_mul');

@@ -140,14 +140,14 @@ describe('slots API', () => {
         .statusCode,
     ).toBe(400);
 
-    // Bot count: 1-3 (bots.yaml), default 2, drawn without repeats.
-    expect(empty.bots).toEqual({ min: 1, max: 3, default: 2 });
+    // Bot count: 1-5 (bots.yaml), default 2, drawn without repeats.
+    expect(empty.bots).toEqual({ min: 1, max: 5, default: 2 });
     expect(
       (
         await gamePost(
           game,
           '/api/slots/2',
-          { companyName: 'Y', difficulty: 'normal', botCount: 4 },
+          { companyName: 'Y', difficulty: 'normal', botCount: 6 },
           cookie,
         )
       ).statusCode,
